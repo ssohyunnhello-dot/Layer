@@ -1,6 +1,7 @@
 import "@hotwired/turbo-rails"
 import { Application } from "@hotwired/stimulus"
 import "./channels/voice_notification_channel"
+import "./channels/webrtc_manager"
 
 // Start Stimulus application
 const application = Application.start()

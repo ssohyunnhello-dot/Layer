@@ -9,6 +9,8 @@
     <%= csp_meta_tag %>
     <% if current_user %>
       <meta name="current-user-id" content="<%= current_user.id %>">
+      <meta name="pusher-key" content="<%= ENV.fetch("PUSHER_KEY", "") %>">
+      <meta name="pusher-cluster" content="<%= ENV.fetch("PUSHER_CLUSTER", "ap3") %>">
       <meta name="action-cable-url" content="/cable">
     <% end %>
 

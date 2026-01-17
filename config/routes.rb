@@ -23,6 +23,8 @@ Rails.application.routes.draw do
   get "voice", to: "voice#index", as: :voice
   post "voice/request", to: "voice#request_call", as: :voice_request
   post "voice/respond", to: "voice#respond_call", as: :voice_respond
+  post "voice/signal", to: "voice#signal", as: :voice_signal
+  post "voice/message", to: "voice#send_message", as: :voice_message
   get "voice/online_users", to: "voice#online_users", as: :voice_online_users
 
   get "up" => "rails/health#show", as: :rails_health_check

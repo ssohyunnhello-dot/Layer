@@ -3,6 +3,8 @@ class VoiceController < ApplicationController
 
   def index
     @users = User.where.not(id: current_user.id)
+    @pusher_key = ENV.fetch("PUSHER_KEY", "")
+    @pusher_cluster = ENV.fetch("PUSHER_CLUSTER", "ap3")
   end
 
   # 음성 연결 요청 전송
@@ -20,9 +22,10 @@ class VoiceController < ApplicationController
       channel_name: channel_name
     )
 
-    # 상대방에게 실시간 알림 전송
-    ActionCable.server.broadcast(
-      "voice_notifications_#{callee.id}",
+    # Pusher로 상대방에게 실시간 알림 전송
+    Pusher.trigger(
+      "voice-notifications-#{callee.id}",
+      "incoming-call",
       {
         type: "incoming_call",
         request_id: voice_request.id,
@@ -56,9 +59,10 @@ class VoiceController < ApplicationController
 
     if accepted
       voice_request.accept!
-      # 요청자에게 수락 알림
-      ActionCable.server.broadcast(
-        "voice_notifications_#{voice_request.caller_id}",
+      # Pusher로 요청자에게 수락 알림
+      Pusher.trigger(
+        "voice-notifications-#{voice_request.caller_id}",
+        "request-accepted",
         {
           type: "request_accepted",
           request_id: voice_request.id,
@@ -69,9 +73,10 @@ class VoiceController < ApplicationController
       )
     else
       voice_request.reject!
-      # 요청자에게 거절 알림
-      ActionCable.server.broadcast(
-        "voice_notifications_#{voice_request.caller_id}",
+      # Pusher로 요청자에게 거절 알림
+      Pusher.trigger(
+        "voice-notifications-#{voice_request.caller_id}",
+        "request-rejected",
         {
           type: "request_rejected",
           request_id: voice_request.id,
@@ -86,10 +91,59 @@ class VoiceController < ApplicationController
     render json: { success: false, error: "요청을 찾을 수 없습니다" }, status: :not_found
   end
 
+  # WebRTC 시그널링 (offer/answer/ice-candidate/hangup)
+  def signal
+    target_user_id = params[:target_user_id]
+    signal_type = params[:signal_type]
+    data = params[:data]
+
+    Pusher.trigger(
+      "voice-notifications-#{target_user_id}",
+      "webrtc-#{signal_type}",
+      {
+        type: "webrtc_#{signal_type}",
+        sender_id: current_user.id,
+        sender_name: current_user.name,
+        data: data
+      }
+    )
+
+    render json: { success: true }
+  rescue => e
+    render json: { success: false, error: e.message }, status: :unprocessable_entity
+  end
+
   # 온라인 사용자 목록
   def online_users
     users = User.where.not(id: current_user.id).select(:id, :name, :email)
     render json: { users: users }
+  end
+
+  # 채팅 메시지 전송
+  def send_message
+    channel_name = params[:channel_name]
+    message = params[:message]
+
+    if message.blank?
+      return render json: { success: false, error: "메시지를 입력하세요" }, status: :unprocessable_entity
+    end
+
+    # 채널의 모든 사용자에게 메시지 브로드캐스트
+    Pusher.trigger(
+      "voice-channel-#{channel_name.parameterize}",
+      "chat-message",
+      {
+        type: "chat_message",
+        sender_id: current_user.id,
+        sender_name: current_user.name,
+        message: message,
+        sent_at: Time.current.iso8601
+      }
+    )
+
+    render json: { success: true }
+  rescue => e
+    render json: { success: false, error: e.message }, status: :unprocessable_entity
   end
 
   private

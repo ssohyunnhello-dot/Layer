@@ -61,3 +61,6 @@ gem "tailwindcss-rails"
 
 # JavaScript bundling with esbuild for TypeScript support
 gem "jsbundling-rails"
+
+# Pusher for real-time notifications
+gem "pusher"

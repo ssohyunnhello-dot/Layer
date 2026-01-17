@@ -1,4 +1,6 @@
-import consumer from "./consumer"
+console.log("[DEBUG] voice_notification_channel.ts loading...")
+import Pusher from "pusher-js"
+console.log("[DEBUG] Pusher imported:", typeof Pusher)
 
 interface IncomingCallData {
   type: "incoming_call"
@@ -24,39 +26,102 @@ interface RequestRejectedData {
   callee_name: string
 }
 
-type VoiceNotificationData = IncomingCallData | RequestAcceptedData | RequestRejectedData
+interface WebRTCSignalData {
+  type: string
+  sender_id: number
+  sender_name: string
+  data: any
+}
 
 class VoiceNotificationManager {
-  subscription: any = null
+  pusher: Pusher | null = null
+  channel: any = null
   notificationContainer: HTMLElement | null = null
   currentNotification: HTMLElement | null = null
   countdownInterval: number | null = null
+  userId: number | null = null
 
   connect() {
-    console.log("[VoiceNotification] Attempting to connect...")
+    const userMeta = document.querySelector('meta[name="current-user-id"]')
+    const pusherKeyMeta = document.querySelector('meta[name="pusher-key"]')
+    const pusherClusterMeta = document.querySelector('meta[name="pusher-cluster"]')
 
-    this.subscription = consumer.subscriptions.create("VoiceNotificationChannel", {
-      connected: () => {
-        console.log("[VoiceNotification] Connected successfully!")
-      },
-      disconnected: () => {
-        console.log("[VoiceNotification] Disconnected")
-      },
-      rejected: () => {
-        console.log("[VoiceNotification] Connection rejected - check if logged in")
-      },
-      received: (data: VoiceNotificationData) => {
-        console.log("[VoiceNotification] Received data:", data)
-        this.handleNotification(data)
-      }
+    if (!userMeta || !pusherKeyMeta) {
+      console.log("[VoiceNotification] Missing user or Pusher config")
+      return
+    }
+
+    this.userId = parseInt(userMeta.getAttribute("content") || "0")
+    const pusherKey = pusherKeyMeta.getAttribute("content") || ""
+    const pusherCluster = pusherClusterMeta?.getAttribute("content") || "ap3"
+
+    if (!this.userId || !pusherKey) {
+      console.log("[VoiceNotification] Invalid user ID or Pusher key")
+      return
+    }
+
+    console.log("[VoiceNotification] Connecting to Pusher...")
+
+    this.pusher = new Pusher(pusherKey, {
+      cluster: pusherCluster,
+    })
+
+    this.channel = this.pusher.subscribe(`voice-notifications-${this.userId}`)
+
+    this.channel.bind("pusher:subscription_succeeded", () => {
+      console.log("[VoiceNotification] Connected successfully!")
+    })
+
+    this.channel.bind("pusher:subscription_error", (error: any) => {
+      console.log("[VoiceNotification] Connection error:", error)
+    })
+
+    // Bind to events
+    this.channel.bind("incoming-call", (data: IncomingCallData) => {
+      console.log("[VoiceNotification] Received incoming call:", data)
+      this.showIncomingCallNotification(data)
+    })
+
+    this.channel.bind("request-accepted", (data: RequestAcceptedData) => {
+      console.log("[VoiceNotification] Request accepted:", data)
+      this.handleRequestAccepted(data)
+    })
+
+    this.channel.bind("request-rejected", (data: RequestRejectedData) => {
+      console.log("[VoiceNotification] Request rejected:", data)
+      this.showRejectedNotification(data)
+    })
+
+    this.channel.bind("webrtc-offer", (data: WebRTCSignalData) => {
+      console.log("[VoiceNotification] Received WebRTC offer")
+      this.handleWebRTCOffer(data)
+    })
+
+    this.channel.bind("webrtc-answer", (data: WebRTCSignalData) => {
+      console.log("[VoiceNotification] Received WebRTC answer")
+      this.handleWebRTCAnswer(data)
+    })
+
+    this.channel.bind("webrtc-ice-candidate", (data: WebRTCSignalData) => {
+      console.log("[VoiceNotification] Received ICE candidate")
+      this.handleWebRTCIceCandidate(data)
+    })
+
+    this.channel.bind("webrtc-hangup", (data: WebRTCSignalData) => {
+      console.log("[VoiceNotification] Received hangup")
+      this.handleWebRTCHangup(data)
     })
 
     this.createNotificationContainer()
   }
 
   disconnect() {
-    if (this.subscription) {
-      this.subscription.unsubscribe()
+    if (this.channel) {
+      this.channel.unbind_all()
+      this.pusher?.unsubscribe(`voice-notifications-${this.userId}`)
+    }
+    if (this.pusher) {
+      this.pusher.disconnect()
     }
     if (this.countdownInterval) {
       clearInterval(this.countdownInterval)
@@ -73,30 +138,14 @@ class VoiceNotificationManager {
     this.notificationContainer = container
   }
 
-  handleNotification(data: VoiceNotificationData) {
-    switch (data.type) {
-      case "incoming_call":
-        this.showIncomingCallNotification(data)
-        break
-      case "request_accepted":
-        this.showAcceptedNotification(data)
-        break
-      case "request_rejected":
-        this.showRejectedNotification(data)
-        break
-    }
-  }
-
   showIncomingCallNotification(data: IncomingCallData) {
-    // 기존 알림 제거
     this.clearCurrentNotification()
 
     const expiresAt = new Date(data.expires_at)
 
-    // 팝업 알림 (오른쪽 상단)
     const notification = document.createElement("div")
     notification.id = `voice-notification-${data.request_id}`
-    notification.className = "bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-2xl shadow-2xl p-6 max-w-sm animate-slide-in border border-indigo-400/30"
+    notification.className = "bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-2xl shadow-2xl p-6 max-w-sm border border-indigo-400/30"
     notification.innerHTML = `
       <div class="flex items-start space-x-4">
         <div class="flex-shrink-0">
@@ -120,231 +169,21 @@ class VoiceNotificationManager {
         </div>
       </div>
       <div class="flex space-x-3 mt-4">
-        <button onclick="voiceNotificationManager.respondToCall(${data.request_id}, true)"
-                class="flex-1 bg-emerald-500 hover:bg-emerald-400 text-white font-bold py-3 px-4 rounded-xl transition-all duration-200 flex items-center justify-center space-x-2 shadow-lg hover:shadow-emerald-500/25">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-          </svg>
-          <span>수락</span>
+        <button onclick="window.voiceNotificationManager.respondToCall(${data.request_id}, true)"
+                class="flex-1 bg-emerald-500 hover:bg-emerald-400 text-white font-bold py-3 px-4 rounded-xl transition-all duration-200">
+          수락
         </button>
-        <button onclick="voiceNotificationManager.respondToCall(${data.request_id}, false)"
-                class="flex-1 bg-red-500/80 hover:bg-red-500 text-white font-bold py-3 px-4 rounded-xl transition-all duration-200 flex items-center justify-center space-x-2">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-          </svg>
-          <span>거절</span>
+        <button onclick="window.voiceNotificationManager.respondToCall(${data.request_id}, false)"
+                class="flex-1 bg-red-500/80 hover:bg-red-500 text-white font-bold py-3 px-4 rounded-xl transition-all duration-200">
+          거절
         </button>
       </div>
     `
 
     this.notificationContainer?.appendChild(notification)
     this.currentNotification = notification
-
-    // 왼쪽 패널에도 알림 추가 (음성 페이지에서만)
-    this.addToNotificationPanel(data, expiresAt)
-
-    // 헤더 알림 패널에 추가 (모든 페이지에서)
-    this.addToHeaderNotificationPanel(data, expiresAt)
-
-    // 카운트다운 시작
     this.startCountdown(data.request_id, expiresAt)
-
-    // 알림음 재생 (옵션)
     this.playNotificationSound()
-  }
-
-  addToNotificationPanel(data: IncomingCallData, expiresAt: Date) {
-    const panel = document.getElementById("notification-panel")
-    const noNotifications = document.getElementById("no-notifications")
-    const badge = document.getElementById("notification-badge")
-
-    if (!panel) return
-
-    // "알림 없음" 메시지 숨기기
-    if (noNotifications) {
-      noNotifications.classList.add("hidden")
-    }
-
-    // 배지 업데이트
-    if (badge) {
-      badge.classList.remove("hidden")
-      const count = parseInt(badge.textContent || "0") + 1
-      badge.textContent = count.toString()
-    }
-
-    // 패널용 알림 카드 생성
-    const panelCard = document.createElement("div")
-    panelCard.id = `panel-notification-${data.request_id}`
-    panelCard.className = "bg-gradient-to-r from-indigo-500/20 to-purple-500/20 rounded-xl border border-indigo-500/50 p-4 animate-pulse-slow"
-    panelCard.innerHTML = `
-      <div class="flex items-center space-x-3 mb-3">
-        <div class="w-10 h-10 bg-gradient-to-br from-indigo-500 to-purple-500 rounded-full flex items-center justify-center">
-          <span class="text-white font-bold text-sm">${this.escapeHtml(data.caller_name.substring(0, 2).toUpperCase())}</span>
-        </div>
-        <div class="flex-1 min-w-0">
-          <p class="font-medium text-white truncate">${this.escapeHtml(data.caller_name)}</p>
-          <p class="text-xs text-indigo-300">${this.escapeHtml(data.channel_name)}</p>
-        </div>
-        <span id="panel-countdown-${data.request_id}" class="text-xs font-mono bg-slate-700 text-amber-400 px-2 py-1 rounded">30s</span>
-      </div>
-      <div class="flex space-x-2">
-        <button onclick="voiceNotificationManager.respondToCall(${data.request_id}, true)"
-                class="flex-1 bg-emerald-500 hover:bg-emerald-400 text-white text-sm font-bold py-2 px-3 rounded-lg transition-colors">
-          수락
-        </button>
-        <button onclick="voiceNotificationManager.respondToCall(${data.request_id}, false)"
-                class="flex-1 bg-red-500/80 hover:bg-red-500 text-white text-sm font-bold py-2 px-3 rounded-lg transition-colors">
-          거절
-        </button>
-      </div>
-    `
-
-    panel.insertBefore(panelCard, panel.firstChild)
-
-    // 패널용 카운트다운도 시작
-    this.startPanelCountdown(data.request_id, expiresAt)
-  }
-
-  addToHeaderNotificationPanel(data: IncomingCallData, expiresAt: Date) {
-    const headerList = document.getElementById("header-notification-list")
-    const headerNoNotifications = document.getElementById("header-no-notifications")
-    const headerBadge = document.getElementById("header-notification-badge")
-
-    if (!headerList) return
-
-    // "알림 없음" 메시지 숨기기
-    if (headerNoNotifications) {
-      headerNoNotifications.classList.add("hidden")
-    }
-
-    // 헤더 배지 업데이트
-    if (headerBadge) {
-      headerBadge.classList.remove("hidden")
-      const count = parseInt(headerBadge.textContent || "0") + 1
-      headerBadge.textContent = count.toString()
-    }
-
-    // 헤더용 알림 카드 생성
-    const headerCard = document.createElement("div")
-    headerCard.id = `header-notification-${data.request_id}`
-    headerCard.className = "border-b border-slate-100 last:border-b-0"
-    headerCard.innerHTML = `
-      <div class="p-4 hover:bg-slate-50 transition-colors">
-        <div class="flex items-center space-x-3 mb-3">
-          <div class="w-10 h-10 bg-gradient-to-br from-violet-500 to-indigo-500 rounded-full flex items-center justify-center flex-shrink-0">
-            <span class="text-white font-bold text-sm">${this.escapeHtml(data.caller_name.substring(0, 2).toUpperCase())}</span>
-          </div>
-          <div class="flex-1 min-w-0">
-            <p class="font-medium text-slate-800 truncate">${this.escapeHtml(data.caller_name)}</p>
-            <p class="text-xs text-slate-500">${this.escapeHtml(data.channel_name)} 채널로 초대</p>
-          </div>
-          <span id="header-countdown-${data.request_id}" class="text-xs font-mono bg-amber-100 text-amber-700 px-2 py-1 rounded flex-shrink-0">30s</span>
-        </div>
-        <div class="flex space-x-2">
-          <button onclick="voiceNotificationManager.respondToCall(${data.request_id}, true)"
-                  class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold py-2 px-3 rounded-lg transition-colors">
-            수락
-          </button>
-          <button onclick="voiceNotificationManager.respondToCall(${data.request_id}, false)"
-                  class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-bold py-2 px-3 rounded-lg transition-colors">
-            거절
-          </button>
-        </div>
-      </div>
-    `
-
-    headerList.insertBefore(headerCard, headerList.firstChild)
-
-    // 헤더용 카운트다운 시작
-    this.startHeaderCountdown(data.request_id, expiresAt)
-  }
-
-  startHeaderCountdown(requestId: number, expiresAt: Date) {
-    const interval = window.setInterval(() => {
-      const remaining = Math.max(0, Math.floor((expiresAt.getTime() - Date.now()) / 1000))
-      const countdownEl = document.getElementById(`header-countdown-${requestId}`)
-
-      if (countdownEl) {
-        countdownEl.textContent = `${remaining}s`
-      }
-
-      if (remaining <= 0) {
-        clearInterval(interval)
-        this.removeFromHeaderNotificationPanel(requestId)
-      }
-    }, 1000)
-  }
-
-  removeFromHeaderNotificationPanel(requestId: number) {
-    const headerCard = document.getElementById(`header-notification-${requestId}`)
-    const headerList = document.getElementById("header-notification-list")
-    const headerNoNotifications = document.getElementById("header-no-notifications")
-    const headerBadge = document.getElementById("header-notification-badge")
-
-    if (headerCard) {
-      headerCard.remove()
-    }
-
-    // 헤더 배지 업데이트
-    if (headerBadge) {
-      const count = Math.max(0, parseInt(headerBadge.textContent || "0") - 1)
-      headerBadge.textContent = count.toString()
-      if (count === 0) {
-        headerBadge.classList.add("hidden")
-      }
-    }
-
-    // 남은 알림이 없으면 "알림 없음" 메시지 표시
-    if (headerList && headerNoNotifications) {
-      const remainingCards = headerList.querySelectorAll("[id^='header-notification-']")
-      if (remainingCards.length === 0) {
-        headerNoNotifications.classList.remove("hidden")
-      }
-    }
-  }
-
-  startPanelCountdown(requestId: number, expiresAt: Date) {
-    const interval = window.setInterval(() => {
-      const remaining = Math.max(0, Math.floor((expiresAt.getTime() - Date.now()) / 1000))
-      const countdownEl = document.getElementById(`panel-countdown-${requestId}`)
-
-      if (countdownEl) {
-        countdownEl.textContent = `${remaining}s`
-      }
-
-      if (remaining <= 0) {
-        clearInterval(interval)
-        this.removeFromNotificationPanel(requestId)
-      }
-    }, 1000)
-  }
-
-  removeFromNotificationPanel(requestId: number) {
-    const panelCard = document.getElementById(`panel-notification-${requestId}`)
-    const panel = document.getElementById("notification-panel")
-    const noNotifications = document.getElementById("no-notifications")
-    const badge = document.getElementById("notification-badge")
-
-    if (panelCard) {
-      panelCard.remove()
-    }
-
-    // 배지 업데이트
-    if (badge) {
-      const count = Math.max(0, parseInt(badge.textContent || "0") - 1)
-      badge.textContent = count.toString()
-      if (count === 0) {
-        badge.classList.add("hidden")
-      }
-    }
-
-    // 남은 알림이 없으면 "알림 없음" 메시지 표시
-    if (panel && noNotifications) {
-      const remainingCards = panel.querySelectorAll("[id^='panel-notification-']")
-      if (remainingCards.length === 0) {
-        noNotifications.classList.remove("hidden")
-      }
-    }
   }
 
   startCountdown(requestId: number, expiresAt: Date) {
@@ -368,51 +207,68 @@ class VoiceNotificationManager {
     }, 1000)
   }
 
-  showAcceptedNotification(data: RequestAcceptedData) {
-    this.showToast(`${data.callee_name}님이 연결 요청을 수락했습니다! 🎉`, "success")
+  handleRequestAccepted(data: RequestAcceptedData) {
+    this.showToast(`${data.callee_name}님이 연결 요청을 수락했습니다!`, "success")
+    const webRTCManager = (window as any).webRTCManager
+    if (webRTCManager) {
+      webRTCManager.startCall(data.callee_id, data.callee_name)
+    }
   }
 
   showRejectedNotification(data: RequestRejectedData) {
     this.showToast(`${data.callee_name}님이 연결 요청을 거절했습니다`, "error")
   }
 
+  handleWebRTCOffer(data: WebRTCSignalData) {
+    const webRTCManager = (window as any).webRTCManager
+    if (webRTCManager) {
+      webRTCManager.handleOffer(data.data, data.sender_id, data.sender_name)
+    }
+  }
+
+  handleWebRTCAnswer(data: WebRTCSignalData) {
+    const webRTCManager = (window as any).webRTCManager
+    if (webRTCManager) {
+      webRTCManager.handleAnswer(data.data)
+    }
+  }
+
+  handleWebRTCIceCandidate(data: WebRTCSignalData) {
+    const webRTCManager = (window as any).webRTCManager
+    if (webRTCManager) {
+      webRTCManager.handleIceCandidate(data.data)
+    }
+  }
+
+  handleWebRTCHangup(data: WebRTCSignalData) {
+    const webRTCManager = (window as any).webRTCManager
+    if (webRTCManager) {
+      webRTCManager.handleHangup()
+    }
+    this.showToast(`${data.sender_name}님이 연결을 종료했습니다`, "info")
+  }
+
   showToast(message: string, type: "success" | "error" | "warning" | "info") {
     const colors = {
-      success: "from-emerald-600 to-green-600 border-emerald-400/30",
-      error: "from-red-600 to-rose-600 border-red-400/30",
-      warning: "from-amber-600 to-orange-600 border-amber-400/30",
-      info: "from-blue-600 to-indigo-600 border-blue-400/30"
-    }
-
-    const icons = {
-      success: `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>`,
-      error: `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>`,
-      warning: `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>`,
-      info: `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>`
+      success: "from-emerald-600 to-green-600",
+      error: "from-red-600 to-rose-600",
+      warning: "from-amber-600 to-orange-600",
+      info: "from-blue-600 to-indigo-600"
     }
 
     const toast = document.createElement("div")
-    toast.className = `bg-gradient-to-r ${colors[type]} text-white rounded-xl shadow-xl p-4 max-w-sm animate-slide-in border flex items-center space-x-3`
-    toast.innerHTML = `
-      <svg class="w-6 h-6 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        ${icons[type]}
-      </svg>
-      <span class="font-medium">${this.escapeHtml(message)}</span>
-    `
+    toast.className = `bg-gradient-to-r ${colors[type]} text-white rounded-xl shadow-xl p-4 max-w-sm border flex items-center space-x-3`
+    toast.innerHTML = `<span class="font-medium">${this.escapeHtml(message)}</span>`
 
     this.notificationContainer?.appendChild(toast)
 
-    // 5초 후 자동 제거
     setTimeout(() => {
-      toast.classList.add("animate-slide-out")
-      setTimeout(() => toast.remove(), 300)
+      toast.remove()
     }, 5000)
   }
 
   async respondToCall(requestId: number, accepted: boolean) {
     this.clearCurrentNotification()
-    this.removeFromNotificationPanel(requestId)
-    this.removeFromHeaderNotificationPanel(requestId)
 
     try {
       const response = await fetch("/voice/respond", {
@@ -453,7 +309,6 @@ class VoiceNotificationManager {
   }
 
   playNotificationSound() {
-    // Web Audio API로 간단한 알림음 생성
     try {
       const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)()
       const oscillator = audioContext.createOscillator()
@@ -464,7 +319,6 @@ class VoiceNotificationManager {
 
       oscillator.frequency.setValueAtTime(880, audioContext.currentTime)
       oscillator.frequency.setValueAtTime(1100, audioContext.currentTime + 0.1)
-      oscillator.frequency.setValueAtTime(880, audioContext.currentTime + 0.2)
 
       gainNode.gain.setValueAtTime(0.3, audioContext.currentTime)
       gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5)
@@ -472,7 +326,7 @@ class VoiceNotificationManager {
       oscillator.start(audioContext.currentTime)
       oscillator.stop(audioContext.currentTime + 0.5)
     } catch (e) {
-      // 오디오 재생 실패 시 무시
+      // Ignore audio errors
     }
   }
 
@@ -488,31 +342,25 @@ class VoiceNotificationManager {
   }
 }
 
-// 전역 인스턴스 생성
+// Global instance
 const voiceNotificationManager = new VoiceNotificationManager()
 
-// DOM 로드 시 연결
+// Connect on DOM load
 document.addEventListener("DOMContentLoaded", () => {
-  console.log("[VoiceNotification] DOMContentLoaded fired")
-  // 로그인된 사용자인 경우에만 연결
   const userMeta = document.querySelector('meta[name="current-user-id"]')
-  console.log("[VoiceNotification] User meta tag:", userMeta)
   if (userMeta) {
-    console.log("[VoiceNotification] User ID:", userMeta.getAttribute("content"))
     voiceNotificationManager.connect()
-  } else {
-    console.log("[VoiceNotification] No user meta tag - not logged in")
   }
 })
 
-// Turbo 네비게이션 시에도 연결 유지
+// Reconnect on Turbo navigation
 document.addEventListener("turbo:load", () => {
-  if (document.querySelector('meta[name="current-user-id"]') && !voiceNotificationManager.subscription) {
+  if (document.querySelector('meta[name="current-user-id"]') && !voiceNotificationManager.pusher) {
     voiceNotificationManager.connect()
   }
 })
 
-// 전역에서 접근 가능하도록 설정
+// Make accessible globally
 ;(window as any).voiceNotificationManager = voiceNotificationManager
 
 export default voiceNotificationManager

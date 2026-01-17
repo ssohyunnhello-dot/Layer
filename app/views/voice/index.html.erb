@@ -131,6 +131,36 @@
           </div>
         </div>
 
+        <!-- 채팅 -->
+        <div class="bg-gray-900 rounded-2xl border border-gray-800 p-6">
+          <h3 class="text-lg font-bold text-white mb-4 flex items-center">
+            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+            </svg>
+            채팅
+            <span id="chat-channel-indicator" class="ml-2 text-sm font-normal text-gray-400">- 채널을 선택하세요</span>
+          </h3>
+
+          <!-- 메시지 목록 -->
+          <div id="chat-messages" class="h-64 overflow-y-auto space-y-3 mb-4 p-3 bg-gray-800 rounded-xl">
+            <div class="text-center text-gray-500 text-sm py-8">
+              채널을 선택하면 채팅을 시작할 수 있습니다
+            </div>
+          </div>
+
+          <!-- 메시지 입력 -->
+          <form id="chat-form" class="flex space-x-2">
+            <input type="text" id="chat-input" placeholder="메시지를 입력하세요..."
+                   class="flex-1 bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-white transition-colors"
+                   autocomplete="off">
+            <button type="submit" class="px-6 py-3 bg-white hover:bg-gray-200 text-black font-medium rounded-xl transition-colors">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+              </svg>
+            </button>
+          </form>
+        </div>
+
         <!-- 오디오 컨트롤 -->
         <div class="bg-gray-900 rounded-2xl border border-gray-800 p-6">
           <h3 class="text-lg font-bold text-white mb-4">오디오 설정</h3>
@@ -294,6 +324,124 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // 현재 채널 이름을 전역에서 접근 가능하도록
   window.getCurrentChannelName = () => currentChannelName;
+
+  // ========== 채팅 기능 ==========
+  const chatForm = document.getElementById('chat-form');
+  const chatInput = document.getElementById('chat-input');
+  const chatMessages = document.getElementById('chat-messages');
+  const chatChannelIndicator = document.getElementById('chat-channel-indicator');
+  let currentChatChannel = null;
+  let chatSubscription = null;
+
+  // 채널 선택 시 채팅 채널도 구독
+  function subscribeToChatChannel(channelName) {
+    // 기존 구독 해제
+    if (chatSubscription && window.voiceNotificationManager && window.voiceNotificationManager.pusher) {
+      window.voiceNotificationManager.pusher.unsubscribe(currentChatChannel);
+    }
+
+    const channelId = channelName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+    currentChatChannel = `voice-channel-${channelId}`;
+
+    // 채팅 UI 업데이트
+    if (chatChannelIndicator) {
+      chatChannelIndicator.textContent = `- ${channelName}`;
+    }
+    if (chatMessages) {
+      chatMessages.innerHTML = `
+        <div class="text-center text-gray-500 text-sm py-4">
+          <p>${channelName} 채팅방에 입장했습니다</p>
+        </div>
+      `;
+    }
+
+    // Pusher 채널 구독
+    if (window.voiceNotificationManager && window.voiceNotificationManager.pusher) {
+      chatSubscription = window.voiceNotificationManager.pusher.subscribe(currentChatChannel);
+
+      chatSubscription.bind('chat-message', function(data) {
+        appendChatMessage(data);
+      });
+
+      console.log('[Chat] Subscribed to channel:', currentChatChannel);
+    } else {
+      console.log('[Chat] Pusher not available yet');
+    }
+  }
+
+  // 채팅 메시지 추가
+  function appendChatMessage(data) {
+    if (!chatMessages) return;
+
+    const currentUserId = parseInt(document.querySelector('meta[name="current-user-id"]')?.getAttribute('content') || '0');
+    const isOwnMessage = data.sender_id === currentUserId;
+
+    const messageDiv = document.createElement('div');
+    messageDiv.className = `flex ${isOwnMessage ? 'justify-end' : 'justify-start'}`;
+
+    const time = new Date(data.sent_at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+
+    messageDiv.innerHTML = `
+      <div class="max-w-[70%] ${isOwnMessage ? 'bg-white text-black' : 'bg-gray-700 text-white'} rounded-2xl px-4 py-2">
+        ${!isOwnMessage ? `<p class="text-xs font-medium text-gray-400 mb-1">${escapeHtml(data.sender_name)}</p>` : ''}
+        <p class="text-sm">${escapeHtml(data.message)}</p>
+        <p class="text-xs ${isOwnMessage ? 'text-gray-500' : 'text-gray-400'} mt-1 text-right">${time}</p>
+      </div>
+    `;
+
+    chatMessages.appendChild(messageDiv);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
+
+  // 채팅 폼 제출
+  if (chatForm && chatInput) {
+    chatForm.addEventListener('submit', async function(e) {
+      e.preventDefault();
+
+      const message = chatInput.value.trim();
+      if (!message) return;
+
+      if (!currentChatChannel) {
+        showToast('먼저 채널을 선택하세요', 'warning');
+        return;
+      }
+
+      try {
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+        const response = await fetch('/voice/message', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': csrfToken
+          },
+          body: JSON.stringify({
+            channel_name: currentChannelName,
+            message: message
+          })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          chatInput.value = '';
+        } else {
+          showToast(data.error || '메시지 전송에 실패했습니다', 'error');
+        }
+      } catch (error) {
+        console.error('Failed to send message:', error);
+        showToast('메시지 전송 중 오류가 발생했습니다', 'error');
+      }
+    });
+  }
+
+  // 채널 버튼에 채팅 채널 구독 추가
+  channelBtns.forEach(btn => {
+    btn.addEventListener('click', function() {
+      const channelName = this.querySelector('span.font-medium').textContent;
+      subscribeToChatChannel(channelName);
+    });
+  });
 });
 
 // 초대 모달 열기

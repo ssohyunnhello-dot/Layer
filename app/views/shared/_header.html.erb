@@ -101,7 +101,7 @@
               <div class="w-7 h-7 bg-white rounded-full flex items-center justify-center">
                 <span class="text-xs font-bold text-black"><%= current_user.name[0].upcase %></span>
               </div>
-              <span class="text-sm font-medium text-white"><%= current_user.name %></span>
+              <span class="text-sm font-medium text-black"><%= current_user.name %></span>
             </div>
             <%= button_to logout_path, method: :delete, class: "px-4 py-2 text-sm font-medium text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-all duration-200", data: { turbo_confirm: "로그아웃 하시겠습니까?" } do %>
               <span class="flex items-center space-x-1">

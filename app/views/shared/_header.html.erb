@@ -159,13 +159,14 @@
 </header>
 
 <script>
-  document.addEventListener('DOMContentLoaded', function() {
+  function initHeaderEvents() {
     const mobileMenuButton = document.getElementById('mobile-menu-button');
     const mobileMenu = document.getElementById('mobile-menu');
     const menuIconOpen = document.getElementById('menu-icon-open');
     const menuIconClose = document.getElementById('menu-icon-close');
 
-    if (mobileMenuButton && mobileMenu) {
+    if (mobileMenuButton && mobileMenu && !mobileMenuButton.dataset.initialized) {
+      mobileMenuButton.dataset.initialized = 'true';
       mobileMenuButton.addEventListener('click', function() {
         mobileMenu.classList.toggle('hidden');
         menuIconOpen.classList.toggle('hidden');
@@ -177,19 +178,28 @@
     const notificationBellBtn = document.getElementById('notification-bell-btn');
     const notificationDropdown = document.getElementById('notification-dropdown');
 
-    if (notificationBellBtn && notificationDropdown) {
+    if (notificationBellBtn && notificationDropdown && !notificationBellBtn.dataset.initialized) {
+      notificationBellBtn.dataset.initialized = 'true';
       notificationBellBtn.addEventListener('click', function(e) {
         e.stopPropagation();
         notificationDropdown.classList.toggle('hidden');
       });
-
-      // 외부 클릭 시 드롭다운 닫기
-      document.addEventListener('click', function(e) {
-        const container = document.getElementById('notification-dropdown-container');
-        if (container && !container.contains(e.target)) {
-          notificationDropdown.classList.add('hidden');
-        }
-      });
     }
-  });
+  }
+
+  // 외부 클릭 시 드롭다운 닫기 (한 번만 등록)
+  if (!window.headerClickListenerAdded) {
+    window.headerClickListenerAdded = true;
+    document.addEventListener('click', function(e) {
+      const container = document.getElementById('notification-dropdown-container');
+      const notificationDropdown = document.getElementById('notification-dropdown');
+      if (container && notificationDropdown && !container.contains(e.target)) {
+        notificationDropdown.classList.add('hidden');
+      }
+    });
+  }
+
+  // 초기 로드 및 Turbo 네비게이션 모두 지원
+  document.addEventListener('DOMContentLoaded', initHeaderEvents);
+  document.addEventListener('turbo:load', initHeaderEvents);
 </script>

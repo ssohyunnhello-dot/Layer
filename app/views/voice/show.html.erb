@@ -35,6 +35,11 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
             </svg>
           </button>
+          <button id="btn-hangup" onclick="endVoiceCall()" class="hidden p-3 bg-red-500 hover:bg-red-600 rounded-xl border border-red-500 text-white transition-all duration-200" title="통화 끊기">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 8l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M5 3a2 2 0 00-2 2v1c0 8.284 6.716 15 15 15h1a2 2 0 002-2v-3.28a1 1 0 00-.684-.948l-4.493-1.498a1 1 0 00-1.21.502l-1.13 2.257a11.042 11.042 0 01-5.516-5.517l2.257-1.128a1 1 0 00.502-1.21L9.228 3.683A1 1 0 008.279 3H5z"/>
+            </svg>
+          </button>
           <a href="<%= voice_path %>" class="p-3 bg-red-500/20 hover:bg-red-500 rounded-xl border border-red-500/50 text-red-400 hover:text-white transition-all duration-200" title="나가기">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
@@ -171,27 +176,37 @@
   var CURRENT_USER_NAME = '<%= current_user&.name&.gsub("'", "\\'") || "" %>';
   var CHANNEL_ID = '<%= @channel_id %>';
   var CHANNEL_NAME = '<%= @channel_name&.gsub("'", "\\'") %>';
-  var chatPusher = null;
-  var chatSubscription = null;
   var chatChannelName = 'voice-channel-' + CHANNEL_ID;
+
+  // 기존 구독 정리 (중복 방지)
+  if (window.chatPusher) {
+    console.log('[Chat] Cleaning up existing subscription');
+    if (window.chatSubscription) {
+      window.chatSubscription.unbind_all();
+      window.chatPusher.unsubscribe(chatChannelName);
+    }
+    window.chatPusher.disconnect();
+    window.chatPusher = null;
+    window.chatSubscription = null;
+  }
 
   console.log('[Voice] Room page loaded:', CHANNEL_ID, CHANNEL_NAME);
 
   function subscribeToChatChannel() {
     console.log('[Chat] Subscribing to:', chatChannelName);
-    chatSubscription = chatPusher.subscribe(chatChannelName);
-    chatSubscription.bind('pusher:subscription_succeeded', function() {
+    window.chatSubscription = window.chatPusher.subscribe(chatChannelName);
+    window.chatSubscription.bind('pusher:subscription_succeeded', function() {
       console.log('[Chat] Subscribed successfully');
       document.getElementById('chat-status').innerHTML = '연결됨 <span class="inline-block w-2 h-2 bg-emerald-500 rounded-full ml-1 animate-pulse"></span>';
       document.getElementById('chat-status').classList.remove('text-gray-500');
       document.getElementById('chat-status').classList.add('text-emerald-400');
     });
-    chatSubscription.bind('pusher:subscription_error', function(error) {
+    window.chatSubscription.bind('pusher:subscription_error', function(error) {
       console.error('[Chat] Subscription error:', error);
       document.getElementById('chat-status').textContent = '연결 실패';
       document.getElementById('chat-status').classList.add('text-red-400');
     });
-    chatSubscription.bind('chat-message', function(data) {
+    window.chatSubscription.bind('chat-message', function(data) {
       console.log('[Chat] Received message:', data);
       appendChatMessage(data);
     });
@@ -323,12 +338,12 @@
 
   // Pusher 초기화
   if (PUSHER_KEY && typeof Pusher !== 'undefined') {
-    chatPusher = new Pusher(PUSHER_KEY, { cluster: PUSHER_CLUSTER });
-    chatPusher.connection.bind('connected', function() {
+    window.chatPusher = new Pusher(PUSHER_KEY, { cluster: PUSHER_CLUSTER });
+    window.chatPusher.connection.bind('connected', function() {
       console.log('[Chat] Pusher connected!');
       subscribeToChatChannel();
     });
-    chatPusher.connection.bind('error', function(err) {
+    window.chatPusher.connection.bind('error', function(err) {
       console.error('[Chat] Pusher error:', err);
       document.getElementById('chat-status').textContent = '연결 실패';
     });
@@ -367,9 +382,37 @@
     if (e.key === 'Escape') closeInviteModal();
   });
 
+  // 음성 통화 끊기
+  function endVoiceCall() {
+    if (window.webRTCManager && window.webRTCManager.isInCall()) {
+      window.webRTCManager.endCall();
+      showToast('음성 연결을 종료했습니다', 'info');
+      document.getElementById('btn-hangup').classList.add('hidden');
+    }
+  }
+
+  // WebRTC 상태 변화 감지
+  if (window.webRTCManager) {
+    window.webRTCManager.setOnStateChange(function(state, peerName) {
+      var hangupBtn = document.getElementById('btn-hangup');
+      if (state === 'connected' || state === 'connecting') {
+        hangupBtn.classList.remove('hidden');
+        if (state === 'connected') {
+          showToast(peerName + '님과 연결되었습니다', 'success');
+        }
+      } else {
+        hangupBtn.classList.add('hidden');
+        if (state === 'disconnected') {
+          showToast('음성 연결이 종료되었습니다', 'info');
+        }
+      }
+    });
+  }
+
   // 전역 함수 노출
   window.openInviteModal = openInviteModal;
   window.closeInviteModal = closeInviteModal;
   window.sendVoiceRequest = sendVoiceRequest;
+  window.endVoiceCall = endVoiceCall;
 })();
 </script>

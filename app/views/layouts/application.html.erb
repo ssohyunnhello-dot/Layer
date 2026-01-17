@@ -111,5 +111,58 @@
       <%= yield %>
     </main>
     <%= render "shared/footer" %>
+
+    <% if logged_in? %>
+    <!-- 온라인 상태 하트비트 -->
+    <script data-turbo-temporary>
+    (function() {
+      var heartbeatInterval = null;
+      var HEARTBEAT_INTERVAL = 30000; // 30초
+
+      function sendHeartbeat() {
+        fetch('/heartbeat', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+          },
+          credentials: 'same-origin'
+        }).catch(function() {});
+      }
+
+      function startHeartbeat() {
+        if (heartbeatInterval) return;
+        sendHeartbeat();
+        heartbeatInterval = setInterval(sendHeartbeat, HEARTBEAT_INTERVAL);
+      }
+
+      function stopHeartbeat() {
+        if (heartbeatInterval) {
+          clearInterval(heartbeatInterval);
+          heartbeatInterval = null;
+        }
+      }
+
+      // 페이지 가시성 변경 감지
+      document.addEventListener('visibilitychange', function() {
+        if (document.hidden) {
+          stopHeartbeat();
+        } else {
+          startHeartbeat();
+        }
+      });
+
+      // 페이지 떠날 때 오프라인 처리
+      window.addEventListener('beforeunload', function() {
+        navigator.sendBeacon('/heartbeat', JSON.stringify({ leaving: true }));
+      });
+
+      // 시작
+      if (!document.hidden) {
+        startHeartbeat();
+      }
+    })();
+    </script>
+    <% end %>
   </body>
 </html>

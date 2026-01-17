@@ -22,6 +22,9 @@ Rails.application.routes.draw do
   post "profile/status", to: "profiles#update_status", as: :update_profile_status
   get "profile/:id", to: "profiles#show", as: :user_profile
 
+  # 온라인 상태 하트비트
+  post "heartbeat", to: "heartbeat#ping", as: :heartbeat
+
   # 게임 페이지
   get "games", to: "games#index", as: :games
   get "games/number-guess", to: "games#number_guess", as: :game_number_guess

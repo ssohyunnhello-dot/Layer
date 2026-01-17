@@ -16,9 +16,31 @@ class User < ApplicationRecord
     update(online_status: status, last_seen_at: Time.current)
   end
 
-  # 마지막 접속 시간 업데이트
+  # 온라인으로 변경
+  def go_online!
+    update(online_status: :online, last_seen_at: Time.current)
+  end
+
+  # 오프라인으로 변경
+  def go_offline!
+    update(online_status: :offline, last_seen_at: Time.current)
+  end
+
+  # 마지막 접속 시간 업데이트 (페이지 방문 시)
+  def touch_last_seen!
+    # 1분 이내 업데이트는 스킵 (성능 최적화)
+    return if last_seen_at && last_seen_at > 1.minute.ago
+    update_columns(last_seen_at: Time.current, online_status: User.online_statuses[:online])
+  end
+
+  # 실제 온라인 여부 (2분 이내 활동)
+  def currently_online?
+    online? && last_seen_at && last_seen_at > 2.minutes.ago
+  end
+
+  # 마지막 접속 시간 업데이트 (구버전 호환)
   def touch_last_seen
-    update_column(:last_seen_at, Time.current)
+    touch_last_seen!
   end
 
   # 프로필 사진 URL (기본 아바타 또는 업로드된 이미지)
@@ -26,10 +48,10 @@ class User < ApplicationRecord
     avatar.presence || default_avatar_url
   end
 
-  # 기본 아바타 (이름 이니셜 기반 색상)
+  # 기본 아바타 (사람 캐릭터)
   def default_avatar_url
-    # Dicebear API 사용 (무료 아바타 생성)
-    "https://api.dicebear.com/7.x/initials/svg?seed=#{CGI.escape(name)}&backgroundColor=random"
+    # Dicebear API 사용 - adventurer 스타일 (귀여운 사람 캐릭터)
+    "https://api.dicebear.com/7.x/adventurer/svg?seed=#{CGI.escape(name)}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf"
   end
 
   # 상태 표시 텍스트

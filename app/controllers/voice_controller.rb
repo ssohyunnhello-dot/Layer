@@ -27,6 +27,11 @@ class VoiceController < ApplicationController
     callee = User.find(params[:callee_id])
     channel_name = params[:channel_name]
 
+    # 친구 여부 확인
+    unless current_user.friend_with?(callee)
+      return render json: { success: false, error: "친구만 음성 통화를 요청할 수 있습니다" }, status: :forbidden
+    end
+
     # 기존 pending 요청이 있으면 만료 처리
     VoiceCallRequest.where(caller: current_user, callee: callee, status: "pending").update_all(status: "expired")
 
@@ -128,9 +133,18 @@ class VoiceController < ApplicationController
     render json: { success: false, error: e.message }, status: :unprocessable_entity
   end
 
-  # 온라인 사용자 목록
+  # 온라인 친구 목록
   def online_users
-    users = User.where.not(id: current_user.id).select(:id, :name, :email)
+    friends = current_user.friends
+    users = friends.map do |friend|
+      {
+        id: friend.id,
+        name: friend.name,
+        email: friend.email,
+        online: friend.currently_online?,
+        avatar_url: friend.avatar_url
+      }
+    end
     render json: { users: users }
   end
 

@@ -25,6 +25,16 @@ Rails.application.routes.draw do
   # 온라인 상태 하트비트
   post "heartbeat", to: "heartbeat#ping", as: :heartbeat
 
+  # 친구 관리
+  resources :friendships, only: [:index, :create, :destroy] do
+    member do
+      post :accept
+      post :reject
+    end
+  end
+  get "friends", to: "friendships#index", as: :friends
+  get "friends/search", to: "friendships#search", as: :friends_search
+
   # 게임 페이지
   get "games", to: "games#index", as: :games
   get "games/number-guess", to: "games#number_guess", as: :game_number_guess

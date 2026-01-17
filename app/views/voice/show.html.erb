@@ -282,7 +282,7 @@
             return '<button onclick="sendVoiceRequest(' + user.id + ', \'' + escapeHtml(user.name) + '\')" class="w-full flex items-center justify-between p-3 bg-gray-800 hover:bg-gray-700 rounded-xl border border-gray-700 hover:border-emerald-500 transition-all duration-200 group"><div class="flex items-center space-x-3"><div class="w-10 h-10 bg-gray-400 group-hover:bg-gray-300 rounded-full flex items-center justify-center transition-colors"><span class="text-white font-bold text-sm">' + escapeHtml(user.name.substring(0, 2).toUpperCase()) + '</span></div><div class="text-left"><p class="font-medium text-white">' + escapeHtml(user.name) + '</p><p class="text-xs text-gray-400">' + escapeHtml(user.email) + '</p></div></div><svg class="w-5 h-5 text-gray-500 group-hover:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg></button>';
           }).join('');
         } else {
-          userListEl.innerHTML = '<div class="text-center py-8"><p class="text-gray-400">초대할 수 있는 사용자가 없습니다</p></div>';
+          userListEl.innerHTML = '<div class="text-center py-8"><p class="text-gray-400">초대할 수 있는 친구가 없습니다</p><a href="/friends" class="text-emerald-400 hover:underline text-sm mt-2 inline-block">친구 추가하기</a></div>';
         }
       })
       .catch(function(error) {

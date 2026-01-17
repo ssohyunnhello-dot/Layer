@@ -1,15 +1,12 @@
-<div class="min-h-[calc(100vh-140px)] bg-gradient-to-br from-slate-900 via-indigo-900 to-slate-900">
+<div class="min-h-[calc(100vh-140px)] bg-black">
   <!-- 헤더 섹션 -->
   <div class="relative overflow-hidden">
-    <div class="absolute inset-0 bg-[url('data:image/svg+xml,%3Csvg width=%2260%22 height=%2260%22 viewBox=%220 0 60 60%22 xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cg fill=%22none%22 fill-rule=%22evenodd%22%3E%3Cg fill=%22%239C92AC%22 fill-opacity=%220.08%22%3E%3Cpath d=%22M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E')]"></div>
     <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <div class="text-center">
         <h1 class="text-4xl md:text-5xl font-bold text-white mb-4">
-          <span class="bg-gradient-to-r from-indigo-400 via-cyan-400 to-emerald-400 bg-clip-text text-transparent">
-            Voice Channels
-          </span>
+          Voice Channels
         </h1>
-        <p class="text-lg text-slate-300">친구들과 음성으로 대화하세요!</p>
+        <p class="text-lg text-gray-400">친구들과 음성으로 대화하세요!</p>
       </div>
     </div>
   </div>
@@ -20,9 +17,9 @@
 
       <!-- 왼쪽: 채널 목록 + 알림 패널 -->
       <div class="lg:col-span-1 space-y-6">
-        <div class="bg-gradient-to-br from-slate-800/80 to-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-700/50 p-6">
+        <div class="bg-gray-900 rounded-2xl border border-gray-800 p-6">
           <h2 class="text-lg font-bold text-white mb-4 flex items-center">
-            <svg class="w-5 h-5 mr-2 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg class="w-5 h-5 mr-2 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
             </svg>
             음성 채널
@@ -30,33 +27,33 @@
 
           <div class="space-y-2">
             <!-- 채널 1 -->
-            <button id="channel-general" class="channel-btn w-full flex items-center justify-between p-3 rounded-xl bg-slate-700/50 border border-slate-600/50 text-slate-300 hover:bg-slate-700/70 hover:text-white transition-all duration-200">
+            <button id="channel-general" class="channel-btn w-full flex items-center justify-between p-3 rounded-xl bg-gray-800 border border-gray-700 text-gray-300 hover:bg-gray-700 hover:text-white transition-all duration-200">
               <div class="flex items-center space-x-3">
-                <div class="w-3 h-3 bg-slate-500 rounded-full"></div>
+                <div class="w-3 h-3 bg-gray-500 rounded-full"></div>
                 <span class="font-medium">일반 대화방</span>
               </div>
             </button>
 
             <!-- 채널 2 -->
-            <button id="channel-gaming" class="channel-btn w-full flex items-center justify-between p-3 rounded-xl bg-slate-700/50 border border-slate-600/50 text-slate-300 hover:bg-slate-700/70 hover:text-white transition-all duration-200">
+            <button id="channel-gaming" class="channel-btn w-full flex items-center justify-between p-3 rounded-xl bg-gray-800 border border-gray-700 text-gray-300 hover:bg-gray-700 hover:text-white transition-all duration-200">
               <div class="flex items-center space-x-3">
-                <div class="w-3 h-3 bg-slate-500 rounded-full"></div>
+                <div class="w-3 h-3 bg-gray-500 rounded-full"></div>
                 <span class="font-medium">게임 채널</span>
               </div>
             </button>
 
             <!-- 채널 3 -->
-            <button id="channel-music" class="channel-btn w-full flex items-center justify-between p-3 rounded-xl bg-slate-700/50 border border-slate-600/50 text-slate-300 hover:bg-slate-700/70 hover:text-white transition-all duration-200">
+            <button id="channel-music" class="channel-btn w-full flex items-center justify-between p-3 rounded-xl bg-gray-800 border border-gray-700 text-gray-300 hover:bg-gray-700 hover:text-white transition-all duration-200">
               <div class="flex items-center space-x-3">
-                <div class="w-3 h-3 bg-slate-500 rounded-full"></div>
+                <div class="w-3 h-3 bg-gray-500 rounded-full"></div>
                 <span class="font-medium">음악 채널</span>
               </div>
             </button>
 
             <!-- 채널 4 -->
-            <button id="channel-study" class="channel-btn w-full flex items-center justify-between p-3 rounded-xl bg-slate-700/50 border border-slate-600/50 text-slate-300 hover:bg-slate-700/70 hover:text-white transition-all duration-200">
+            <button id="channel-study" class="channel-btn w-full flex items-center justify-between p-3 rounded-xl bg-gray-800 border border-gray-700 text-gray-300 hover:bg-gray-700 hover:text-white transition-all duration-200">
               <div class="flex items-center space-x-3">
-                <div class="w-3 h-3 bg-slate-500 rounded-full"></div>
+                <div class="w-3 h-3 bg-gray-500 rounded-full"></div>
                 <span class="font-medium">스터디룸</span>
               </div>
             </button>
@@ -64,22 +61,22 @@
         </div>
 
         <!-- 수신 알림 패널 -->
-        <div class="bg-gradient-to-br from-slate-800/80 to-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-700/50 p-6">
+        <div class="bg-gray-900 rounded-2xl border border-gray-800 p-6">
           <h2 class="text-lg font-bold text-white mb-4 flex items-center">
-            <svg class="w-5 h-5 mr-2 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg class="w-5 h-5 mr-2 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
             </svg>
             수신 알림
-            <span id="notification-badge" class="hidden ml-2 px-2 py-0.5 bg-red-500 text-white text-xs font-bold rounded-full">0</span>
+            <span id="notification-badge" class="hidden ml-2 px-2 py-0.5 bg-white text-black text-xs font-bold rounded-full">0</span>
           </h2>
 
           <div id="notification-panel" class="space-y-3">
             <!-- 알림이 없을 때 -->
             <div id="no-notifications" class="text-center py-6">
-              <svg class="w-10 h-10 text-slate-600 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="w-10 h-10 text-gray-600 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/>
               </svg>
-              <p class="text-sm text-slate-500">수신된 알림이 없습니다</p>
+              <p class="text-sm text-gray-500">수신된 알림이 없습니다</p>
             </div>
             <!-- 알림 목록이 여기에 동적으로 추가됩니다 -->
           </div>
@@ -89,27 +86,27 @@
       <!-- 오른쪽: 현재 채널 & 참가자 -->
       <div class="lg:col-span-2 space-y-6">
         <!-- 현재 연결 상태 -->
-        <div class="bg-gradient-to-br from-slate-800/80 to-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-700/50 p-6">
+        <div class="bg-gray-900 rounded-2xl border border-gray-800 p-6">
           <div class="flex items-center justify-between mb-6">
             <div>
               <h2 class="text-xl font-bold text-white flex items-center">
-                <span class="w-3 h-3 bg-slate-500 rounded-full mr-3"></span>
+                <span class="w-3 h-3 bg-gray-500 rounded-full mr-3"></span>
                 채널 선택 대기중
               </h2>
-              <p class="text-sm text-slate-400 mt-1">왼쪽에서 채널을 선택하세요</p>
+              <p class="text-sm text-gray-400 mt-1">왼쪽에서 채널을 선택하세요</p>
             </div>
             <div class="flex items-center space-x-3">
-              <button id="btn-mute" class="p-3 bg-slate-700/50 hover:bg-slate-600/50 rounded-xl border border-slate-600/50 text-white transition-all duration-200" title="마이크 끄기">
+              <button id="btn-mute" class="p-3 bg-gray-800 hover:bg-gray-700 rounded-xl border border-gray-700 text-white transition-all duration-200" title="마이크 끄기">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
                 </svg>
               </button>
-              <button id="btn-deafen" class="p-3 bg-slate-700/50 hover:bg-slate-600/50 rounded-xl border border-slate-600/50 text-white transition-all duration-200" title="소리 끄기">
+              <button id="btn-deafen" class="p-3 bg-gray-800 hover:bg-gray-700 rounded-xl border border-gray-700 text-white transition-all duration-200" title="소리 끄기">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
                 </svg>
               </button>
-              <button id="btn-disconnect" class="p-3 bg-red-500/20 hover:bg-red-500/40 rounded-xl border border-red-500/50 text-red-400 hover:text-red-300 transition-all duration-200" title="연결 끊기">
+              <button id="btn-disconnect" class="p-3 bg-gray-800 hover:bg-gray-700 rounded-xl border border-gray-600 text-gray-400 hover:text-white transition-all duration-200" title="연결 끊기">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 8l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M5 3a2 2 0 00-2 2v1c0 8.284 6.716 15 15 15h1a2 2 0 002-2v-3.28a1 1 0 00-.684-.948l-4.493-1.498a1 1 0 00-1.21.502l-1.13 2.257a11.042 11.042 0 01-5.516-5.517l2.257-1.128a1 1 0 00.502-1.21L9.228 3.683A1 1 0 008.279 3H5z"/>
                 </svg>
@@ -121,39 +118,39 @@
           <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
             <!-- 빈 슬롯 - 초대 버튼 -->
             <div class="relative group cursor-pointer" id="empty-slot" onclick="openInviteModal()">
-              <div class="aspect-square rounded-2xl bg-gradient-to-br from-slate-800/30 to-slate-900/30 border-2 border-dashed border-slate-600/50 flex items-center justify-center hover:border-indigo-500/50 hover:bg-indigo-500/10 transition-all duration-200">
-                <svg class="w-12 h-12 text-slate-600 group-hover:text-indigo-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div class="aspect-square rounded-2xl bg-gray-800 border-2 border-dashed border-gray-600 flex items-center justify-center hover:border-white hover:bg-gray-700 transition-all duration-200">
+                <svg class="w-12 h-12 text-gray-600 group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
                 </svg>
               </div>
               <div class="mt-2 text-center">
-                <p class="text-sm font-medium text-slate-500 group-hover:text-indigo-300 transition-colors">친구 초대</p>
-                <p class="text-xs text-slate-600 group-hover:text-indigo-400 transition-colors">클릭하여 초대</p>
+                <p class="text-sm font-medium text-gray-500 group-hover:text-white transition-colors">친구 초대</p>
+                <p class="text-xs text-gray-600 group-hover:text-gray-300 transition-colors">클릭하여 초대</p>
               </div>
             </div>
           </div>
         </div>
 
         <!-- 오디오 컨트롤 -->
-        <div class="bg-gradient-to-br from-slate-800/80 to-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-700/50 p-6">
+        <div class="bg-gray-900 rounded-2xl border border-gray-800 p-6">
           <h3 class="text-lg font-bold text-white mb-4">오디오 설정</h3>
           <div class="space-y-4">
             <!-- 마이크 볼륨 -->
             <div>
               <div class="flex items-center justify-between mb-2">
-                <label class="text-sm text-slate-300">마이크 볼륨</label>
-                <span class="text-sm text-indigo-400" id="mic-volume-value">75%</span>
+                <label class="text-sm text-gray-300">마이크 볼륨</label>
+                <span class="text-sm text-white" id="mic-volume-value">75%</span>
               </div>
-              <input type="range" id="mic-volume" min="0" max="100" value="75" class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-500">
+              <input type="range" id="mic-volume" min="0" max="100" value="75" class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-white">
             </div>
 
             <!-- 스피커 볼륨 -->
             <div>
               <div class="flex items-center justify-between mb-2">
-                <label class="text-sm text-slate-300">스피커 볼륨</label>
-                <span class="text-sm text-indigo-400" id="speaker-volume-value">100%</span>
+                <label class="text-sm text-gray-300">스피커 볼륨</label>
+                <span class="text-sm text-white" id="speaker-volume-value">100%</span>
               </div>
-              <input type="range" id="speaker-volume" min="0" max="100" value="100" class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-500">
+              <input type="range" id="speaker-volume" min="0" max="100" value="100" class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-white">
             </div>
           </div>
         </div>
@@ -165,48 +162,48 @@
 <!-- 사용자 초대 모달 -->
 <div id="invite-modal" class="fixed inset-0 z-50 hidden">
   <!-- 배경 오버레이 -->
-  <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="closeInviteModal()"></div>
+  <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" onclick="closeInviteModal()"></div>
 
   <!-- 모달 컨텐츠 -->
   <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
-    <div class="bg-gradient-to-br from-slate-800 to-slate-900 rounded-2xl border border-slate-700/50 shadow-2xl overflow-hidden">
+    <div class="bg-gray-900 rounded-2xl border border-gray-700 shadow-2xl overflow-hidden">
       <!-- 모달 헤더 -->
-      <div class="px-6 py-4 border-b border-slate-700/50 flex items-center justify-between">
+      <div class="px-6 py-4 border-b border-gray-700 flex items-center justify-between">
         <h3 class="text-xl font-bold text-white flex items-center">
-          <svg class="w-6 h-6 mr-2 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg class="w-6 h-6 mr-2 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>
           </svg>
           친구 초대
         </h3>
-        <button onclick="closeInviteModal()" class="p-2 hover:bg-slate-700/50 rounded-lg transition-colors">
-          <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <button onclick="closeInviteModal()" class="p-2 hover:bg-gray-800 rounded-lg transition-colors">
+          <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
           </svg>
         </button>
       </div>
 
       <!-- 현재 채널 정보 -->
-      <div class="px-6 py-3 bg-indigo-500/10 border-b border-slate-700/50">
-        <p class="text-sm text-slate-300">
-          <span class="text-indigo-400 font-medium" id="current-channel-name">일반 대화방</span> 채널로 초대합니다
+      <div class="px-6 py-3 bg-gray-800 border-b border-gray-700">
+        <p class="text-sm text-gray-300">
+          <span class="text-white font-medium" id="current-channel-name">일반 대화방</span> 채널로 초대합니다
         </p>
       </div>
 
       <!-- 사용자 목록 -->
       <div class="p-6">
-        <p class="text-sm text-slate-400 mb-4">초대할 사용자를 선택하세요</p>
+        <p class="text-sm text-gray-400 mb-4">초대할 사용자를 선택하세요</p>
         <div id="user-list" class="space-y-2 max-h-64 overflow-y-auto">
           <!-- 사용자 목록이 동적으로 로드됩니다 -->
           <div class="text-center py-8">
-            <div class="animate-spin w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full mx-auto"></div>
-            <p class="text-slate-400 mt-2">사용자 목록 로딩 중...</p>
+            <div class="animate-spin w-8 h-8 border-2 border-white border-t-transparent rounded-full mx-auto"></div>
+            <p class="text-gray-400 mt-2">사용자 목록 로딩 중...</p>
           </div>
         </div>
       </div>
 
       <!-- 모달 푸터 -->
-      <div class="px-6 py-4 border-t border-slate-700/50 bg-slate-800/50">
-        <button onclick="closeInviteModal()" class="w-full py-3 bg-slate-700 hover:bg-slate-600 text-white font-medium rounded-xl transition-colors">
+      <div class="px-6 py-4 border-t border-gray-700 bg-gray-800">
+        <button onclick="closeInviteModal()" class="w-full py-3 bg-white hover:bg-gray-200 text-black font-medium rounded-xl transition-colors">
           닫기
         </button>
       </div>
@@ -242,11 +239,11 @@ document.addEventListener('DOMContentLoaded', function() {
     btnMute.addEventListener('click', function() {
       isMuted = !isMuted;
       if (isMuted) {
-        this.classList.add('bg-red-500/30', 'border-red-500/50', 'text-red-400');
-        this.classList.remove('bg-slate-700/50', 'border-slate-600/50', 'text-white');
+        this.classList.add('bg-white', 'border-white', 'text-black');
+        this.classList.remove('bg-gray-800', 'border-gray-700', 'text-white');
       } else {
-        this.classList.remove('bg-red-500/30', 'border-red-500/50', 'text-red-400');
-        this.classList.add('bg-slate-700/50', 'border-slate-600/50', 'text-white');
+        this.classList.remove('bg-white', 'border-white', 'text-black');
+        this.classList.add('bg-gray-800', 'border-gray-700', 'text-white');
       }
     });
   }
@@ -259,11 +256,11 @@ document.addEventListener('DOMContentLoaded', function() {
     btnDeafen.addEventListener('click', function() {
       isDeafened = !isDeafened;
       if (isDeafened) {
-        this.classList.add('bg-red-500/30', 'border-red-500/50', 'text-red-400');
-        this.classList.remove('bg-slate-700/50', 'border-slate-600/50', 'text-white');
+        this.classList.add('bg-white', 'border-white', 'text-black');
+        this.classList.remove('bg-gray-800', 'border-gray-700', 'text-white');
       } else {
-        this.classList.remove('bg-red-500/30', 'border-red-500/50', 'text-red-400');
-        this.classList.add('bg-slate-700/50', 'border-slate-600/50', 'text-white');
+        this.classList.remove('bg-white', 'border-white', 'text-black');
+        this.classList.add('bg-gray-800', 'border-gray-700', 'text-white');
       }
     });
   }
@@ -275,16 +272,16 @@ document.addEventListener('DOMContentLoaded', function() {
   channelBtns.forEach(btn => {
     btn.addEventListener('click', function() {
       channelBtns.forEach(b => {
-        b.classList.remove('bg-indigo-500/20', 'border-indigo-500/50', 'text-white');
-        b.classList.add('bg-slate-700/50', 'border-slate-600/50', 'text-slate-300');
-        b.querySelector('div > div').classList.remove('bg-emerald-500', 'animate-pulse');
-        b.querySelector('div > div').classList.add('bg-slate-500');
+        b.classList.remove('bg-white/10', 'border-white', 'text-white');
+        b.classList.add('bg-gray-800', 'border-gray-700', 'text-gray-300');
+        b.querySelector('div > div').classList.remove('bg-white', 'animate-pulse');
+        b.querySelector('div > div').classList.add('bg-gray-500');
       });
 
-      this.classList.add('bg-indigo-500/20', 'border-indigo-500/50', 'text-white');
-      this.classList.remove('bg-slate-700/50', 'border-slate-600/50', 'text-slate-300');
-      this.querySelector('div > div').classList.add('bg-emerald-500', 'animate-pulse');
-      this.querySelector('div > div').classList.remove('bg-slate-500');
+      this.classList.add('bg-white/10', 'border-white', 'text-white');
+      this.classList.remove('bg-gray-800', 'border-gray-700', 'text-gray-300');
+      this.querySelector('div > div').classList.add('bg-white', 'animate-pulse');
+      this.querySelector('div > div').classList.remove('bg-gray-500');
 
       // 현재 채널 이름 업데이트
       currentChannelName = this.querySelector('span.font-medium').textContent;
@@ -325,17 +322,17 @@ async function loadUserList() {
     if (data.users && data.users.length > 0) {
       userListEl.innerHTML = data.users.map(user => `
         <button onclick="sendVoiceRequest(${user.id}, '${escapeHtml(user.name)}')"
-                class="w-full flex items-center justify-between p-4 bg-slate-700/30 hover:bg-indigo-500/20 rounded-xl border border-slate-600/50 hover:border-indigo-500/50 transition-all duration-200 group">
+                class="w-full flex items-center justify-between p-4 bg-gray-800 hover:bg-gray-700 rounded-xl border border-gray-700 hover:border-white transition-all duration-200 group">
           <div class="flex items-center space-x-3">
-            <div class="w-10 h-10 bg-gradient-to-br from-indigo-500 to-purple-500 rounded-full flex items-center justify-center">
-              <span class="text-white font-bold">${escapeHtml(user.name.substring(0, 2).toUpperCase())}</span>
+            <div class="w-10 h-10 bg-white rounded-full flex items-center justify-center">
+              <span class="text-black font-bold">${escapeHtml(user.name.substring(0, 2).toUpperCase())}</span>
             </div>
             <div class="text-left">
               <p class="font-medium text-white">${escapeHtml(user.name)}</p>
-              <p class="text-xs text-slate-400">${escapeHtml(user.email)}</p>
+              <p class="text-xs text-gray-400">${escapeHtml(user.email)}</p>
             </div>
           </div>
-          <div class="flex items-center space-x-2 text-indigo-400 opacity-0 group-hover:opacity-100 transition-opacity">
+          <div class="flex items-center space-x-2 text-white opacity-0 group-hover:opacity-100 transition-opacity">
             <span class="text-sm">초대</span>
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
@@ -346,10 +343,10 @@ async function loadUserList() {
     } else {
       userListEl.innerHTML = `
         <div class="text-center py-8">
-          <svg class="w-12 h-12 text-slate-600 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg class="w-12 h-12 text-gray-600 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
           </svg>
-          <p class="text-slate-400">초대할 수 있는 사용자가 없습니다</p>
+          <p class="text-gray-400">초대할 수 있는 사용자가 없습니다</p>
         </div>
       `;
     }
@@ -357,10 +354,10 @@ async function loadUserList() {
     console.error('Failed to load users:', error);
     userListEl.innerHTML = `
       <div class="text-center py-8">
-        <svg class="w-12 h-12 text-red-500 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg class="w-12 h-12 text-gray-500 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
         </svg>
-        <p class="text-red-400">사용자 목록을 불러오는데 실패했습니다</p>
+        <p class="text-gray-400">사용자 목록을 불러오는데 실패했습니다</p>
       </div>
     `;
   }

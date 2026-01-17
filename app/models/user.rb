@@ -48,10 +48,22 @@ class User < ApplicationRecord
     avatar.presence || default_avatar_url
   end
 
-  # 기본 아바타 (사람 캐릭터)
+  # 기본 아바타 (간단한 사람 실루엣)
   def default_avatar_url
-    # Dicebear API 사용 - adventurer 스타일 (귀여운 사람 캐릭터)
-    "https://api.dicebear.com/7.x/adventurer/svg?seed=#{CGI.escape(name)}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf"
+    # 사용자 이름 기반 배경색 생성
+    colors = %w[6366f1 8b5cf6 ec4899 f43f5e f97316 eab308 22c55e 14b8a6 06b6d4 3b82f6]
+    color = colors[name.bytes.sum % colors.length]
+
+    # 간단한 사람 실루엣 SVG (전화/안내판 스타일)
+    svg = <<~SVG
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+        <rect width="100" height="100" fill="##{color}"/>
+        <circle cx="50" cy="35" r="18" fill="white"/>
+        <ellipse cx="50" cy="85" rx="30" ry="25" fill="white"/>
+      </svg>
+    SVG
+
+    "data:image/svg+xml;base64,#{Base64.strict_encode64(svg)}"
   end
 
   # 상태 표시 텍스트
@@ -72,5 +84,10 @@ class User < ApplicationRecord
     when "busy" then "bg-red-500"
     else "bg-gray-500"
     end
+  end
+
+  # 아바타 테두리 색상 (온라인: 초록, 오프라인: 빨강)
+  def avatar_border_color
+    offline? ? "border-red-500" : "border-emerald-500"
   end
 end

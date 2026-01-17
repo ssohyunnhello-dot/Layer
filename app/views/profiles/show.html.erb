@@ -9,8 +9,8 @@
       <div class="px-8 pb-8">
         <!-- 아바타 -->
         <div class="relative -mt-16 mb-4">
-          <div class="w-32 h-32 rounded-full border-4 border-gray-900 overflow-hidden bg-gray-800">
-            <img src="<%= @user.avatar_url %>" alt="<%= @user.name %>" class="w-full h-full object-cover">
+          <div class="w-32 h-32 rounded-full border-4 <%= @user.avatar_border_color %> overflow-hidden bg-gray-400">
+            <img src="<%= @user.avatar_url %>" alt="<%= @user.name %>" class="w-full h-full object-cover grayscale">
           </div>
           <!-- 온라인 상태 표시 -->
           <div class="absolute bottom-2 right-2 w-6 h-6 rounded-full border-4 border-gray-900 <%= @user.status_color %>"></div>

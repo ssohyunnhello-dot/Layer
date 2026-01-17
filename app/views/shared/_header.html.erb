@@ -86,8 +86,8 @@
         <% if logged_in? %>
           <div class="flex items-center space-x-4">
             <a href="<%= profile_path %>" class="flex items-center space-x-2 px-3 py-1.5 bg-gray-800 hover:bg-gray-700 rounded-full transition-all duration-200">
-              <div class="w-7 h-7 rounded-full overflow-hidden bg-white">
-                <img src="<%= current_user.avatar_url %>" alt="<%= current_user.name %>" class="w-full h-full object-cover">
+              <div class="w-7 h-7 rounded-full overflow-hidden bg-gray-400 border-2 <%= current_user.avatar_border_color %>">
+                <img src="<%= current_user.avatar_url %>" alt="<%= current_user.name %>" class="w-full h-full object-cover grayscale">
               </div>
               <span class="text-sm font-medium text-black"><%= current_user.name %></span>
             </a>

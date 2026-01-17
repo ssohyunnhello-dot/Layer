@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_01_17_000001) do
+ActiveRecord::Schema[8.0].define(version: 2026_01_17_124240) do
   create_table "posts", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.string "title"
     t.string "body"
@@ -24,6 +24,11 @@ ActiveRecord::Schema[8.0].define(version: 2026_01_17_000001) do
     t.string "password_digest", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "avatar"
+    t.string "status_message", limit: 100
+    t.text "bio"
+    t.integer "online_status", default: 0, null: false
+    t.datetime "last_seen_at"
     t.index ["email"], name: "index_users_on_email", unique: true
   end
 

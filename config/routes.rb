@@ -15,6 +15,13 @@ Rails.application.routes.draw do
   # 메인 페이지
   get "main", to: "home#index", as: :main
 
+  # 프로필 페이지
+  get "profile", to: "profiles#show", as: :profile
+  get "profile/edit", to: "profiles#edit", as: :edit_profile
+  patch "profile", to: "profiles#update"
+  post "profile/status", to: "profiles#update_status", as: :update_profile_status
+  get "profile/:id", to: "profiles#show", as: :user_profile
+
   # 게임 페이지
   get "games", to: "games#index", as: :games
   get "games/number-guess", to: "games#number_guess", as: :game_number_guess

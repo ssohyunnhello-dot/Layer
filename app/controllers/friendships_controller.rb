@@ -86,19 +86,23 @@ class FriendshipsController < ApplicationController
     render json: { success: false, error: "요청을 찾을 수 없습니다" }, status: :not_found
   end
 
-  # 친구 삭제
+  # 친구 삭제 (friend_id로 친구 관계 삭제)
   def destroy
-    friendship = Friendship.find(params[:id])
+    friend_id = params[:id]
 
-    unless friendship.requester == current_user || friendship.receiver == current_user
-      return render json: { success: false, error: "권한이 없습니다" }, status: :forbidden
+    # 양방향으로 친구 관계 찾기
+    friendship = Friendship.accepted
+                           .where("(requester_id = ? AND receiver_id = ?) OR (requester_id = ? AND receiver_id = ?)",
+                                  current_user.id, friend_id, friend_id, current_user.id)
+                           .first
+
+    unless friendship
+      return render json: { success: false, error: "친구 관계를 찾을 수 없습니다" }, status: :not_found
     end
 
     friendship.destroy
 
     render json: { success: true, message: "친구를 삭제했습니다" }
-  rescue ActiveRecord::RecordNotFound
-    render json: { success: false, error: "친구 관계를 찾을 수 없습니다" }, status: :not_found
   end
 
   # 사용자 검색

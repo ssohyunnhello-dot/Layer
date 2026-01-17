@@ -8,6 +8,10 @@ class User < ApplicationRecord
   has_many :sent_friend_requests, class_name: "Friendship", foreign_key: :requester_id, dependent: :destroy
   has_many :received_friend_requests, class_name: "Friendship", foreign_key: :receiver_id, dependent: :destroy
 
+  # 메시지
+  has_many :sent_messages, class_name: "Message", foreign_key: :sender_id, dependent: :destroy
+  has_many :received_messages, class_name: "Message", foreign_key: :receiver_id, dependent: :destroy
+
   # Validations
   validates :email, presence: true, uniqueness: true, format: { with: URI::MailTo::EMAIL_REGEXP }
   validates :name, presence: true, length: { minimum: 2, maximum: 50 }
@@ -143,5 +147,20 @@ class User < ApplicationRecord
   # 친구 요청 수
   def pending_friend_request_count
     pending_friend_requests.count
+  end
+
+  # 읽지 않은 메시지 수
+  def unread_message_count
+    received_messages.unread.count
+  end
+
+  # 특정 사용자와의 대화
+  def conversation_with(user)
+    Message.between(self, user).order(created_at: :asc)
+  end
+
+  # 특정 사용자로부터 온 읽지 않은 메시지 수
+  def unread_from(user)
+    received_messages.where(sender: user).unread.count
   end
 end

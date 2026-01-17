@@ -1,0 +1,167 @@
+<div class="min-h-screen bg-black text-white flex flex-col">
+  <!-- 헤더 -->
+  <div class="bg-gray-900 border-b border-gray-800 px-4 py-3">
+    <div class="max-w-2xl mx-auto flex items-center space-x-4">
+      <a href="<%= messages_path %>" class="p-2 hover:bg-gray-800 rounded-lg transition-colors">
+        <svg class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+        </svg>
+      </a>
+      <div class="flex items-center space-x-3 flex-1">
+        <div class="relative">
+          <div class="w-10 h-10 rounded-full overflow-hidden bg-gray-700 border-2 <%= @friend.avatar_border_color %>">
+            <img src="<%= @friend.avatar_url %>" alt="<%= @friend.name %>" class="w-full h-full object-cover grayscale">
+          </div>
+          <% if @friend.currently_online? %>
+            <span class="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 rounded-full border-2 border-gray-900"></span>
+          <% end %>
+        </div>
+        <div>
+          <p class="font-medium text-white"><%= @friend.name %></p>
+          <p class="text-xs text-gray-400">
+            <% if @friend.currently_online? %>
+              <span class="text-emerald-400">온라인</span>
+            <% else %>
+              오프라인
+            <% end %>
+          </p>
+        </div>
+      </div>
+      <a href="<%= voice_path %>" class="p-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors" title="음성 통화">
+        <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/>
+        </svg>
+      </a>
+    </div>
+  </div>
+
+  <!-- 메시지 목록 -->
+  <div id="messages-container" class="flex-1 overflow-y-auto px-4 py-4" style="max-height: calc(100vh - 180px);">
+    <div class="max-w-2xl mx-auto space-y-3">
+      <% if @messages.empty? %>
+        <div class="text-center py-12">
+          <p class="text-gray-500">첫 메시지를 보내보세요!</p>
+        </div>
+      <% else %>
+        <% @messages.each do |message| %>
+          <% is_mine = message.sender == current_user %>
+          <div class="flex <%= is_mine ? 'justify-end' : 'justify-start' %>">
+            <div class="max-w-[75%] <%= is_mine ? 'bg-white text-black' : 'bg-gray-800 text-white' %> rounded-2xl px-4 py-2">
+              <p class="text-sm whitespace-pre-wrap"><%= message.content %></p>
+              <p class="text-xs <%= is_mine ? 'text-gray-500' : 'text-gray-400' %> mt-1 text-right">
+                <%= message.created_at.strftime("%H:%M") %>
+                <% if is_mine && message.read? %>
+                  <span class="ml-1">읽음</span>
+                <% end %>
+              </p>
+            </div>
+          </div>
+        <% end %>
+      <% end %>
+    </div>
+  </div>
+
+  <!-- 메시지 입력 -->
+  <div class="bg-gray-900 border-t border-gray-800 px-4 py-3">
+    <div class="max-w-2xl mx-auto">
+      <form id="message-form" class="flex space-x-3">
+        <input type="text" id="message-input" placeholder="메시지를 입력하세요..."
+               class="flex-1 bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-white transition-colors"
+               autocomplete="off" maxlength="2000">
+        <button type="submit" class="px-6 py-3 bg-white text-black font-medium rounded-xl hover:bg-gray-200 transition-colors flex items-center space-x-2">
+          <span class="hidden sm:inline">보내기</span>
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+          </svg>
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="https://js.pusher.com/8.2.0/pusher.min.js"></script>
+<script>
+  const PUSHER_KEY = '<%= @pusher_key %>';
+  const PUSHER_CLUSTER = '<%= @pusher_cluster %>';
+  const CURRENT_USER_ID = <%= current_user.id %>;
+  const FRIEND_ID = <%= @friend.id %>;
+
+  // 스크롤을 맨 아래로
+  function scrollToBottom() {
+    const container = document.getElementById('messages-container');
+    container.scrollTop = container.scrollHeight;
+  }
+  scrollToBottom();
+
+  // 메시지 추가
+  function appendMessage(content, isMine, time) {
+    const container = document.querySelector('#messages-container .space-y-3');
+    const div = document.createElement('div');
+    div.className = `flex ${isMine ? 'justify-end' : 'justify-start'}`;
+    div.innerHTML = `
+      <div class="max-w-[75%] ${isMine ? 'bg-white text-black' : 'bg-gray-800 text-white'} rounded-2xl px-4 py-2">
+        <p class="text-sm whitespace-pre-wrap">${escapeHtml(content)}</p>
+        <p class="text-xs ${isMine ? 'text-gray-500' : 'text-gray-400'} mt-1 text-right">${time}</p>
+      </div>
+    `;
+    container.appendChild(div);
+    scrollToBottom();
+  }
+
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  // 메시지 전송
+  document.getElementById('message-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const input = document.getElementById('message-input');
+    const content = input.value.trim();
+    if (!content) return;
+
+    input.value = '';
+    input.disabled = true;
+
+    try {
+      const response = await fetch(`/messages/${FRIEND_ID}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content
+        },
+        body: JSON.stringify({ content: content })
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        const time = new Date(data.message.created_at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+        appendMessage(content, true, time);
+      } else {
+        alert(data.error || '메시지 전송 실패');
+        input.value = content;
+      }
+    } catch (error) {
+      console.error('Message error:', error);
+      input.value = content;
+    }
+
+    input.disabled = false;
+    input.focus();
+  });
+
+  // 실시간 메시지 수신
+  if (PUSHER_KEY) {
+    const pusher = new Pusher(PUSHER_KEY, { cluster: PUSHER_CLUSTER });
+    const channel = pusher.subscribe(`messages-${CURRENT_USER_ID}`);
+
+    channel.bind('new-message', function(data) {
+      if (data.sender_id === FRIEND_ID) {
+        const time = new Date(data.created_at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+        appendMessage(data.content, false, time);
+      }
+    });
+  }
+</script>

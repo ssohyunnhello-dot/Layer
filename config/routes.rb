@@ -35,6 +35,11 @@ Rails.application.routes.draw do
   get "friends", to: "friendships#index", as: :friends
   get "friends/search", to: "friendships#search", as: :friends_search
 
+  # 메시지
+  get "messages", to: "messages#index", as: :messages
+  get "messages/:id", to: "messages#show", as: :conversation
+  post "messages/:friend_id", to: "messages#create", as: :send_message
+
   # 게임 페이지
   get "games", to: "games#index", as: :games
   get "games/number-guess", to: "games#number_guess", as: :game_number_guess

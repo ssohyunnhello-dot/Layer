@@ -1,3 +1,4 @@
 import { createConsumer } from "@rails/actioncable"
 
-export default createConsumer()
+// /cable 경로로 ActionCable 연결
+export default createConsumer("/cable")

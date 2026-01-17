@@ -9129,7 +9129,7 @@ function getConfig2(name) {
 }
 
 // app/javascript/channels/consumer.ts
-var consumer_default = createConsumer3();
+var consumer_default = createConsumer3("/cable");
 
 // app/javascript/channels/voice_notification_channel.ts
 var VoiceNotificationManager = class {
@@ -9140,14 +9140,19 @@ var VoiceNotificationManager = class {
     this.countdownInterval = null;
   }
   connect() {
+    console.log("[VoiceNotification] Attempting to connect...");
     this.subscription = consumer_default.subscriptions.create("VoiceNotificationChannel", {
       connected: () => {
-        console.log("VoiceNotificationChannel connected");
+        console.log("[VoiceNotification] Connected successfully!");
       },
       disconnected: () => {
-        console.log("VoiceNotificationChannel disconnected");
+        console.log("[VoiceNotification] Disconnected");
+      },
+      rejected: () => {
+        console.log("[VoiceNotification] Connection rejected - check if logged in");
       },
       received: (data) => {
+        console.log("[VoiceNotification] Received data:", data);
         this.handleNotification(data);
       }
     });
@@ -9230,6 +9235,7 @@ var VoiceNotificationManager = class {
     this.notificationContainer?.appendChild(notification);
     this.currentNotification = notification;
     this.addToNotificationPanel(data, expiresAt);
+    this.addToHeaderNotificationPanel(data, expiresAt);
     this.startCountdown(data.request_id, expiresAt);
     this.playNotificationSound();
   }
@@ -9273,7 +9279,6 @@ var VoiceNotificationManager = class {
     `;
     panel.insertBefore(panelCard, panel.firstChild);
     this.startPanelCountdown(data.request_id, expiresAt);
-    this.addToHeaderNotificationPanel(data, expiresAt);
   }
   addToHeaderNotificationPanel(data, expiresAt) {
     const headerList = document.getElementById("header-notification-list");
@@ -9504,8 +9509,14 @@ var VoiceNotificationManager = class {
 };
 var voiceNotificationManager = new VoiceNotificationManager();
 document.addEventListener("DOMContentLoaded", () => {
-  if (document.querySelector('meta[name="current-user-id"]')) {
+  console.log("[VoiceNotification] DOMContentLoaded fired");
+  const userMeta = document.querySelector('meta[name="current-user-id"]');
+  console.log("[VoiceNotification] User meta tag:", userMeta);
+  if (userMeta) {
+    console.log("[VoiceNotification] User ID:", userMeta.getAttribute("content"));
     voiceNotificationManager.connect();
+  } else {
+    console.log("[VoiceNotification] No user meta tag - not logged in");
   }
 });
 document.addEventListener("turbo:load", () => {

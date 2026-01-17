@@ -30,12 +30,11 @@
 
           <div class="space-y-2">
             <!-- 채널 1 -->
-            <button id="channel-general" class="channel-btn w-full flex items-center justify-between p-3 rounded-xl bg-indigo-500/20 border border-indigo-500/50 text-white hover:bg-indigo-500/30 transition-all duration-200">
+            <button id="channel-general" class="channel-btn w-full flex items-center justify-between p-3 rounded-xl bg-slate-700/50 border border-slate-600/50 text-slate-300 hover:bg-slate-700/70 hover:text-white transition-all duration-200">
               <div class="flex items-center space-x-3">
-                <div class="w-3 h-3 bg-emerald-500 rounded-full animate-pulse"></div>
+                <div class="w-3 h-3 bg-slate-500 rounded-full"></div>
                 <span class="font-medium">일반 대화방</span>
               </div>
-              <span class="text-xs text-slate-400">3명</span>
             </button>
 
             <!-- 채널 2 -->
@@ -44,7 +43,6 @@
                 <div class="w-3 h-3 bg-slate-500 rounded-full"></div>
                 <span class="font-medium">게임 채널</span>
               </div>
-              <span class="text-xs text-slate-400">0명</span>
             </button>
 
             <!-- 채널 3 -->
@@ -53,7 +51,6 @@
                 <div class="w-3 h-3 bg-slate-500 rounded-full"></div>
                 <span class="font-medium">음악 채널</span>
               </div>
-              <span class="text-xs text-slate-400">1명</span>
             </button>
 
             <!-- 채널 4 -->
@@ -62,7 +59,6 @@
                 <div class="w-3 h-3 bg-slate-500 rounded-full"></div>
                 <span class="font-medium">스터디룸</span>
               </div>
-              <span class="text-xs text-slate-400">2명</span>
             </button>
           </div>
         </div>
@@ -97,10 +93,10 @@
           <div class="flex items-center justify-between mb-6">
             <div>
               <h2 class="text-xl font-bold text-white flex items-center">
-                <span class="w-3 h-3 bg-emerald-500 rounded-full mr-3 animate-pulse"></span>
-                일반 대화방
+                <span class="w-3 h-3 bg-slate-500 rounded-full mr-3"></span>
+                채널 선택 대기중
               </h2>
-              <p class="text-sm text-slate-400 mt-1">현재 3명이 대화 중입니다</p>
+              <p class="text-sm text-slate-400 mt-1">왼쪽에서 채널을 선택하세요</p>
             </div>
             <div class="flex items-center space-x-3">
               <button id="btn-mute" class="p-3 bg-slate-700/50 hover:bg-slate-600/50 rounded-xl border border-slate-600/50 text-white transition-all duration-200" title="마이크 끄기">
@@ -121,56 +117,8 @@
             </div>
           </div>
 
-          <!-- 참가자 목록 -->
+          <!-- 참가자 목록 (비어있음) -->
           <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-            <!-- 참가자 1 (말하는 중) -->
-            <div class="relative group">
-              <div class="aspect-square rounded-2xl bg-gradient-to-br from-emerald-500/30 to-emerald-600/30 border-2 border-emerald-500 flex items-center justify-center overflow-hidden">
-                <div class="w-16 h-16 bg-gradient-to-br from-violet-500 to-indigo-500 rounded-full flex items-center justify-center">
-                  <span class="text-2xl font-bold text-white">P1</span>
-                </div>
-                <!-- 말하는 중 애니메이션 -->
-                <div class="absolute inset-0 border-2 border-emerald-400 rounded-2xl animate-ping opacity-50"></div>
-              </div>
-              <div class="mt-2 text-center">
-                <p class="text-sm font-medium text-white">Player1</p>
-                <p class="text-xs text-emerald-400">말하는 중</p>
-              </div>
-            </div>
-
-            <!-- 참가자 2 -->
-            <div class="relative group">
-              <div class="aspect-square rounded-2xl bg-gradient-to-br from-slate-700/50 to-slate-800/50 border border-slate-600/50 flex items-center justify-center">
-                <div class="w-16 h-16 bg-gradient-to-br from-pink-500 to-rose-500 rounded-full flex items-center justify-center">
-                  <span class="text-2xl font-bold text-white">GM</span>
-                </div>
-              </div>
-              <div class="mt-2 text-center">
-                <p class="text-sm font-medium text-white">GameMaster</p>
-                <p class="text-xs text-slate-400">듣는 중</p>
-              </div>
-            </div>
-
-            <!-- 참가자 3 (마이크 꺼짐) -->
-            <div class="relative group">
-              <div class="aspect-square rounded-2xl bg-gradient-to-br from-slate-700/50 to-slate-800/50 border border-slate-600/50 flex items-center justify-center">
-                <div class="w-16 h-16 bg-gradient-to-br from-amber-500 to-orange-500 rounded-full flex items-center justify-center">
-                  <span class="text-2xl font-bold text-white">PG</span>
-                </div>
-                <!-- 마이크 뮤트 아이콘 -->
-                <div class="absolute bottom-2 right-2 p-1.5 bg-red-500 rounded-lg">
-                  <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
-                  </svg>
-                </div>
-              </div>
-              <div class="mt-2 text-center">
-                <p class="text-sm font-medium text-white">ProGamer</p>
-                <p class="text-xs text-red-400">마이크 꺼짐</p>
-              </div>
-            </div>
-
             <!-- 빈 슬롯 - 초대 버튼 -->
             <div class="relative group cursor-pointer" id="empty-slot" onclick="openInviteModal()">
               <div class="aspect-square rounded-2xl bg-gradient-to-br from-slate-800/30 to-slate-900/30 border-2 border-dashed border-slate-600/50 flex items-center justify-center hover:border-indigo-500/50 hover:bg-indigo-500/10 transition-all duration-200">
@@ -179,7 +127,7 @@
                 </svg>
               </div>
               <div class="mt-2 text-center">
-                <p class="text-sm font-medium text-slate-500 group-hover:text-indigo-300 transition-colors">빈 자리</p>
+                <p class="text-sm font-medium text-slate-500 group-hover:text-indigo-300 transition-colors">친구 초대</p>
                 <p class="text-xs text-slate-600 group-hover:text-indigo-400 transition-colors">클릭하여 초대</p>
               </div>
             </div>

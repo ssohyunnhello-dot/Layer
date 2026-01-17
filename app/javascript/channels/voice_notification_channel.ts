@@ -33,14 +33,20 @@ class VoiceNotificationManager {
   countdownInterval: number | null = null
 
   connect() {
+    console.log("[VoiceNotification] Attempting to connect...")
+
     this.subscription = consumer.subscriptions.create("VoiceNotificationChannel", {
       connected: () => {
-        console.log("VoiceNotificationChannel connected")
+        console.log("[VoiceNotification] Connected successfully!")
       },
       disconnected: () => {
-        console.log("VoiceNotificationChannel disconnected")
+        console.log("[VoiceNotification] Disconnected")
+      },
+      rejected: () => {
+        console.log("[VoiceNotification] Connection rejected - check if logged in")
       },
       received: (data: VoiceNotificationData) => {
+        console.log("[VoiceNotification] Received data:", data)
         this.handleNotification(data)
       }
     })
@@ -134,8 +140,11 @@ class VoiceNotificationManager {
     this.notificationContainer?.appendChild(notification)
     this.currentNotification = notification
 
-    // 왼쪽 패널에도 알림 추가
+    // 왼쪽 패널에도 알림 추가 (음성 페이지에서만)
     this.addToNotificationPanel(data, expiresAt)
+
+    // 헤더 알림 패널에 추가 (모든 페이지에서)
+    this.addToHeaderNotificationPanel(data, expiresAt)
 
     // 카운트다운 시작
     this.startCountdown(data.request_id, expiresAt)
@@ -194,9 +203,6 @@ class VoiceNotificationManager {
 
     // 패널용 카운트다운도 시작
     this.startPanelCountdown(data.request_id, expiresAt)
-
-    // 헤더 알림 패널에도 추가
-    this.addToHeaderNotificationPanel(data, expiresAt)
   }
 
   addToHeaderNotificationPanel(data: IncomingCallData, expiresAt: Date) {
@@ -487,9 +493,15 @@ const voiceNotificationManager = new VoiceNotificationManager()
 
 // DOM 로드 시 연결
 document.addEventListener("DOMContentLoaded", () => {
+  console.log("[VoiceNotification] DOMContentLoaded fired")
   // 로그인된 사용자인 경우에만 연결
-  if (document.querySelector('meta[name="current-user-id"]')) {
+  const userMeta = document.querySelector('meta[name="current-user-id"]')
+  console.log("[VoiceNotification] User meta tag:", userMeta)
+  if (userMeta) {
+    console.log("[VoiceNotification] User ID:", userMeta.getAttribute("content"))
     voiceNotificationManager.connect()
+  } else {
+    console.log("[VoiceNotification] No user meta tag - not logged in")
   }
 })
 

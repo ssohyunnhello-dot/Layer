@@ -194,6 +194,107 @@ class VoiceNotificationManager {
 
     // 패널용 카운트다운도 시작
     this.startPanelCountdown(data.request_id, expiresAt)
+
+    // 헤더 알림 패널에도 추가
+    this.addToHeaderNotificationPanel(data, expiresAt)
+  }
+
+  addToHeaderNotificationPanel(data: IncomingCallData, expiresAt: Date) {
+    const headerList = document.getElementById("header-notification-list")
+    const headerNoNotifications = document.getElementById("header-no-notifications")
+    const headerBadge = document.getElementById("header-notification-badge")
+
+    if (!headerList) return
+
+    // "알림 없음" 메시지 숨기기
+    if (headerNoNotifications) {
+      headerNoNotifications.classList.add("hidden")
+    }
+
+    // 헤더 배지 업데이트
+    if (headerBadge) {
+      headerBadge.classList.remove("hidden")
+      const count = parseInt(headerBadge.textContent || "0") + 1
+      headerBadge.textContent = count.toString()
+    }
+
+    // 헤더용 알림 카드 생성
+    const headerCard = document.createElement("div")
+    headerCard.id = `header-notification-${data.request_id}`
+    headerCard.className = "border-b border-slate-100 last:border-b-0"
+    headerCard.innerHTML = `
+      <div class="p-4 hover:bg-slate-50 transition-colors">
+        <div class="flex items-center space-x-3 mb-3">
+          <div class="w-10 h-10 bg-gradient-to-br from-violet-500 to-indigo-500 rounded-full flex items-center justify-center flex-shrink-0">
+            <span class="text-white font-bold text-sm">${this.escapeHtml(data.caller_name.substring(0, 2).toUpperCase())}</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="font-medium text-slate-800 truncate">${this.escapeHtml(data.caller_name)}</p>
+            <p class="text-xs text-slate-500">${this.escapeHtml(data.channel_name)} 채널로 초대</p>
+          </div>
+          <span id="header-countdown-${data.request_id}" class="text-xs font-mono bg-amber-100 text-amber-700 px-2 py-1 rounded flex-shrink-0">30s</span>
+        </div>
+        <div class="flex space-x-2">
+          <button onclick="voiceNotificationManager.respondToCall(${data.request_id}, true)"
+                  class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold py-2 px-3 rounded-lg transition-colors">
+            수락
+          </button>
+          <button onclick="voiceNotificationManager.respondToCall(${data.request_id}, false)"
+                  class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-bold py-2 px-3 rounded-lg transition-colors">
+            거절
+          </button>
+        </div>
+      </div>
+    `
+
+    headerList.insertBefore(headerCard, headerList.firstChild)
+
+    // 헤더용 카운트다운 시작
+    this.startHeaderCountdown(data.request_id, expiresAt)
+  }
+
+  startHeaderCountdown(requestId: number, expiresAt: Date) {
+    const interval = window.setInterval(() => {
+      const remaining = Math.max(0, Math.floor((expiresAt.getTime() - Date.now()) / 1000))
+      const countdownEl = document.getElementById(`header-countdown-${requestId}`)
+
+      if (countdownEl) {
+        countdownEl.textContent = `${remaining}s`
+      }
+
+      if (remaining <= 0) {
+        clearInterval(interval)
+        this.removeFromHeaderNotificationPanel(requestId)
+      }
+    }, 1000)
+  }
+
+  removeFromHeaderNotificationPanel(requestId: number) {
+    const headerCard = document.getElementById(`header-notification-${requestId}`)
+    const headerList = document.getElementById("header-notification-list")
+    const headerNoNotifications = document.getElementById("header-no-notifications")
+    const headerBadge = document.getElementById("header-notification-badge")
+
+    if (headerCard) {
+      headerCard.remove()
+    }
+
+    // 헤더 배지 업데이트
+    if (headerBadge) {
+      const count = Math.max(0, parseInt(headerBadge.textContent || "0") - 1)
+      headerBadge.textContent = count.toString()
+      if (count === 0) {
+        headerBadge.classList.add("hidden")
+      }
+    }
+
+    // 남은 알림이 없으면 "알림 없음" 메시지 표시
+    if (headerList && headerNoNotifications) {
+      const remainingCards = headerList.querySelectorAll("[id^='header-notification-']")
+      if (remainingCards.length === 0) {
+        headerNoNotifications.classList.remove("hidden")
+      }
+    }
   }
 
   startPanelCountdown(requestId: number, expiresAt: Date) {
@@ -305,6 +406,7 @@ class VoiceNotificationManager {
   async respondToCall(requestId: number, accepted: boolean) {
     this.clearCurrentNotification()
     this.removeFromNotificationPanel(requestId)
+    this.removeFromHeaderNotificationPanel(requestId)
 
     try {
       const response = await fetch("/voice/respond", {

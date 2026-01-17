@@ -45,6 +45,46 @@
         </a>
       </div>
       <div class="flex items-center space-x-3">
+        <% if logged_in? %>
+          <!-- 알림 벨 버튼 -->
+          <div class="relative" id="notification-dropdown-container">
+            <button type="button" id="notification-bell-btn" class="relative p-2 text-slate-600 hover:text-violet-600 hover:bg-violet-50 rounded-lg transition-all duration-200">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+              </svg>
+              <!-- 알림 배지 -->
+              <span id="header-notification-badge" class="hidden absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full flex items-center justify-center animate-pulse">0</span>
+            </button>
+
+            <!-- 알림 드롭다운 패널 -->
+            <div id="notification-dropdown" class="hidden absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-2xl border border-slate-200/50 overflow-hidden z-50">
+              <div class="bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-3">
+                <h3 class="text-white font-bold flex items-center">
+                  <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                  </svg>
+                  알림
+                </h3>
+              </div>
+              <div id="header-notification-list" class="max-h-96 overflow-y-auto">
+                <!-- 알림이 없을 때 -->
+                <div id="header-no-notifications" class="text-center py-8 px-4">
+                  <svg class="w-12 h-12 text-slate-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/>
+                  </svg>
+                  <p class="text-slate-400 text-sm">새로운 알림이 없습니다</p>
+                </div>
+                <!-- 알림 목록이 여기에 동적으로 추가됩니다 -->
+              </div>
+              <div class="border-t border-slate-100 px-4 py-3 bg-slate-50">
+                <a href="<%= voice_path %>" class="block text-center text-sm text-violet-600 hover:text-violet-700 font-medium">
+                  음성 채널로 이동
+                </a>
+              </div>
+            </div>
+          </div>
+        <% end %>
+
         <!-- 모바일 햄버거 버튼 -->
         <button type="button" id="mobile-menu-button" class="md:hidden p-2 text-slate-600 hover:text-violet-600 hover:bg-violet-50 rounded-lg transition-all duration-200">
           <svg id="menu-icon-open" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -130,6 +170,25 @@
         mobileMenu.classList.toggle('hidden');
         menuIconOpen.classList.toggle('hidden');
         menuIconClose.classList.toggle('hidden');
+      });
+    }
+
+    // 알림 드롭다운 토글
+    const notificationBellBtn = document.getElementById('notification-bell-btn');
+    const notificationDropdown = document.getElementById('notification-dropdown');
+
+    if (notificationBellBtn && notificationDropdown) {
+      notificationBellBtn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        notificationDropdown.classList.toggle('hidden');
+      });
+
+      // 외부 클릭 시 드롭다운 닫기
+      document.addEventListener('click', function(e) {
+        const container = document.getElementById('notification-dropdown-container');
+        if (container && !container.contains(e.target)) {
+          notificationDropdown.classList.add('hidden');
+        }
       });
     }
   });

@@ -9229,8 +9229,164 @@ var VoiceNotificationManager = class {
     `;
     this.notificationContainer?.appendChild(notification);
     this.currentNotification = notification;
+    this.addToNotificationPanel(data, expiresAt);
     this.startCountdown(data.request_id, expiresAt);
     this.playNotificationSound();
+  }
+  addToNotificationPanel(data, expiresAt) {
+    const panel = document.getElementById("notification-panel");
+    const noNotifications = document.getElementById("no-notifications");
+    const badge = document.getElementById("notification-badge");
+    if (!panel) return;
+    if (noNotifications) {
+      noNotifications.classList.add("hidden");
+    }
+    if (badge) {
+      badge.classList.remove("hidden");
+      const count = parseInt(badge.textContent || "0") + 1;
+      badge.textContent = count.toString();
+    }
+    const panelCard = document.createElement("div");
+    panelCard.id = `panel-notification-${data.request_id}`;
+    panelCard.className = "bg-gradient-to-r from-indigo-500/20 to-purple-500/20 rounded-xl border border-indigo-500/50 p-4 animate-pulse-slow";
+    panelCard.innerHTML = `
+      <div class="flex items-center space-x-3 mb-3">
+        <div class="w-10 h-10 bg-gradient-to-br from-indigo-500 to-purple-500 rounded-full flex items-center justify-center">
+          <span class="text-white font-bold text-sm">${this.escapeHtml(data.caller_name.substring(0, 2).toUpperCase())}</span>
+        </div>
+        <div class="flex-1 min-w-0">
+          <p class="font-medium text-white truncate">${this.escapeHtml(data.caller_name)}</p>
+          <p class="text-xs text-indigo-300">${this.escapeHtml(data.channel_name)}</p>
+        </div>
+        <span id="panel-countdown-${data.request_id}" class="text-xs font-mono bg-slate-700 text-amber-400 px-2 py-1 rounded">30s</span>
+      </div>
+      <div class="flex space-x-2">
+        <button onclick="voiceNotificationManager.respondToCall(${data.request_id}, true)"
+                class="flex-1 bg-emerald-500 hover:bg-emerald-400 text-white text-sm font-bold py-2 px-3 rounded-lg transition-colors">
+          \uC218\uB77D
+        </button>
+        <button onclick="voiceNotificationManager.respondToCall(${data.request_id}, false)"
+                class="flex-1 bg-red-500/80 hover:bg-red-500 text-white text-sm font-bold py-2 px-3 rounded-lg transition-colors">
+          \uAC70\uC808
+        </button>
+      </div>
+    `;
+    panel.insertBefore(panelCard, panel.firstChild);
+    this.startPanelCountdown(data.request_id, expiresAt);
+    this.addToHeaderNotificationPanel(data, expiresAt);
+  }
+  addToHeaderNotificationPanel(data, expiresAt) {
+    const headerList = document.getElementById("header-notification-list");
+    const headerNoNotifications = document.getElementById("header-no-notifications");
+    const headerBadge = document.getElementById("header-notification-badge");
+    if (!headerList) return;
+    if (headerNoNotifications) {
+      headerNoNotifications.classList.add("hidden");
+    }
+    if (headerBadge) {
+      headerBadge.classList.remove("hidden");
+      const count = parseInt(headerBadge.textContent || "0") + 1;
+      headerBadge.textContent = count.toString();
+    }
+    const headerCard = document.createElement("div");
+    headerCard.id = `header-notification-${data.request_id}`;
+    headerCard.className = "border-b border-slate-100 last:border-b-0";
+    headerCard.innerHTML = `
+      <div class="p-4 hover:bg-slate-50 transition-colors">
+        <div class="flex items-center space-x-3 mb-3">
+          <div class="w-10 h-10 bg-gradient-to-br from-violet-500 to-indigo-500 rounded-full flex items-center justify-center flex-shrink-0">
+            <span class="text-white font-bold text-sm">${this.escapeHtml(data.caller_name.substring(0, 2).toUpperCase())}</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="font-medium text-slate-800 truncate">${this.escapeHtml(data.caller_name)}</p>
+            <p class="text-xs text-slate-500">${this.escapeHtml(data.channel_name)} \uCC44\uB110\uB85C \uCD08\uB300</p>
+          </div>
+          <span id="header-countdown-${data.request_id}" class="text-xs font-mono bg-amber-100 text-amber-700 px-2 py-1 rounded flex-shrink-0">30s</span>
+        </div>
+        <div class="flex space-x-2">
+          <button onclick="voiceNotificationManager.respondToCall(${data.request_id}, true)"
+                  class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold py-2 px-3 rounded-lg transition-colors">
+            \uC218\uB77D
+          </button>
+          <button onclick="voiceNotificationManager.respondToCall(${data.request_id}, false)"
+                  class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-bold py-2 px-3 rounded-lg transition-colors">
+            \uAC70\uC808
+          </button>
+        </div>
+      </div>
+    `;
+    headerList.insertBefore(headerCard, headerList.firstChild);
+    this.startHeaderCountdown(data.request_id, expiresAt);
+  }
+  startHeaderCountdown(requestId, expiresAt) {
+    const interval = window.setInterval(() => {
+      const remaining = Math.max(0, Math.floor((expiresAt.getTime() - Date.now()) / 1e3));
+      const countdownEl = document.getElementById(`header-countdown-${requestId}`);
+      if (countdownEl) {
+        countdownEl.textContent = `${remaining}s`;
+      }
+      if (remaining <= 0) {
+        clearInterval(interval);
+        this.removeFromHeaderNotificationPanel(requestId);
+      }
+    }, 1e3);
+  }
+  removeFromHeaderNotificationPanel(requestId) {
+    const headerCard = document.getElementById(`header-notification-${requestId}`);
+    const headerList = document.getElementById("header-notification-list");
+    const headerNoNotifications = document.getElementById("header-no-notifications");
+    const headerBadge = document.getElementById("header-notification-badge");
+    if (headerCard) {
+      headerCard.remove();
+    }
+    if (headerBadge) {
+      const count = Math.max(0, parseInt(headerBadge.textContent || "0") - 1);
+      headerBadge.textContent = count.toString();
+      if (count === 0) {
+        headerBadge.classList.add("hidden");
+      }
+    }
+    if (headerList && headerNoNotifications) {
+      const remainingCards = headerList.querySelectorAll("[id^='header-notification-']");
+      if (remainingCards.length === 0) {
+        headerNoNotifications.classList.remove("hidden");
+      }
+    }
+  }
+  startPanelCountdown(requestId, expiresAt) {
+    const interval = window.setInterval(() => {
+      const remaining = Math.max(0, Math.floor((expiresAt.getTime() - Date.now()) / 1e3));
+      const countdownEl = document.getElementById(`panel-countdown-${requestId}`);
+      if (countdownEl) {
+        countdownEl.textContent = `${remaining}s`;
+      }
+      if (remaining <= 0) {
+        clearInterval(interval);
+        this.removeFromNotificationPanel(requestId);
+      }
+    }, 1e3);
+  }
+  removeFromNotificationPanel(requestId) {
+    const panelCard = document.getElementById(`panel-notification-${requestId}`);
+    const panel = document.getElementById("notification-panel");
+    const noNotifications = document.getElementById("no-notifications");
+    const badge = document.getElementById("notification-badge");
+    if (panelCard) {
+      panelCard.remove();
+    }
+    if (badge) {
+      const count = Math.max(0, parseInt(badge.textContent || "0") - 1);
+      badge.textContent = count.toString();
+      if (count === 0) {
+        badge.classList.add("hidden");
+      }
+    }
+    if (panel && noNotifications) {
+      const remainingCards = panel.querySelectorAll("[id^='panel-notification-']");
+      if (remainingCards.length === 0) {
+        noNotifications.classList.remove("hidden");
+      }
+    }
   }
   startCountdown(requestId, expiresAt) {
     if (this.countdownInterval) {
@@ -9283,6 +9439,8 @@ var VoiceNotificationManager = class {
   }
   async respondToCall(requestId, accepted) {
     this.clearCurrentNotification();
+    this.removeFromNotificationPanel(requestId);
+    this.removeFromHeaderNotificationPanel(requestId);
     try {
       const response = await fetch("/voice/respond", {
         method: "POST",

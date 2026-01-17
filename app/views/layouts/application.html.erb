@@ -21,12 +21,45 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/icon.png">
 
+    <!-- Google Fonts: Nunito (둥근 영문) + Jua (귀여운 한글) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
     <%# Includes all stylesheet files in app/views/stylesheets %>
     <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
     <%= stylesheet_link_tag "tailwind", "data-turbo-track": "reload" %>
     <%= javascript_include_tag "application", "data-turbo-track": "reload", type: "module" %>
 
     <style>
+      /* 전역 폰트 설정 */
+      * {
+        font-family: 'Jua', 'Nunito', -apple-system, BlinkMacSystemFont, sans-serif;
+      }
+      body {
+        font-weight: 500;
+        letter-spacing: 0.02em;
+      }
+      h1, h2, h3, h4, h5, h6 {
+        font-weight: 700;
+      }
+      .font-medium {
+        font-weight: 600;
+      }
+      .font-bold {
+        font-weight: 700;
+      }
+      .font-semibold {
+        font-weight: 600;
+      }
+      /* 기본 텍스트 크기 약간 증가 */
+      .text-sm {
+        font-size: 0.9rem;
+      }
+      .text-xs {
+        font-size: 0.8rem;
+      }
+
       @keyframes slide-in {
         from {
           transform: translateX(100%);

@@ -1,0 +1,28 @@
+# Ignore bundler config
+/.bundle
+
+# Ignore all logfiles and tempfiles
+/log/*
+/tmp/*
+!/log/.keep
+!/tmp/.keep
+
+# Ignore storage
+/storage/*
+!/storage/.keep
+
+# Ignore node_modules
+/node_modules
+
+# Ignore master key for decrypting credentials and more
+/config/master.key
+
+# Ignore pidfiles
+/tmp/pids/*
+
+# Ignore uploaded files in development
+/storage/*
+!/storage/.keep
+
+# Ignore Mac system files
+.DS_Store

@@ -1,0 +1,41 @@
+# MySQL. Versions 5.5.8 and up are supported.
+#
+# Install the MySQL driver:
+#   gem install mysql2
+#
+default: &default
+  adapter: trilogy
+  encoding: utf8mb4
+  pool: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  username: root
+  password:
+  host: 127.0.0.1
+  port: 3306
+
+development:
+  <<: *default
+  database: rails8full_development
+
+test:
+  <<: *default
+  database: rails8full_test
+
+production:
+  primary: &primary_production
+    <<: *default
+    host: <%= ENV["DB_HOST"] %>
+    database: rails8full_production
+    username: rails8full
+    password: <%= ENV["MYSQL_PASSWORD"] %>
+  cache:
+    <<: *primary_production
+    database: rails8full_production_cache
+    migrations_paths: db/cache_migrate
+  queue:
+    <<: *primary_production
+    database: rails8full_production_queue
+    migrations_paths: db/queue_migrate
+  cable:
+    <<: *primary_production
+    database: rails8full_production_cable
+    migrations_paths: db/cable_migrate

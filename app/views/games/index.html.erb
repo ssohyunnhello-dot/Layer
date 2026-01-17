@@ -1,0 +1,227 @@
+<div class="min-h-[calc(100vh-140px)] bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900">
+  <!-- 헤더 섹션 -->
+  <div class="relative overflow-hidden">
+    <div class="absolute inset-0 bg-[url('data:image/svg+xml,%3Csvg width=%2260%22 height=%2260%22 viewBox=%220 0 60 60%22 xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cg fill=%22none%22 fill-rule=%22evenodd%22%3E%3Cg fill=%22%239C92AC%22 fill-opacity=%220.08%22%3E%3Cpath d=%22M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E')]"></div>
+    <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div class="text-center">
+        <h1 class="text-4xl md:text-5xl font-bold text-white mb-4">
+          <span class="bg-gradient-to-r from-violet-400 via-pink-400 to-amber-400 bg-clip-text text-transparent">
+            Mini Games
+          </span>
+        </h1>
+        <p class="text-lg text-slate-300">지금 바로 플레이하세요!</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 게임 카드 그리드 -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+
+      <!-- 게임 카드 1: 숫자 맞추기 -->
+      <a href="<%= game_number_guess_path %>" class="group relative bg-gradient-to-br from-slate-800/80 to-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-700/50 overflow-hidden hover:border-violet-500/50 transition-all duration-300 hover:shadow-xl hover:shadow-violet-500/20 hover:-translate-y-1 block">
+        <div class="aspect-square flex items-center justify-center bg-gradient-to-br from-violet-600/20 to-purple-600/20 p-8">
+          <div class="text-7xl group-hover:scale-110 transition-transform duration-300">🎯</div>
+        </div>
+        <div class="p-5">
+          <h3 class="text-lg font-bold text-white mb-2">숫자 맞추기</h3>
+          <p class="text-sm text-slate-400 mb-4">1~100 사이의 숫자를 맞춰보세요</p>
+          <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="px-2 py-1 bg-violet-500/20 text-violet-300 text-xs rounded-full">퍼즐</span>
+              <span class="text-xs text-slate-500">난이도: 쉬움</span>
+            </div>
+          </div>
+        </div>
+        <div class="absolute inset-0 flex items-center justify-center bg-slate-900/80 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+          <span class="px-8 py-3 bg-gradient-to-r from-violet-600 to-purple-600 text-white font-bold rounded-xl shadow-lg">
+            PLAY
+          </span>
+        </div>
+      </a>
+
+      <!-- 게임 카드 2: 가위바위보 -->
+      <div class="group relative bg-gradient-to-br from-slate-800/80 to-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-700/50 overflow-hidden hover:border-pink-500/50 transition-all duration-300 hover:shadow-xl hover:shadow-pink-500/20 hover:-translate-y-1">
+        <div class="aspect-square flex items-center justify-center bg-gradient-to-br from-pink-600/20 to-rose-600/20 p-8">
+          <div class="text-7xl group-hover:scale-110 transition-transform duration-300">✊</div>
+        </div>
+        <div class="p-5">
+          <h3 class="text-lg font-bold text-white mb-2">가위바위보</h3>
+          <p class="text-sm text-slate-400 mb-4">컴퓨터와 가위바위보 대결!</p>
+          <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="px-2 py-1 bg-pink-500/20 text-pink-300 text-xs rounded-full">대전</span>
+              <span class="text-xs text-slate-500">난이도: 쉬움</span>
+            </div>
+          </div>
+        </div>
+        <div class="absolute inset-0 flex items-center justify-center bg-slate-900/80 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+          <button class="px-8 py-3 bg-gradient-to-r from-pink-600 to-rose-600 text-white font-bold rounded-xl hover:from-pink-500 hover:to-rose-500 transform hover:scale-105 transition-all shadow-lg">
+            PLAY
+          </button>
+        </div>
+      </div>
+
+      <!-- 게임 카드 3: 반응속도 테스트 -->
+      <div class="group relative bg-gradient-to-br from-slate-800/80 to-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-700/50 overflow-hidden hover:border-amber-500/50 transition-all duration-300 hover:shadow-xl hover:shadow-amber-500/20 hover:-translate-y-1">
+        <div class="aspect-square flex items-center justify-center bg-gradient-to-br from-amber-600/20 to-orange-600/20 p-8">
+          <div class="text-7xl group-hover:scale-110 transition-transform duration-300">⚡</div>
+        </div>
+        <div class="p-5">
+          <h3 class="text-lg font-bold text-white mb-2">반응속도 테스트</h3>
+          <p class="text-sm text-slate-400 mb-4">당신의 반응속도는 몇 ms?</p>
+          <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="px-2 py-1 bg-amber-500/20 text-amber-300 text-xs rounded-full">스피드</span>
+              <span class="text-xs text-slate-500">난이도: 보통</span>
+            </div>
+          </div>
+        </div>
+        <div class="absolute inset-0 flex items-center justify-center bg-slate-900/80 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+          <button class="px-8 py-3 bg-gradient-to-r from-amber-600 to-orange-600 text-white font-bold rounded-xl hover:from-amber-500 hover:to-orange-500 transform hover:scale-105 transition-all shadow-lg">
+            PLAY
+          </button>
+        </div>
+      </div>
+
+      <!-- 게임 카드 4: 기억력 테스트 -->
+      <div class="group relative bg-gradient-to-br from-slate-800/80 to-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-700/50 overflow-hidden hover:border-emerald-500/50 transition-all duration-300 hover:shadow-xl hover:shadow-emerald-500/20 hover:-translate-y-1">
+        <div class="aspect-square flex items-center justify-center bg-gradient-to-br from-emerald-600/20 to-teal-600/20 p-8">
+          <div class="text-7xl group-hover:scale-110 transition-transform duration-300">🧠</div>
+        </div>
+        <div class="p-5">
+          <h3 class="text-lg font-bold text-white mb-2">기억력 테스트</h3>
+          <p class="text-sm text-slate-400 mb-4">카드 짝 맞추기 게임</p>
+          <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="px-2 py-1 bg-emerald-500/20 text-emerald-300 text-xs rounded-full">두뇌</span>
+              <span class="text-xs text-slate-500">난이도: 보통</span>
+            </div>
+          </div>
+        </div>
+        <div class="absolute inset-0 flex items-center justify-center bg-slate-900/80 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+          <button class="px-8 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold rounded-xl hover:from-emerald-500 hover:to-teal-500 transform hover:scale-105 transition-all shadow-lg">
+            PLAY
+          </button>
+        </div>
+      </div>
+
+      <!-- 게임 카드 5: 타자 게임 -->
+      <div class="group relative bg-gradient-to-br from-slate-800/80 to-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-700/50 overflow-hidden hover:border-cyan-500/50 transition-all duration-300 hover:shadow-xl hover:shadow-cyan-500/20 hover:-translate-y-1">
+        <div class="aspect-square flex items-center justify-center bg-gradient-to-br from-cyan-600/20 to-sky-600/20 p-8">
+          <div class="text-7xl group-hover:scale-110 transition-transform duration-300">⌨️</div>
+        </div>
+        <div class="p-5">
+          <h3 class="text-lg font-bold text-white mb-2">타자 게임</h3>
+          <p class="text-sm text-slate-400 mb-4">떨어지는 단어를 빠르게 입력!</p>
+          <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="px-2 py-1 bg-cyan-500/20 text-cyan-300 text-xs rounded-full">타이핑</span>
+              <span class="text-xs text-slate-500">난이도: 어려움</span>
+            </div>
+          </div>
+        </div>
+        <div class="absolute inset-0 flex items-center justify-center bg-slate-900/80 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+          <button class="px-8 py-3 bg-gradient-to-r from-cyan-600 to-sky-600 text-white font-bold rounded-xl hover:from-cyan-500 hover:to-sky-500 transform hover:scale-105 transition-all shadow-lg">
+            PLAY
+          </button>
+        </div>
+      </div>
+
+      <!-- 게임 카드 6: 주사위 게임 -->
+      <div class="group relative bg-gradient-to-br from-slate-800/80 to-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-700/50 overflow-hidden hover:border-red-500/50 transition-all duration-300 hover:shadow-xl hover:shadow-red-500/20 hover:-translate-y-1">
+        <div class="aspect-square flex items-center justify-center bg-gradient-to-br from-red-600/20 to-rose-600/20 p-8">
+          <div class="text-7xl group-hover:scale-110 transition-transform duration-300">🎲</div>
+        </div>
+        <div class="p-5">
+          <h3 class="text-lg font-bold text-white mb-2">주사위 게임</h3>
+          <p class="text-sm text-slate-400 mb-4">행운의 주사위를 굴려보세요</p>
+          <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="px-2 py-1 bg-red-500/20 text-red-300 text-xs rounded-full">운</span>
+              <span class="text-xs text-slate-500">난이도: 쉬움</span>
+            </div>
+          </div>
+        </div>
+        <div class="absolute inset-0 flex items-center justify-center bg-slate-900/80 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+          <button class="px-8 py-3 bg-gradient-to-r from-red-600 to-rose-600 text-white font-bold rounded-xl hover:from-red-500 hover:to-rose-500 transform hover:scale-105 transition-all shadow-lg">
+            PLAY
+          </button>
+        </div>
+      </div>
+
+      <!-- Coming Soon 카드 1 -->
+      <div class="relative bg-gradient-to-br from-slate-800/50 to-slate-900/50 backdrop-blur-xl rounded-2xl border border-slate-700/30 overflow-hidden">
+        <div class="aspect-square flex items-center justify-center bg-gradient-to-br from-slate-700/20 to-slate-800/20 p-8">
+          <div class="text-7xl opacity-30">🎮</div>
+        </div>
+        <div class="p-5">
+          <h3 class="text-lg font-bold text-slate-500 mb-2">Coming Soon</h3>
+          <p class="text-sm text-slate-600 mb-4">새로운 게임이 곧 추가됩니다</p>
+          <div class="flex items-center space-x-2">
+            <span class="px-2 py-1 bg-slate-700/30 text-slate-500 text-xs rounded-full">준비중</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Coming Soon 카드 2 -->
+      <div class="relative bg-gradient-to-br from-slate-800/50 to-slate-900/50 backdrop-blur-xl rounded-2xl border border-slate-700/30 overflow-hidden">
+        <div class="aspect-square flex items-center justify-center bg-gradient-to-br from-slate-700/20 to-slate-800/20 p-8">
+          <div class="text-7xl opacity-30">🕹️</div>
+        </div>
+        <div class="p-5">
+          <h3 class="text-lg font-bold text-slate-500 mb-2">Coming Soon</h3>
+          <p class="text-sm text-slate-600 mb-4">새로운 게임이 곧 추가됩니다</p>
+          <div class="flex items-center space-x-2">
+            <span class="px-2 py-1 bg-slate-700/30 text-slate-500 text-xs rounded-full">준비중</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 리더보드 섹션 -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-16">
+    <div class="bg-gradient-to-br from-slate-800/60 to-slate-900/60 backdrop-blur-xl rounded-2xl border border-slate-700/50 p-6">
+      <div class="flex items-center justify-between mb-6">
+        <h2 class="text-xl font-bold text-white flex items-center">
+          <span class="mr-2">🏆</span> 리더보드
+        </h2>
+        <span class="text-sm text-slate-400">이번 주 순위</span>
+      </div>
+      <div class="space-y-3">
+        <div class="flex items-center justify-between p-3 bg-gradient-to-r from-amber-500/20 to-transparent rounded-xl border border-amber-500/30">
+          <div class="flex items-center space-x-4">
+            <span class="text-2xl">🥇</span>
+            <div>
+              <p class="font-bold text-white">Player1</p>
+              <p class="text-xs text-slate-400">반응속도 테스트</p>
+            </div>
+          </div>
+          <span class="text-lg font-bold text-amber-400">142ms</span>
+        </div>
+        <div class="flex items-center justify-between p-3 bg-gradient-to-r from-slate-400/20 to-transparent rounded-xl border border-slate-500/30">
+          <div class="flex items-center space-x-4">
+            <span class="text-2xl">🥈</span>
+            <div>
+              <p class="font-bold text-white">GameMaster</p>
+              <p class="text-xs text-slate-400">타자 게임</p>
+            </div>
+          </div>
+          <span class="text-lg font-bold text-slate-300">9,850점</span>
+        </div>
+        <div class="flex items-center justify-between p-3 bg-gradient-to-r from-amber-700/20 to-transparent rounded-xl border border-amber-700/30">
+          <div class="flex items-center space-x-4">
+            <span class="text-2xl">🥉</span>
+            <div>
+              <p class="font-bold text-white">ProGamer</p>
+              <p class="text-xs text-slate-400">기억력 테스트</p>
+            </div>
+          </div>
+          <span class="text-lg font-bold text-amber-600">12턴 클리어</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

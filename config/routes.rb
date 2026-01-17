@@ -1,0 +1,36 @@
+Rails.application.routes.draw do
+  mount MissionControl::Jobs::Engine, at: "/jobs"
+
+  # 로그인 페이지를 루트로 설정
+  root "sessions#new"
+
+  # 로그인 관련 라우트
+  get "login", to: "sessions#new"
+  post "login", to: "sessions#create"
+  delete "logout", to: "sessions#destroy"
+
+  # 회원가입
+  post "signup", to: "users#create"
+
+  # 메인 페이지
+  get "main", to: "home#index", as: :main
+
+  # 게임 페이지
+  get "games", to: "games#index", as: :games
+  get "games/number-guess", to: "games#number_guess", as: :game_number_guess
+
+  # 음성연결 페이지
+  get "voice", to: "voice#index", as: :voice
+  post "voice/request", to: "voice#request_call", as: :voice_request
+  post "voice/respond", to: "voice#respond_call", as: :voice_respond
+  get "voice/online_users", to: "voice#online_users", as: :voice_online_users
+
+  get "up" => "rails/health#show", as: :rails_health_check
+
+  # Admin routes
+  namespace :admin do
+    get "/", to: "dashboard#index"
+    post "upload/clipboard", to: "uploads#clipboard"
+    post "upload/file", to: "uploads#file"
+  end
+end

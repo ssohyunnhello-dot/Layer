@@ -1,0 +1,89 @@
+<% require "dotenv"; Dotenv.load(".env") %>
+
+service: rails8full
+image: abangjago/rails8full
+servers:
+  web:
+    - 49.13.218.9
+  job:
+    hosts:
+      - 49.13.218.9
+    cmd: bin/jobs
+
+proxy:
+  ssl: true
+  host: railsfull.maful.web.id
+
+registry:
+  username: abangjago
+  password:
+    - KAMAL_REGISTRY_PASSWORD
+
+env:
+  secret:
+    - RAILS_MASTER_KEY
+    - POSTGRES_PASSWORD
+  clear:
+    DB_HOST: rails8full-db
+    POSTGRES_USER: rails8full
+    POSTGRES_DB: rails8full_production
+
+    # Run the Solid Queue Supervisor inside the web server's Puma process to do jobs.
+    # When you start using multiple servers, you should split out job processing to a dedicated machine.
+    SOLID_QUEUE_IN_PUMA: true
+
+    # Set number of processes dedicated to Solid Queue (default: 1)
+    # JOB_CONCURRENCY: 3
+
+    # Set number of cores available to the application on each server (default: 1).
+    # WEB_CONCURRENCY: 2
+
+    # Match this to any external database server to configure Active Record correctly
+    # DB_HOST: 192.168.0.2
+
+    # Log everything from Rails
+    # RAILS_LOG_LEVEL: debug
+
+# Aliases are triggered with "bin/kamal <alias>". You can overwrite arguments on invocation:
+# "bin/kamal logs -r job" will tail logs from the first server in the job section.
+aliases:
+  console: app exec --interactive --reuse "bin/rails console"
+  shell: app exec --interactive --reuse "bash"
+  logs: app logs -f
+  dbc: app exec --interactive --reuse "bin/rails dbconsole"
+
+
+# Use a persistent storage volume for sqlite database files and local Active Storage files.
+# Recommended to change this to a mounted volume path that is backed up off server.
+volumes:
+  - "rails8full_storage:/rails/storage"
+
+
+# Bridge fingerprinted assets, like JS and CSS, between versions to avoid
+# hitting 404 on in-flight requests. Combines all files from new and old
+# version inside the asset_path.
+asset_path: /rails/public/assets
+
+# Configure the image builder.
+builder:
+  arch: amd64
+
+ssh:
+  keys: ["~/.ssh/id_rsa"]
+
+accessories:
+  db:
+    image: postgres:16
+    host: 49.13.218.9
+    port: 5432
+    env:
+      clear:
+        DB_HOST: rails8full-db
+        POSTGRES_USER: rails8full
+        POSTGRES_DB: rails8full_production
+      secret:
+        - POSTGRES_PASSWORD
+    files:
+      - db/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh
+    directories:
+      - rails8full_storage:/var/lib/postgresql/data

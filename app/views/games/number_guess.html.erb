@@ -1,0 +1,356 @@
+<div class="min-h-[calc(100vh-140px)] bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center px-4 py-8">
+  <div class="w-full max-w-md">
+    <!-- 게임 카드 -->
+    <div class="bg-gradient-to-br from-slate-800/90 to-slate-900/90 backdrop-blur-xl rounded-3xl border border-slate-700/50 overflow-hidden shadow-2xl">
+
+      <!-- 헤더 -->
+      <div class="bg-gradient-to-r from-violet-600/20 to-purple-600/20 p-6 text-center border-b border-slate-700/50">
+        <div class="text-5xl mb-3">🎯</div>
+        <h1 class="text-2xl font-bold text-white">숫자 맞추기</h1>
+        <p class="text-slate-400 text-sm mt-1">1~100 사이의 숫자를 맞춰보세요!</p>
+      </div>
+
+      <!-- 게임 영역 -->
+      <div class="p-6">
+        <!-- 시도 횟수 & 범위 표시 -->
+        <div class="flex justify-between items-center mb-6">
+          <div class="bg-slate-700/50 px-4 py-2 rounded-xl">
+            <span class="text-slate-400 text-sm">시도</span>
+            <span id="attempts" class="text-white font-bold ml-2">0</span>
+            <span class="text-slate-500 text-sm">/ 10</span>
+          </div>
+          <div class="bg-slate-700/50 px-4 py-2 rounded-xl">
+            <span class="text-slate-400 text-sm">범위</span>
+            <span id="range" class="text-white font-bold ml-2">1 ~ 100</span>
+          </div>
+        </div>
+
+        <!-- 힌트 메시지 -->
+        <div id="message-box" class="bg-slate-700/30 rounded-2xl p-6 mb-6 text-center min-h-[100px] flex items-center justify-center">
+          <p id="message" class="text-lg text-slate-300">숫자를 입력하고 확인 버튼을 눌러주세요!</p>
+        </div>
+
+        <!-- 입력 영역 -->
+        <div id="input-area">
+          <div class="flex space-x-3 mb-4">
+            <input
+              type="number"
+              id="guess-input"
+              min="1"
+              max="100"
+              placeholder="1~100"
+              class="flex-1 px-6 py-4 bg-slate-700/50 border border-slate-600 rounded-xl text-white text-center text-2xl font-bold placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all"
+            >
+            <button
+              id="guess-btn"
+              class="px-8 py-4 bg-gradient-to-r from-violet-600 to-purple-600 text-white font-bold rounded-xl hover:from-violet-500 hover:to-purple-500 transform hover:scale-105 transition-all shadow-lg hover:shadow-violet-500/25"
+            >
+              확인
+            </button>
+          </div>
+        </div>
+
+        <!-- 히스토리 -->
+        <div id="history-section" class="hidden">
+          <div class="border-t border-slate-700/50 pt-4 mt-4">
+            <p class="text-slate-400 text-sm mb-3">추측 기록</p>
+            <div id="history" class="flex flex-wrap gap-2"></div>
+          </div>
+        </div>
+
+        <!-- 게임 오버 / 성공 버튼 -->
+        <div id="restart-area" class="hidden">
+          <button
+            id="restart-btn"
+            class="w-full py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold rounded-xl hover:from-emerald-500 hover:to-teal-500 transform hover:scale-105 transition-all shadow-lg"
+          >
+            🔄 다시 하기
+          </button>
+        </div>
+      </div>
+
+      <!-- 게임 통계 -->
+      <div class="bg-slate-800/50 p-4 border-t border-slate-700/50">
+        <div class="flex justify-around text-center">
+          <div>
+            <p class="text-slate-500 text-xs">총 게임</p>
+            <p id="total-games" class="text-white font-bold">0</p>
+          </div>
+          <div>
+            <p class="text-slate-500 text-xs">승리</p>
+            <p id="wins" class="text-emerald-400 font-bold">0</p>
+          </div>
+          <div>
+            <p class="text-slate-500 text-xs">최고 기록</p>
+            <p id="best-score" class="text-amber-400 font-bold">-</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 뒤로가기 -->
+    <div class="text-center mt-6">
+      <a href="<%= games_path %>" class="inline-flex items-center space-x-2 text-slate-400 hover:text-white transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+        </svg>
+        <span>게임 목록으로</span>
+      </a>
+    </div>
+  </div>
+</div>
+
+<script>
+class NumberGuessGame {
+  constructor() {
+    this.secretNumber = 0;
+    this.attempts = 0;
+    this.maxAttempts = 10;
+    this.minRange = 1;
+    this.maxRange = 100;
+    this.history = [];
+    this.gameOver = false;
+
+    // 통계 (로컬스토리지에서 불러오기)
+    this.stats = this.loadStats();
+
+    // DOM 요소
+    this.elements = {
+      input: document.getElementById('guess-input'),
+      guessBtn: document.getElementById('guess-btn'),
+      restartBtn: document.getElementById('restart-btn'),
+      message: document.getElementById('message'),
+      messageBox: document.getElementById('message-box'),
+      attempts: document.getElementById('attempts'),
+      range: document.getElementById('range'),
+      history: document.getElementById('history'),
+      historySection: document.getElementById('history-section'),
+      inputArea: document.getElementById('input-area'),
+      restartArea: document.getElementById('restart-area'),
+      totalGames: document.getElementById('total-games'),
+      wins: document.getElementById('wins'),
+      bestScore: document.getElementById('best-score')
+    };
+
+    this.init();
+  }
+
+  init() {
+    this.newGame();
+    this.bindEvents();
+    this.updateStatsDisplay();
+  }
+
+  newGame() {
+    this.secretNumber = Math.floor(Math.random() * 100) + 1;
+    this.attempts = 0;
+    this.minRange = 1;
+    this.maxRange = 100;
+    this.history = [];
+    this.gameOver = false;
+
+    // UI 초기화
+    this.elements.input.value = '';
+    this.elements.input.disabled = false;
+    this.elements.guessBtn.disabled = false;
+    this.elements.attempts.textContent = '0';
+    this.elements.range.textContent = '1 ~ 100';
+    this.elements.history.innerHTML = '';
+    this.elements.historySection.classList.add('hidden');
+    this.elements.inputArea.classList.remove('hidden');
+    this.elements.restartArea.classList.add('hidden');
+    this.elements.messageBox.className = 'bg-slate-700/30 rounded-2xl p-6 mb-6 text-center min-h-[100px] flex items-center justify-center';
+    this.setMessage('숫자를 입력하고 확인 버튼을 눌러주세요!', 'normal');
+
+    this.elements.input.focus();
+  }
+
+  bindEvents() {
+    this.elements.guessBtn.addEventListener('click', () => this.makeGuess());
+    this.elements.restartBtn.addEventListener('click', () => this.newGame());
+    this.elements.input.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') this.makeGuess();
+    });
+  }
+
+  makeGuess() {
+    if (this.gameOver) return;
+
+    const guess = parseInt(this.elements.input.value);
+
+    // 유효성 검사
+    if (isNaN(guess) || guess < 1 || guess > 100) {
+      this.setMessage('1~100 사이의 숫자를 입력해주세요!', 'warning');
+      this.shakeInput();
+      return;
+    }
+
+    // 이미 시도한 숫자인지 확인
+    if (this.history.includes(guess)) {
+      this.setMessage('이미 시도한 숫자입니다!', 'warning');
+      this.shakeInput();
+      return;
+    }
+
+    this.attempts++;
+    this.history.push(guess);
+    this.elements.attempts.textContent = this.attempts;
+    this.elements.input.value = '';
+
+    // 히스토리 표시
+    this.addToHistory(guess);
+
+    // 정답 확인
+    if (guess === this.secretNumber) {
+      this.win();
+    } else if (this.attempts >= this.maxAttempts) {
+      this.lose();
+    } else {
+      // 힌트 제공
+      if (guess < this.secretNumber) {
+        this.minRange = Math.max(this.minRange, guess + 1);
+        this.setMessage(`📈 ${guess}보다 큽니다!`, 'up');
+      } else {
+        this.maxRange = Math.min(this.maxRange, guess - 1);
+        this.setMessage(`📉 ${guess}보다 작습니다!`, 'down');
+      }
+      this.elements.range.textContent = `${this.minRange} ~ ${this.maxRange}`;
+      this.elements.input.focus();
+    }
+  }
+
+  addToHistory(guess) {
+    this.elements.historySection.classList.remove('hidden');
+    const badge = document.createElement('span');
+
+    let colorClass = 'bg-slate-600';
+    if (guess === this.secretNumber) {
+      colorClass = 'bg-emerald-500';
+    } else if (guess < this.secretNumber) {
+      colorClass = 'bg-blue-500';
+    } else {
+      colorClass = 'bg-red-500';
+    }
+
+    badge.className = `${colorClass} text-white px-3 py-1 rounded-full text-sm font-medium`;
+    badge.textContent = guess;
+    this.elements.history.appendChild(badge);
+  }
+
+  win() {
+    this.gameOver = true;
+    this.stats.totalGames++;
+    this.stats.wins++;
+
+    if (this.stats.bestScore === null || this.attempts < this.stats.bestScore) {
+      this.stats.bestScore = this.attempts;
+    }
+
+    this.saveStats();
+    this.updateStatsDisplay();
+
+    this.setMessage(`🎉 정답입니다! ${this.attempts}번 만에 맞추셨어요!`, 'success');
+    this.endGame();
+  }
+
+  lose() {
+    this.gameOver = true;
+    this.stats.totalGames++;
+    this.saveStats();
+    this.updateStatsDisplay();
+
+    this.setMessage(`😢 게임 오버! 정답은 ${this.secretNumber}이었습니다.`, 'fail');
+    this.endGame();
+  }
+
+  endGame() {
+    this.elements.input.disabled = true;
+    this.elements.guessBtn.disabled = true;
+    this.elements.inputArea.classList.add('hidden');
+    this.elements.restartArea.classList.remove('hidden');
+  }
+
+  setMessage(text, type) {
+    this.elements.message.textContent = text;
+
+    const baseClass = 'rounded-2xl p-6 mb-6 text-center min-h-[100px] flex items-center justify-center';
+
+    switch(type) {
+      case 'success':
+        this.elements.messageBox.className = `${baseClass} bg-emerald-500/20 border border-emerald-500/50`;
+        this.elements.message.className = 'text-lg text-emerald-300 font-bold';
+        break;
+      case 'fail':
+        this.elements.messageBox.className = `${baseClass} bg-red-500/20 border border-red-500/50`;
+        this.elements.message.className = 'text-lg text-red-300 font-bold';
+        break;
+      case 'up':
+        this.elements.messageBox.className = `${baseClass} bg-blue-500/20 border border-blue-500/50`;
+        this.elements.message.className = 'text-lg text-blue-300';
+        break;
+      case 'down':
+        this.elements.messageBox.className = `${baseClass} bg-red-500/20 border border-red-500/50`;
+        this.elements.message.className = 'text-lg text-red-300';
+        break;
+      case 'warning':
+        this.elements.messageBox.className = `${baseClass} bg-amber-500/20 border border-amber-500/50`;
+        this.elements.message.className = 'text-lg text-amber-300';
+        break;
+      default:
+        this.elements.messageBox.className = `${baseClass} bg-slate-700/30`;
+        this.elements.message.className = 'text-lg text-slate-300';
+    }
+  }
+
+  shakeInput() {
+    this.elements.input.classList.add('animate-shake');
+    setTimeout(() => {
+      this.elements.input.classList.remove('animate-shake');
+    }, 500);
+  }
+
+  loadStats() {
+    const saved = localStorage.getItem('numberGuessStats');
+    if (saved) {
+      return JSON.parse(saved);
+    }
+    return { totalGames: 0, wins: 0, bestScore: null };
+  }
+
+  saveStats() {
+    localStorage.setItem('numberGuessStats', JSON.stringify(this.stats));
+  }
+
+  updateStatsDisplay() {
+    this.elements.totalGames.textContent = this.stats.totalGames;
+    this.elements.wins.textContent = this.stats.wins;
+    this.elements.bestScore.textContent = this.stats.bestScore !== null ? `${this.stats.bestScore}회` : '-';
+  }
+}
+
+// 게임 시작
+document.addEventListener('DOMContentLoaded', () => {
+  new NumberGuessGame();
+});
+</script>
+
+<style>
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-10px); }
+  75% { transform: translateX(10px); }
+}
+.animate-shake {
+  animation: shake 0.3s ease-in-out;
+}
+
+/* 숫자 입력 스피너 제거 */
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type=number] {
+  -moz-appearance: textfield;
+}
+</style>

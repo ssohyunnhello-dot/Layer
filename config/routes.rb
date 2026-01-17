@@ -21,6 +21,7 @@ Rails.application.routes.draw do
 
   # 음성연결 페이지
   get "voice", to: "voice#index", as: :voice
+  get "voice/room/:channel_id", to: "voice#show", as: :voice_room
   post "voice/request", to: "voice#request_call", as: :voice_request
   post "voice/respond", to: "voice#respond_call", as: :voice_respond
   post "voice/signal", to: "voice#signal", as: :voice_signal

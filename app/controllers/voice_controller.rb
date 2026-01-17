@@ -1,7 +1,22 @@
 class VoiceController < ApplicationController
   before_action :require_login
 
+  CHANNELS = {
+    "general" => "일반 대화방",
+    "gaming" => "게임 채널",
+    "music" => "음악 채널",
+    "study" => "스터디룸"
+  }.freeze
+
   def index
+    @channels = CHANNELS
+    @pusher_key = ENV.fetch("PUSHER_KEY", "")
+    @pusher_cluster = ENV.fetch("PUSHER_CLUSTER", "ap3")
+  end
+
+  def show
+    @channel_id = params[:channel_id]
+    @channel_name = CHANNELS[@channel_id] || @channel_id.titleize
     @users = User.where.not(id: current_user.id)
     @pusher_key = ENV.fetch("PUSHER_KEY", "")
     @pusher_cluster = ENV.fetch("PUSHER_CLUSTER", "ap3")
@@ -121,16 +136,20 @@ class VoiceController < ApplicationController
 
   # 채팅 메시지 전송
   def send_message
-    channel_name = params[:channel_name]
+    channel_id = params[:channel_id].to_s.gsub(/[^a-z0-9-]/i, '')
+    channel_id = 'general' if channel_id.blank?
     message = params[:message]
 
     if message.blank?
       return render json: { success: false, error: "메시지를 입력하세요" }, status: :unprocessable_entity
     end
 
+    pusher_channel = "voice-channel-#{channel_id}"
+    Rails.logger.info "[Chat] Broadcasting to channel: #{pusher_channel}"
+
     # 채널의 모든 사용자에게 메시지 브로드캐스트
     Pusher.trigger(
-      "voice-channel-#{channel_name.parameterize}",
+      pusher_channel,
       "chat-message",
       {
         type: "chat_message",
@@ -141,8 +160,9 @@ class VoiceController < ApplicationController
       }
     )
 
-    render json: { success: true }
+    render json: { success: true, channel: pusher_channel }
   rescue => e
+    Rails.logger.error "[Chat] Error: #{e.message}"
     render json: { success: false, error: e.message }, status: :unprocessable_entity
   end
 

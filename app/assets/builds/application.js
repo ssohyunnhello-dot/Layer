@@ -12661,8 +12661,6 @@ Controller.values = {};
 
 // app/javascript/channels/voice_notification_channel.ts
 var import_pusher_js = __toESM(require_pusher());
-console.log("[DEBUG] voice_notification_channel.ts loading...");
-console.log("[DEBUG] Pusher imported:", typeof import_pusher_js.default);
 var VoiceNotificationManager = class {
   constructor() {
     this.pusher = null;
@@ -12744,7 +12742,7 @@ var VoiceNotificationManager = class {
     if (document.getElementById("voice-notification-container")) return;
     const container = document.createElement("div");
     container.id = "voice-notification-container";
-    container.className = "fixed top-4 right-4 z-50 space-y-2";
+    container.style.cssText = "position: fixed; top: 16px; right: 16px; z-index: 9999; display: flex; flex-direction: column; gap: 8px;";
     document.body.appendChild(container);
     this.notificationContainer = container;
   }
@@ -12753,36 +12751,36 @@ var VoiceNotificationManager = class {
     const expiresAt = new Date(data.expires_at);
     const notification = document.createElement("div");
     notification.id = `voice-notification-${data.request_id}`;
-    notification.className = "bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-2xl shadow-2xl p-6 max-w-sm border border-indigo-400/30";
+    notification.style.cssText = "background: linear-gradient(to right, #4f46e5, #7c3aed); color: white; border-radius: 16px; padding: 24px; max-width: 350px; box-shadow: 0 25px 50px rgba(0,0,0,0.5); border: 1px solid rgba(99, 102, 241, 0.3);";
     notification.innerHTML = `
-      <div class="flex items-start space-x-4">
-        <div class="flex-shrink-0">
-          <div class="w-14 h-14 bg-white/20 rounded-full flex items-center justify-center animate-pulse">
-            <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <div style="display: flex; align-items: flex-start; gap: 16px;">
+        <div style="flex-shrink: 0;">
+          <div style="width: 56px; height: 56px; background: rgba(255,255,255,0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+            <svg style="width: 32px; height: 32px; color: white;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/>
             </svg>
           </div>
         </div>
-        <div class="flex-1 min-w-0">
-          <p class="text-lg font-bold">\uC74C\uC131 \uC5F0\uACB0 \uC694\uCCAD</p>
-          <p class="text-sm text-indigo-100 mt-1">
-            <span class="font-semibold">${this.escapeHtml(data.caller_name)}</span>\uB2D8\uC774
+        <div style="flex: 1; min-width: 0;">
+          <p style="font-size: 18px; font-weight: bold; margin: 0;">\uC74C\uC131 \uC5F0\uACB0 \uC694\uCCAD</p>
+          <p style="font-size: 14px; color: #c7d2fe; margin-top: 4px;">
+            <span style="font-weight: 600;">${this.escapeHtml(data.caller_name)}</span>\uB2D8\uC774
           </p>
-          <p class="text-sm text-indigo-100">
-            <span class="font-medium text-yellow-300">${this.escapeHtml(data.channel_name)}</span> \uCC44\uB110\uB85C \uCD08\uB300\uD569\uB2C8\uB2E4
+          <p style="font-size: 14px; color: #c7d2fe;">
+            <span style="font-weight: 500; color: #fde047;">${this.escapeHtml(data.channel_name)}</span> \uCC44\uB110\uB85C \uCD08\uB300\uD569\uB2C8\uB2E4
           </p>
-          <p class="text-xs text-indigo-200 mt-2">
-            <span id="countdown-${data.request_id}" class="font-mono bg-white/10 px-2 py-0.5 rounded">30</span>\uCD08 \uD6C4 \uB9CC\uB8CC
+          <p style="font-size: 12px; color: #a5b4fc; margin-top: 8px;">
+            <span id="countdown-${data.request_id}" style="font-family: monospace; background: rgba(255,255,255,0.1); padding: 2px 8px; border-radius: 4px;">30</span>\uCD08 \uD6C4 \uB9CC\uB8CC
           </p>
         </div>
       </div>
-      <div class="flex space-x-3 mt-4">
+      <div style="display: flex; gap: 12px; margin-top: 16px;">
         <button onclick="window.voiceNotificationManager.respondToCall(${data.request_id}, true)"
-                class="flex-1 bg-emerald-500 hover:bg-emerald-400 text-white font-bold py-3 px-4 rounded-xl transition-all duration-200">
+                style="flex: 1; background: #10b981; color: white; font-weight: bold; padding: 12px 16px; border-radius: 12px; border: none; cursor: pointer;">
           \uC218\uB77D
         </button>
         <button onclick="window.voiceNotificationManager.respondToCall(${data.request_id}, false)"
-                class="flex-1 bg-red-500/80 hover:bg-red-500 text-white font-bold py-3 px-4 rounded-xl transition-all duration-200">
+                style="flex: 1; background: rgba(239, 68, 68, 0.8); color: white; font-weight: bold; padding: 12px 16px; border-radius: 12px; border: none; cursor: pointer;">
           \uAC70\uC808
         </button>
       </div>
@@ -12844,15 +12842,15 @@ var VoiceNotificationManager = class {
     this.showToast(`${data.sender_name}\uB2D8\uC774 \uC5F0\uACB0\uC744 \uC885\uB8CC\uD588\uC2B5\uB2C8\uB2E4`, "info");
   }
   showToast(message, type) {
-    const colors = {
-      success: "from-emerald-600 to-green-600",
-      error: "from-red-600 to-rose-600",
-      warning: "from-amber-600 to-orange-600",
-      info: "from-blue-600 to-indigo-600"
+    const bgColors = {
+      success: "#059669",
+      error: "#dc2626",
+      warning: "#d97706",
+      info: "#2563eb"
     };
     const toast = document.createElement("div");
-    toast.className = `bg-gradient-to-r ${colors[type]} text-white rounded-xl shadow-xl p-4 max-w-sm border flex items-center space-x-3`;
-    toast.innerHTML = `<span class="font-medium">${this.escapeHtml(message)}</span>`;
+    toast.style.cssText = `background: ${bgColors[type] || bgColors.info}; color: white; padding: 12px 16px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); max-width: 320px; font-weight: 500; margin-bottom: 8px;`;
+    toast.textContent = this.escapeHtml(message);
     this.notificationContainer?.appendChild(toast);
     setTimeout(() => {
       toast.remove();
@@ -12921,18 +12919,38 @@ var VoiceNotificationManager = class {
   }
 };
 var voiceNotificationManager = new VoiceNotificationManager();
-document.addEventListener("DOMContentLoaded", () => {
+function initVoiceNotification() {
   const userMeta = document.querySelector('meta[name="current-user-id"]');
   if (userMeta) {
-    voiceNotificationManager.connect();
+    if (!voiceNotificationManager.pusher) {
+      console.log("[VoiceNotification] Initializing...");
+      voiceNotificationManager.connect();
+    } else {
+      console.log("[VoiceNotification] Already connected, user:", voiceNotificationManager.userId);
+    }
+  } else {
+    console.log("[VoiceNotification] No user logged in");
   }
-});
-document.addEventListener("turbo:load", () => {
-  if (document.querySelector('meta[name="current-user-id"]') && !voiceNotificationManager.pusher) {
-    voiceNotificationManager.connect();
-  }
-});
+}
 window.voiceNotificationManager = voiceNotificationManager;
+console.log("[VoiceNotification] Module loaded");
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", () => {
+    console.log("[VoiceNotification] DOMContentLoaded fired");
+    initVoiceNotification();
+  });
+} else {
+  console.log("[VoiceNotification] DOM already ready, connecting now...");
+  initVoiceNotification();
+}
+document.addEventListener("turbo:load", () => {
+  console.log("[VoiceNotification] turbo:load fired");
+  initVoiceNotification();
+});
+document.addEventListener("turbo:render", () => {
+  console.log("[VoiceNotification] turbo:render fired");
+  initVoiceNotification();
+});
 
 // app/javascript/channels/webrtc_manager.ts
 var WebRTCManager = class {
@@ -13233,6 +13251,7 @@ var modal_controller_default = class extends Controller {
 };
 
 // app/javascript/application.ts
+console.log("[Application] Loading application.js...");
 var application = Application.start();
 application.debug = false;
 window.Stimulus = application;

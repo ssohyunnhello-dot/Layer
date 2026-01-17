@@ -6,564 +6,79 @@
         <h1 class="text-4xl md:text-5xl font-bold text-white mb-4">
           Voice Channels
         </h1>
-        <p class="text-lg text-gray-400">친구들과 음성으로 대화하세요!</p>
+        <p class="text-lg text-gray-400">대화방을 선택해서 친구들과 채팅하세요!</p>
       </div>
     </div>
   </div>
 
-  <!-- 음성 채널 섹션 -->
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-      <!-- 왼쪽: 채널 목록 + 알림 패널 -->
-      <div class="lg:col-span-1 space-y-6">
-        <div class="bg-gray-900 rounded-2xl border border-gray-800 p-6">
-          <h2 class="text-lg font-bold text-white mb-4 flex items-center">
-            <svg class="w-5 h-5 mr-2 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
-            </svg>
-            음성 채널
-          </h2>
-
-          <div class="space-y-2">
-            <!-- 채널 1 -->
-            <button id="channel-general" class="channel-btn w-full flex items-center justify-between p-3 rounded-xl bg-gray-800 border border-gray-700 text-gray-300 hover:bg-gray-700 hover:text-white transition-all duration-200">
-              <div class="flex items-center space-x-3">
-                <div class="w-3 h-3 bg-gray-500 rounded-full"></div>
-                <span class="font-medium">일반 대화방</span>
-              </div>
-            </button>
-
-            <!-- 채널 2 -->
-            <button id="channel-gaming" class="channel-btn w-full flex items-center justify-between p-3 rounded-xl bg-gray-800 border border-gray-700 text-gray-300 hover:bg-gray-700 hover:text-white transition-all duration-200">
-              <div class="flex items-center space-x-3">
-                <div class="w-3 h-3 bg-gray-500 rounded-full"></div>
-                <span class="font-medium">게임 채널</span>
-              </div>
-            </button>
-
-            <!-- 채널 3 -->
-            <button id="channel-music" class="channel-btn w-full flex items-center justify-between p-3 rounded-xl bg-gray-800 border border-gray-700 text-gray-300 hover:bg-gray-700 hover:text-white transition-all duration-200">
-              <div class="flex items-center space-x-3">
-                <div class="w-3 h-3 bg-gray-500 rounded-full"></div>
-                <span class="font-medium">음악 채널</span>
-              </div>
-            </button>
-
-            <!-- 채널 4 -->
-            <button id="channel-study" class="channel-btn w-full flex items-center justify-between p-3 rounded-xl bg-gray-800 border border-gray-700 text-gray-300 hover:bg-gray-700 hover:text-white transition-all duration-200">
-              <div class="flex items-center space-x-3">
-                <div class="w-3 h-3 bg-gray-500 rounded-full"></div>
-                <span class="font-medium">스터디룸</span>
-              </div>
-            </button>
-          </div>
-        </div>
-
-        <!-- 수신 알림 패널 -->
-        <div class="bg-gray-900 rounded-2xl border border-gray-800 p-6">
-          <h2 class="text-lg font-bold text-white mb-4 flex items-center">
-            <svg class="w-5 h-5 mr-2 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-            </svg>
-            수신 알림
-            <span id="notification-badge" class="hidden ml-2 px-2 py-0.5 bg-white text-black text-xs font-bold rounded-full">0</span>
-          </h2>
-
-          <div id="notification-panel" class="space-y-3">
-            <!-- 알림이 없을 때 -->
-            <div id="no-notifications" class="text-center py-6">
-              <svg class="w-10 h-10 text-gray-600 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/>
-              </svg>
-              <p class="text-sm text-gray-500">수신된 알림이 없습니다</p>
-            </div>
-            <!-- 알림 목록이 여기에 동적으로 추가됩니다 -->
-          </div>
-        </div>
-      </div>
-
-      <!-- 오른쪽: 현재 채널 & 참가자 -->
-      <div class="lg:col-span-2 space-y-6">
-        <!-- 현재 연결 상태 -->
-        <div class="bg-gray-900 rounded-2xl border border-gray-800 p-6">
-          <div class="flex items-center justify-between mb-6">
-            <div>
-              <h2 class="text-xl font-bold text-white flex items-center">
-                <span class="w-3 h-3 bg-gray-500 rounded-full mr-3"></span>
-                채널 선택 대기중
-              </h2>
-              <p class="text-sm text-gray-400 mt-1">왼쪽에서 채널을 선택하세요</p>
-            </div>
-            <div class="flex items-center space-x-3">
-              <button id="btn-mute" class="p-3 bg-gray-800 hover:bg-gray-700 rounded-xl border border-gray-700 text-white transition-all duration-200" title="마이크 끄기">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+  <!-- 대화방 목록 -->
+  <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <% @channels.each do |channel_id, channel_name| %>
+        <a href="<%= voice_room_path(channel_id) %>"
+           class="group block bg-gray-900 hover:bg-gray-800 rounded-2xl border border-gray-800 hover:border-emerald-500/50 p-6 transition-all duration-300 hover:scale-[1.02] hover:shadow-xl hover:shadow-emerald-500/10">
+          <div class="flex items-center space-x-4">
+            <div class="w-14 h-14 bg-gray-800 group-hover:bg-emerald-500 rounded-xl flex items-center justify-center transition-colors duration-300">
+              <% case channel_id %>
+              <% when "general" %>
+                <svg class="w-7 h-7 text-gray-400 group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8h2a2 2 0 012 2v6a2 2 0 01-2 2h-2v4l-4-4H9a1.994 1.994 0 01-1.414-.586m0 0L11 14h4a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2v4l.586-.586z"/>
+                </svg>
+              <% when "gaming" %>
+                <svg class="w-7 h-7 text-gray-400 group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/>
+                </svg>
+              <% when "music" %>
+                <svg class="w-7 h-7 text-gray-400 group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
+                </svg>
+              <% when "study" %>
+                <svg class="w-7 h-7 text-gray-400 group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                </svg>
+              <% else %>
+                <svg class="w-7 h-7 text-gray-400 group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
                 </svg>
-              </button>
-              <button id="btn-deafen" class="p-3 bg-gray-800 hover:bg-gray-700 rounded-xl border border-gray-700 text-white transition-all duration-200" title="소리 끄기">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
-                </svg>
-              </button>
-              <button id="btn-disconnect" class="p-3 bg-gray-800 hover:bg-gray-700 rounded-xl border border-gray-600 text-gray-400 hover:text-white transition-all duration-200" title="연결 끊기">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 8l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M5 3a2 2 0 00-2 2v1c0 8.284 6.716 15 15 15h1a2 2 0 002-2v-3.28a1 1 0 00-.684-.948l-4.493-1.498a1 1 0 00-1.21.502l-1.13 2.257a11.042 11.042 0 01-5.516-5.517l2.257-1.128a1 1 0 00.502-1.21L9.228 3.683A1 1 0 008.279 3H5z"/>
-                </svg>
-              </button>
+              <% end %>
             </div>
-          </div>
-
-          <!-- 참가자 목록 (비어있음) -->
-          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-            <!-- 빈 슬롯 - 초대 버튼 -->
-            <div class="relative group cursor-pointer" id="empty-slot" onclick="openInviteModal()">
-              <div class="aspect-square rounded-2xl bg-gray-800 border-2 border-dashed border-gray-600 flex items-center justify-center hover:border-white hover:bg-gray-700 transition-all duration-200">
-                <svg class="w-12 h-12 text-gray-600 group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
-                </svg>
-              </div>
-              <div class="mt-2 text-center">
-                <p class="text-sm font-medium text-gray-500 group-hover:text-white transition-colors">친구 초대</p>
-                <p class="text-xs text-gray-600 group-hover:text-gray-300 transition-colors">클릭하여 초대</p>
-              </div>
+            <div class="flex-1">
+              <h3 class="text-lg font-bold text-white group-hover:text-emerald-400 transition-colors">
+                <%= channel_name %>
+              </h3>
+              <p class="text-sm text-gray-500">
+                <% case channel_id %>
+                <% when "general" %>
+                  자유롭게 대화하는 공간
+                <% when "gaming" %>
+                  게임 이야기를 나누는 공간
+                <% when "music" %>
+                  음악을 공유하는 공간
+                <% when "study" %>
+                  함께 공부하는 공간
+                <% else %>
+                  대화방
+                <% end %>
+              </p>
             </div>
-          </div>
-        </div>
-
-        <!-- 채팅 -->
-        <div class="bg-gray-900 rounded-2xl border border-gray-800 p-6">
-          <h3 class="text-lg font-bold text-white mb-4 flex items-center">
-            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
-            </svg>
-            채팅
-            <span id="chat-channel-indicator" class="ml-2 text-sm font-normal text-gray-400">- 채널을 선택하세요</span>
-          </h3>
-
-          <!-- 메시지 목록 -->
-          <div id="chat-messages" class="h-64 overflow-y-auto space-y-3 mb-4 p-3 bg-gray-800 rounded-xl">
-            <div class="text-center text-gray-500 text-sm py-8">
-              채널을 선택하면 채팅을 시작할 수 있습니다
-            </div>
-          </div>
-
-          <!-- 메시지 입력 -->
-          <form id="chat-form" class="flex space-x-2">
-            <input type="text" id="chat-input" placeholder="메시지를 입력하세요..."
-                   class="flex-1 bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-white transition-colors"
-                   autocomplete="off">
-            <button type="submit" class="px-6 py-3 bg-white hover:bg-gray-200 text-black font-medium rounded-xl transition-colors">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+            <div class="flex items-center space-x-2">
+              <svg class="w-5 h-5 text-gray-600 group-hover:text-emerald-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
               </svg>
-            </button>
-          </form>
-        </div>
-
-        <!-- 오디오 컨트롤 -->
-        <div class="bg-gray-900 rounded-2xl border border-gray-800 p-6">
-          <h3 class="text-lg font-bold text-white mb-4">오디오 설정</h3>
-          <div class="space-y-4">
-            <!-- 마이크 볼륨 -->
-            <div>
-              <div class="flex items-center justify-between mb-2">
-                <label class="text-sm text-gray-300">마이크 볼륨</label>
-                <span class="text-sm text-white" id="mic-volume-value">75%</span>
-              </div>
-              <input type="range" id="mic-volume" min="0" max="100" value="75" class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-white">
-            </div>
-
-            <!-- 스피커 볼륨 -->
-            <div>
-              <div class="flex items-center justify-between mb-2">
-                <label class="text-sm text-gray-300">스피커 볼륨</label>
-                <span class="text-sm text-white" id="speaker-volume-value">100%</span>
-              </div>
-              <input type="range" id="speaker-volume" min="0" max="100" value="100" class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-white">
             </div>
           </div>
-        </div>
-      </div>
+        </a>
+      <% end %>
     </div>
-  </div>
-</div>
 
-<!-- 사용자 초대 모달 -->
-<div id="invite-modal" class="fixed inset-0 z-50 hidden">
-  <!-- 배경 오버레이 -->
-  <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" onclick="closeInviteModal()"></div>
-
-  <!-- 모달 컨텐츠 -->
-  <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
-    <div class="bg-gray-900 rounded-2xl border border-gray-700 shadow-2xl overflow-hidden">
-      <!-- 모달 헤더 -->
-      <div class="px-6 py-4 border-b border-gray-700 flex items-center justify-between">
-        <h3 class="text-xl font-bold text-white flex items-center">
-          <svg class="w-6 h-6 mr-2 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>
-          </svg>
-          친구 초대
-        </h3>
-        <button onclick="closeInviteModal()" class="p-2 hover:bg-gray-800 rounded-lg transition-colors">
-          <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-          </svg>
-        </button>
-      </div>
-
-      <!-- 현재 채널 정보 -->
-      <div class="px-6 py-3 bg-gray-800 border-b border-gray-700">
-        <p class="text-sm text-gray-300">
-          <span class="text-white font-medium" id="current-channel-name">일반 대화방</span> 채널로 초대합니다
-        </p>
-      </div>
-
-      <!-- 사용자 목록 -->
-      <div class="p-6">
-        <p class="text-sm text-gray-400 mb-4">초대할 사용자를 선택하세요</p>
-        <div id="user-list" class="space-y-2 max-h-64 overflow-y-auto">
-          <!-- 사용자 목록이 동적으로 로드됩니다 -->
-          <div class="text-center py-8">
-            <div class="animate-spin w-8 h-8 border-2 border-white border-t-transparent rounded-full mx-auto"></div>
-            <p class="text-gray-400 mt-2">사용자 목록 로딩 중...</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- 모달 푸터 -->
-      <div class="px-6 py-4 border-t border-gray-700 bg-gray-800">
-        <button onclick="closeInviteModal()" class="w-full py-3 bg-white hover:bg-gray-200 text-black font-medium rounded-xl transition-colors">
-          닫기
-        </button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-  // 볼륨 슬라이더
-  const micVolume = document.getElementById('mic-volume');
-  const speakerVolume = document.getElementById('speaker-volume');
-  const micVolumeValue = document.getElementById('mic-volume-value');
-  const speakerVolumeValue = document.getElementById('speaker-volume-value');
-
-  if (micVolume) {
-    micVolume.addEventListener('input', function() {
-      micVolumeValue.textContent = this.value + '%';
-    });
-  }
-
-  if (speakerVolume) {
-    speakerVolume.addEventListener('input', function() {
-      speakerVolumeValue.textContent = this.value + '%';
-    });
-  }
-
-  // 마이크 뮤트 토글
-  const btnMute = document.getElementById('btn-mute');
-  let isMuted = false;
-
-  if (btnMute) {
-    btnMute.addEventListener('click', function() {
-      isMuted = !isMuted;
-      if (isMuted) {
-        this.classList.add('bg-white', 'border-white', 'text-black');
-        this.classList.remove('bg-gray-800', 'border-gray-700', 'text-white');
-      } else {
-        this.classList.remove('bg-white', 'border-white', 'text-black');
-        this.classList.add('bg-gray-800', 'border-gray-700', 'text-white');
-      }
-    });
-  }
-
-  // 소리 끄기 토글
-  const btnDeafen = document.getElementById('btn-deafen');
-  let isDeafened = false;
-
-  if (btnDeafen) {
-    btnDeafen.addEventListener('click', function() {
-      isDeafened = !isDeafened;
-      if (isDeafened) {
-        this.classList.add('bg-white', 'border-white', 'text-black');
-        this.classList.remove('bg-gray-800', 'border-gray-700', 'text-white');
-      } else {
-        this.classList.remove('bg-white', 'border-white', 'text-black');
-        this.classList.add('bg-gray-800', 'border-gray-700', 'text-white');
-      }
-    });
-  }
-
-  // 채널 선택
-  const channelBtns = document.querySelectorAll('.channel-btn');
-  let currentChannelName = '일반 대화방';
-
-  channelBtns.forEach(btn => {
-    btn.addEventListener('click', function() {
-      channelBtns.forEach(b => {
-        b.classList.remove('bg-white/10', 'border-white', 'text-white');
-        b.classList.add('bg-gray-800', 'border-gray-700', 'text-gray-300');
-        b.querySelector('div > div').classList.remove('bg-white', 'animate-pulse');
-        b.querySelector('div > div').classList.add('bg-gray-500');
-      });
-
-      this.classList.add('bg-white/10', 'border-white', 'text-white');
-      this.classList.remove('bg-gray-800', 'border-gray-700', 'text-gray-300');
-      this.querySelector('div > div').classList.add('bg-white', 'animate-pulse');
-      this.querySelector('div > div').classList.remove('bg-gray-500');
-
-      // 현재 채널 이름 업데이트
-      currentChannelName = this.querySelector('span.font-medium').textContent;
-      const channelNameEl = document.getElementById('current-channel-name');
-      if (channelNameEl) {
-        channelNameEl.textContent = currentChannelName;
-      }
-    });
-  });
-
-  // 현재 채널 이름을 전역에서 접근 가능하도록
-  window.getCurrentChannelName = () => currentChannelName;
-
-  // ========== 채팅 기능 ==========
-  const chatForm = document.getElementById('chat-form');
-  const chatInput = document.getElementById('chat-input');
-  const chatMessages = document.getElementById('chat-messages');
-  const chatChannelIndicator = document.getElementById('chat-channel-indicator');
-  let currentChatChannel = null;
-  let chatSubscription = null;
-
-  // 채널 선택 시 채팅 채널도 구독
-  function subscribeToChatChannel(channelName) {
-    // 기존 구독 해제
-    if (chatSubscription && window.voiceNotificationManager && window.voiceNotificationManager.pusher) {
-      window.voiceNotificationManager.pusher.unsubscribe(currentChatChannel);
-    }
-
-    const channelId = channelName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-    currentChatChannel = `voice-channel-${channelId}`;
-
-    // 채팅 UI 업데이트
-    if (chatChannelIndicator) {
-      chatChannelIndicator.textContent = `- ${channelName}`;
-    }
-    if (chatMessages) {
-      chatMessages.innerHTML = `
-        <div class="text-center text-gray-500 text-sm py-4">
-          <p>${channelName} 채팅방에 입장했습니다</p>
-        </div>
-      `;
-    }
-
-    // Pusher 채널 구독
-    if (window.voiceNotificationManager && window.voiceNotificationManager.pusher) {
-      chatSubscription = window.voiceNotificationManager.pusher.subscribe(currentChatChannel);
-
-      chatSubscription.bind('chat-message', function(data) {
-        appendChatMessage(data);
-      });
-
-      console.log('[Chat] Subscribed to channel:', currentChatChannel);
-    } else {
-      console.log('[Chat] Pusher not available yet');
-    }
-  }
-
-  // 채팅 메시지 추가
-  function appendChatMessage(data) {
-    if (!chatMessages) return;
-
-    const currentUserId = parseInt(document.querySelector('meta[name="current-user-id"]')?.getAttribute('content') || '0');
-    const isOwnMessage = data.sender_id === currentUserId;
-
-    const messageDiv = document.createElement('div');
-    messageDiv.className = `flex ${isOwnMessage ? 'justify-end' : 'justify-start'}`;
-
-    const time = new Date(data.sent_at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
-
-    messageDiv.innerHTML = `
-      <div class="max-w-[70%] ${isOwnMessage ? 'bg-white text-black' : 'bg-gray-700 text-white'} rounded-2xl px-4 py-2">
-        ${!isOwnMessage ? `<p class="text-xs font-medium text-gray-400 mb-1">${escapeHtml(data.sender_name)}</p>` : ''}
-        <p class="text-sm">${escapeHtml(data.message)}</p>
-        <p class="text-xs ${isOwnMessage ? 'text-gray-500' : 'text-gray-400'} mt-1 text-right">${time}</p>
-      </div>
-    `;
-
-    chatMessages.appendChild(messageDiv);
-    chatMessages.scrollTop = chatMessages.scrollHeight;
-  }
-
-  // 채팅 폼 제출
-  if (chatForm && chatInput) {
-    chatForm.addEventListener('submit', async function(e) {
-      e.preventDefault();
-
-      const message = chatInput.value.trim();
-      if (!message) return;
-
-      if (!currentChatChannel) {
-        showToast('먼저 채널을 선택하세요', 'warning');
-        return;
-      }
-
-      try {
-        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-
-        const response = await fetch('/voice/message', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-Token': csrfToken
-          },
-          body: JSON.stringify({
-            channel_name: currentChannelName,
-            message: message
-          })
-        });
-
-        const data = await response.json();
-
-        if (data.success) {
-          chatInput.value = '';
-        } else {
-          showToast(data.error || '메시지 전송에 실패했습니다', 'error');
-        }
-      } catch (error) {
-        console.error('Failed to send message:', error);
-        showToast('메시지 전송 중 오류가 발생했습니다', 'error');
-      }
-    });
-  }
-
-  // 채널 버튼에 채팅 채널 구독 추가
-  channelBtns.forEach(btn => {
-    btn.addEventListener('click', function() {
-      const channelName = this.querySelector('span.font-medium').textContent;
-      subscribeToChatChannel(channelName);
-    });
-  });
-});
-
-// 초대 모달 열기
-function openInviteModal() {
-  const modal = document.getElementById('invite-modal');
-  modal.classList.remove('hidden');
-  document.body.classList.add('overflow-hidden');
-  loadUserList();
-}
-
-// 초대 모달 닫기
-function closeInviteModal() {
-  const modal = document.getElementById('invite-modal');
-  modal.classList.add('hidden');
-  document.body.classList.remove('overflow-hidden');
-}
-
-// 사용자 목록 로드
-async function loadUserList() {
-  const userListEl = document.getElementById('user-list');
-
-  try {
-    const response = await fetch('/voice/online_users');
-    const data = await response.json();
-
-    if (data.users && data.users.length > 0) {
-      userListEl.innerHTML = data.users.map(user => `
-        <button onclick="sendVoiceRequest(${user.id}, '${escapeHtml(user.name)}')"
-                class="w-full flex items-center justify-between p-4 bg-gray-800 hover:bg-gray-700 rounded-xl border border-gray-700 hover:border-white transition-all duration-200 group">
-          <div class="flex items-center space-x-3">
-            <div class="w-10 h-10 bg-white rounded-full flex items-center justify-center">
-              <span class="text-black font-bold">${escapeHtml(user.name.substring(0, 2).toUpperCase())}</span>
-            </div>
-            <div class="text-left">
-              <p class="font-medium text-white">${escapeHtml(user.name)}</p>
-              <p class="text-xs text-gray-400">${escapeHtml(user.email)}</p>
-            </div>
-          </div>
-          <div class="flex items-center space-x-2 text-white opacity-0 group-hover:opacity-100 transition-opacity">
-            <span class="text-sm">초대</span>
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
-            </svg>
-          </div>
-        </button>
-      `).join('');
-    } else {
-      userListEl.innerHTML = `
-        <div class="text-center py-8">
-          <svg class="w-12 h-12 text-gray-600 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
-          </svg>
-          <p class="text-gray-400">초대할 수 있는 사용자가 없습니다</p>
-        </div>
-      `;
-    }
-  } catch (error) {
-    console.error('Failed to load users:', error);
-    userListEl.innerHTML = `
-      <div class="text-center py-8">
-        <svg class="w-12 h-12 text-gray-500 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+    <!-- 안내 문구 -->
+    <div class="mt-12 text-center">
+      <div class="inline-flex items-center space-x-2 px-4 py-2 bg-gray-900 rounded-full border border-gray-800">
+        <svg class="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
         </svg>
-        <p class="text-gray-400">사용자 목록을 불러오는데 실패했습니다</p>
+        <span class="text-sm text-gray-400">대화방에 입장하면 실시간 채팅을 할 수 있습니다</span>
       </div>
-    `;
-  }
-}
-
-// 음성 연결 요청 전송
-async function sendVoiceRequest(userId, userName) {
-  const channelName = window.getCurrentChannelName ? window.getCurrentChannelName() : '일반 대화방';
-
-  try {
-    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-
-    const response = await fetch('/voice/request', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-CSRF-Token': csrfToken
-      },
-      body: JSON.stringify({
-        callee_id: userId,
-        channel_name: channelName
-      })
-    });
-
-    const data = await response.json();
-
-    if (data.success) {
-      closeInviteModal();
-      showToast(`${userName}님에게 연결 요청을 보냈습니다`, 'success');
-    } else {
-      showToast(data.error || '요청 전송에 실패했습니다', 'error');
-    }
-  } catch (error) {
-    console.error('Failed to send voice request:', error);
-    showToast('요청 전송 중 오류가 발생했습니다', 'error');
-  }
-}
-
-// 토스트 알림 표시
-function showToast(message, type) {
-  if (window.voiceNotificationManager) {
-    window.voiceNotificationManager.showToast(message, type);
-  } else {
-    alert(message);
-  }
-}
-
-// HTML 이스케이프
-function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
-}
-
-// ESC 키로 모달 닫기
-document.addEventListener('keydown', function(e) {
-  if (e.key === 'Escape') {
-    closeInviteModal();
-  }
-});
-</script>
+    </div>
+  </div>
+</div>

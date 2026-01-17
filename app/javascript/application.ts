@@ -1,3 +1,5 @@
+console.log("[Application] Loading application.js...")
+
 import "@hotwired/turbo-rails"
 import { Application } from "@hotwired/stimulus"
 import "./channels/voice_notification_channel"

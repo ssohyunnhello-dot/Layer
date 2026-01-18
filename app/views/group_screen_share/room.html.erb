@@ -1,0 +1,608 @@
+<div class="min-h-screen bg-black flex flex-col">
+  <!-- 상단 헤더 -->
+  <div class="bg-gray-900 border-b border-gray-800 px-4 py-3">
+    <div class="flex items-center justify-between">
+      <div class="flex items-center space-x-4">
+        <a href="<%= group_screen_share_path %>" id="btn-leave" class="p-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors">
+          <svg class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+          </svg>
+        </a>
+        <div>
+          <h1 class="text-white font-bold flex items-center">
+            <span class="w-2.5 h-2.5 bg-emerald-500 rounded-full mr-2 animate-pulse"></span>
+            <%= @room.name %>
+          </h1>
+          <div class="flex items-center space-x-2 text-sm text-gray-400">
+            <span id="room-duration">00:00</span>
+            <span>|</span>
+            <span>코드: <span class="font-mono text-emerald-400" id="room-code"><%= @room.room_code %></span></span>
+            <button onclick="copyRoomCode()" class="p-1 hover:bg-gray-700 rounded transition-colors" title="코드 복사">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center space-x-3">
+        <div class="flex items-center space-x-2 bg-gray-800 rounded-lg px-3 py-2">
+          <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
+          </svg>
+          <span id="participant-count" class="text-white font-medium"><%= @participants.count %></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 메인 비디오 그리드 -->
+  <div class="flex-1 p-4 overflow-hidden">
+    <div id="video-grid" class="h-full grid gap-3 transition-all duration-300">
+      <!-- 비디오 타일들이 여기에 동적으로 추가됩니다 -->
+    </div>
+  </div>
+
+  <!-- 참여자 목록 사이드바 (토글) -->
+  <div id="participants-sidebar" class="fixed right-0 top-0 h-full w-72 bg-gray-900 border-l border-gray-800 transform translate-x-full transition-transform duration-300 z-30">
+    <div class="p-4 border-b border-gray-800 flex items-center justify-between">
+      <h3 class="text-white font-bold">참여자</h3>
+      <button onclick="toggleParticipantsSidebar()" class="p-1 hover:bg-gray-800 rounded transition-colors">
+        <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+    <div id="participants-list" class="p-4 space-y-3 overflow-y-auto" style="max-height: calc(100vh - 60px);">
+      <!-- 참여자 목록 동적으로 렌더링 -->
+    </div>
+  </div>
+
+  <!-- 하단 컨트롤 바 -->
+  <div class="bg-gray-900 border-t border-gray-800 px-4 py-4">
+    <div class="flex items-center justify-center space-x-3">
+      <!-- 화면 공유 토글 -->
+      <button id="btn-share-screen" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="화면 공유">
+        <svg id="share-icon" class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+        </svg>
+      </button>
+
+      <!-- 마이크 토글 -->
+      <button id="btn-mic" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="마이크">
+        <svg id="mic-on-icon" class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
+        </svg>
+        <svg id="mic-off-icon" class="w-6 h-6 text-red-400 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+        </svg>
+      </button>
+
+      <!-- 참여자 목록 -->
+      <button id="btn-participants" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="참여자 목록">
+        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
+        </svg>
+      </button>
+
+      <!-- 나가기 -->
+      <button id="btn-leave-room" class="p-4 bg-red-500 hover:bg-red-600 rounded-full transition-all duration-200" title="나가기">
+        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+        </svg>
+      </button>
+
+      <!-- 전체 화면 -->
+      <button id="btn-fullscreen" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="전체 화면">
+        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script src="https://js.pusher.com/8.2.0/pusher.min.js"></script>
+<script>
+(function() {
+  var PUSHER_KEY = '<%= @pusher_key %>';
+  var PUSHER_CLUSTER = '<%= @pusher_cluster %>';
+  var CURRENT_USER_ID = <%= current_user.id %>;
+  var CURRENT_USER_NAME = '<%= current_user.name.gsub("'", "\\'") %>';
+  var ROOM_CODE = '<%= @room.room_code %>';
+  var IS_HOST = <%= @room.host == current_user %>;
+
+  var localScreenStream = null;
+  var localAudioStream = null;
+  var isMicOn = true;
+  var isSharing = false;
+  var roomStartTime = Date.now();
+  var durationInterval = null;
+  var participantsSidebarOpen = false;
+
+  // 참여자별 WebRTC 연결 관리
+  var peerConnections = {}; // userId -> RTCPeerConnection
+  var remoteStreams = {}; // userId -> MediaStream
+
+  var iceServers = {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' }
+    ]
+  };
+
+  // 초기 참여자 데이터
+  var participants = <%= raw @participants.map { |p| { id: p.user.id, name: p.user.name, avatar_url: p.user.avatar_url, is_sharing: p.is_sharing, is_host: p.user == @room.host } }.to_json %>;
+
+  function getCsrfToken() {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.getAttribute('content') : '';
+  }
+
+  // 그리드 레이아웃 업데이트
+  function updateGridLayout() {
+    var grid = document.getElementById('video-grid');
+    var sharingCount = Object.keys(remoteStreams).length + (isSharing ? 1 : 0);
+
+    grid.innerHTML = '';
+
+    if (sharingCount === 0) {
+      grid.className = 'h-full flex items-center justify-center';
+      grid.innerHTML = '<div class="text-center"><svg class="w-24 h-24 text-gray-700 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg><p class="text-gray-500 text-lg">화면 공유를 시작하세요</p><p class="text-gray-600 text-sm mt-2">하단의 화면 공유 버튼을 클릭하세요</p></div>';
+      return;
+    }
+
+    // 그리드 레이아웃 설정
+    var cols, rows;
+    if (sharingCount <= 1) { cols = 1; rows = 1; }
+    else if (sharingCount <= 2) { cols = 2; rows = 1; }
+    else if (sharingCount <= 4) { cols = 2; rows = 2; }
+    else if (sharingCount <= 6) { cols = 3; rows = 2; }
+    else { cols = 3; rows = 3; }
+
+    grid.className = 'h-full grid gap-3';
+    grid.style.gridTemplateColumns = 'repeat(' + cols + ', 1fr)';
+    grid.style.gridTemplateRows = 'repeat(' + rows + ', 1fr)';
+
+    // 내 화면 추가
+    if (isSharing && localScreenStream) {
+      var myTile = createVideoTile(CURRENT_USER_ID, CURRENT_USER_NAME + ' (나)', localScreenStream, true);
+      grid.appendChild(myTile);
+    }
+
+    // 다른 참여자 화면 추가
+    Object.keys(remoteStreams).forEach(function(userId) {
+      var participant = participants.find(function(p) { return p.id == userId; });
+      var name = participant ? participant.name : '참여자';
+      var tile = createVideoTile(userId, name, remoteStreams[userId], false);
+      grid.appendChild(tile);
+    });
+  }
+
+  function createVideoTile(userId, name, stream, isLocal) {
+    var tile = document.createElement('div');
+    tile.className = 'relative bg-gray-800 rounded-2xl overflow-hidden';
+    tile.id = 'tile-' + userId;
+
+    var video = document.createElement('video');
+    video.autoplay = true;
+    video.playsinline = true;
+    video.muted = isLocal;
+    video.className = 'w-full h-full object-contain';
+    video.srcObject = stream;
+
+    var nameTag = document.createElement('div');
+    nameTag.className = 'absolute bottom-3 left-3 bg-black/60 backdrop-blur-sm rounded-lg px-3 py-1.5 flex items-center space-x-2';
+    nameTag.innerHTML = '<span class="w-2 h-2 bg-emerald-500 rounded-full"></span><span class="text-white text-sm font-medium">' + escapeHtml(name) + '</span>';
+
+    tile.appendChild(video);
+    tile.appendChild(nameTag);
+
+    return tile;
+  }
+
+  // 화면 공유 시작/중지
+  async function toggleScreenShare() {
+    if (!isSharing) {
+      try {
+        localScreenStream = await navigator.mediaDevices.getDisplayMedia({
+          video: { cursor: 'always' },
+          audio: true
+        });
+
+        isSharing = true;
+        document.getElementById('btn-share-screen').classList.add('bg-emerald-500');
+        document.getElementById('btn-share-screen').classList.remove('bg-gray-700');
+
+        localScreenStream.getVideoTracks()[0].onended = function() {
+          stopScreenShare();
+        };
+
+        // 서버에 공유 상태 알림
+        await fetch('/group_screen_share/room/' + ROOM_CODE + '/toggle_sharing', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
+          body: JSON.stringify({ is_sharing: true })
+        });
+
+        // 기존 참여자들에게 offer 전송
+        participants.forEach(function(p) {
+          if (p.id !== CURRENT_USER_ID) {
+            createOfferTo(p.id);
+          }
+        });
+
+        updateGridLayout();
+        showToast('화면 공유가 시작되었습니다', 'success');
+      } catch (err) {
+        console.error('[GroupShare] Screen share error:', err);
+        showToast('화면 공유에 실패했습니다', 'error');
+      }
+    } else {
+      stopScreenShare();
+    }
+  }
+
+  async function stopScreenShare() {
+    if (localScreenStream) {
+      localScreenStream.getTracks().forEach(function(track) { track.stop(); });
+      localScreenStream = null;
+    }
+
+    isSharing = false;
+    document.getElementById('btn-share-screen').classList.remove('bg-emerald-500');
+    document.getElementById('btn-share-screen').classList.add('bg-gray-700');
+
+    // 서버에 공유 중지 알림
+    await fetch('/group_screen_share/room/' + ROOM_CODE + '/toggle_sharing', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
+      body: JSON.stringify({ is_sharing: false })
+    });
+
+    // WebRTC 연결 정리
+    Object.keys(peerConnections).forEach(function(userId) {
+      if (peerConnections[userId]) {
+        peerConnections[userId].close();
+        delete peerConnections[userId];
+      }
+    });
+
+    updateGridLayout();
+    showToast('화면 공유가 종료되었습니다', 'info');
+  }
+
+  // WebRTC 연결 생성
+  function createPeerConnection(targetUserId) {
+    var pc = new RTCPeerConnection(iceServers);
+
+    if (localScreenStream) {
+      localScreenStream.getTracks().forEach(function(track) {
+        pc.addTrack(track, localScreenStream);
+      });
+    }
+
+    pc.onicecandidate = function(event) {
+      if (event.candidate) {
+        sendSignal(targetUserId, 'ice-candidate', event.candidate);
+      }
+    };
+
+    pc.ontrack = function(event) {
+      console.log('[GroupShare] Track received from:', targetUserId);
+      remoteStreams[targetUserId] = event.streams[0];
+      updateGridLayout();
+    };
+
+    pc.onconnectionstatechange = function() {
+      console.log('[GroupShare] Connection state with', targetUserId, ':', pc.connectionState);
+      if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
+        delete remoteStreams[targetUserId];
+        updateGridLayout();
+      }
+    };
+
+    peerConnections[targetUserId] = pc;
+    return pc;
+  }
+
+  async function createOfferTo(targetUserId) {
+    var pc = createPeerConnection(targetUserId);
+    try {
+      var offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      sendSignal(targetUserId, 'offer', offer);
+      console.log('[GroupShare] Offer sent to:', targetUserId);
+    } catch (err) {
+      console.error('[GroupShare] Create offer error:', err);
+    }
+  }
+
+  async function handleOffer(senderId, offer) {
+    var pc = createPeerConnection(senderId);
+    try {
+      await pc.setRemoteDescription(new RTCSessionDescription(offer));
+      var answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      sendSignal(senderId, 'answer', answer);
+      console.log('[GroupShare] Answer sent to:', senderId);
+    } catch (err) {
+      console.error('[GroupShare] Handle offer error:', err);
+    }
+  }
+
+  async function handleAnswer(senderId, answer) {
+    var pc = peerConnections[senderId];
+    if (pc) {
+      try {
+        await pc.setRemoteDescription(new RTCSessionDescription(answer));
+        console.log('[GroupShare] Answer received from:', senderId);
+      } catch (err) {
+        console.error('[GroupShare] Handle answer error:', err);
+      }
+    }
+  }
+
+  async function handleIceCandidate(senderId, candidate) {
+    var pc = peerConnections[senderId];
+    if (pc && pc.remoteDescription) {
+      try {
+        await pc.addIceCandidate(new RTCIceCandidate(candidate));
+      } catch (err) {
+        console.error('[GroupShare] Add ICE candidate error:', err);
+      }
+    }
+  }
+
+  function sendSignal(targetUserId, signalType, data) {
+    fetch('/group_screen_share/room/' + ROOM_CODE + '/signal', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
+      body: JSON.stringify({
+        target_user_id: targetUserId,
+        signal_type: signalType,
+        data: data
+      })
+    }).catch(function(err) {
+      console.error('[GroupShare] Send signal error:', err);
+    });
+  }
+
+  // 마이크 토글
+  async function toggleMic() {
+    if (!localAudioStream) {
+      try {
+        localAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        isMicOn = true;
+      } catch (err) {
+        showToast('마이크 접근에 실패했습니다', 'error');
+        return;
+      }
+    }
+
+    isMicOn = !isMicOn;
+    localAudioStream.getAudioTracks().forEach(function(track) {
+      track.enabled = isMicOn;
+    });
+
+    document.getElementById('mic-on-icon').classList.toggle('hidden', !isMicOn);
+    document.getElementById('mic-off-icon').classList.toggle('hidden', isMicOn);
+    document.getElementById('btn-mic').classList.toggle('bg-red-500', !isMicOn);
+    document.getElementById('btn-mic').classList.toggle('bg-gray-700', isMicOn);
+  }
+
+  // 방 나가기
+  async function leaveRoom() {
+    await fetch('/group_screen_share/room/' + ROOM_CODE + '/leave', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() }
+    });
+
+    cleanup();
+    window.location.href = '/group_screen_share';
+  }
+
+  function cleanup() {
+    if (localScreenStream) {
+      localScreenStream.getTracks().forEach(function(track) { track.stop(); });
+    }
+    if (localAudioStream) {
+      localAudioStream.getTracks().forEach(function(track) { track.stop(); });
+    }
+    Object.keys(peerConnections).forEach(function(userId) {
+      if (peerConnections[userId]) {
+        peerConnections[userId].close();
+      }
+    });
+    if (durationInterval) {
+      clearInterval(durationInterval);
+    }
+  }
+
+  // 참여자 목록 업데이트
+  function updateParticipantsList() {
+    var list = document.getElementById('participants-list');
+    list.innerHTML = '';
+
+    participants.forEach(function(p) {
+      var item = document.createElement('div');
+      item.className = 'flex items-center justify-between bg-gray-800 rounded-xl p-3';
+      item.innerHTML = '<div class="flex items-center space-x-3"><div class="w-10 h-10 rounded-full bg-gray-700 flex items-center justify-center overflow-hidden"><img src="' + escapeHtml(p.avatar_url) + '" alt="" class="w-full h-full object-cover" onerror="this.style.display=\'none\'"><span class="text-white font-bold">' + escapeHtml(p.name.charAt(0)) + '</span></div><div><p class="text-white font-medium">' + escapeHtml(p.name) + (p.id === CURRENT_USER_ID ? ' (나)' : '') + '</p><div class="flex items-center space-x-2 text-xs text-gray-400">' + (p.is_host ? '<span class="text-yellow-400">호스트</span>' : '') + (p.is_sharing ? '<span class="text-emerald-400">공유 중</span>' : '') + '</div></div></div></div>';
+      list.appendChild(item);
+    });
+
+    document.getElementById('participant-count').textContent = participants.length;
+  }
+
+  function toggleParticipantsSidebar() {
+    participantsSidebarOpen = !participantsSidebarOpen;
+    var sidebar = document.getElementById('participants-sidebar');
+    if (participantsSidebarOpen) {
+      sidebar.classList.remove('translate-x-full');
+      updateParticipantsList();
+    } else {
+      sidebar.classList.add('translate-x-full');
+    }
+  }
+
+  // 전체 화면
+  function toggleFullscreen() {
+    var container = document.getElementById('video-grid');
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen();
+    } else {
+      document.exitFullscreen();
+    }
+  }
+
+  // 유틸리티
+  function showToast(message, type) {
+    var bgColors = { success: '#059669', error: '#dc2626', warning: '#d97706', info: '#2563eb' };
+    var container = document.getElementById('toast-container');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'toast-container';
+      container.style.cssText = 'position: fixed; top: 80px; left: 16px; z-index: 9999; display: flex; flex-direction: column; gap: 8px;';
+      document.body.appendChild(container);
+    }
+    var toast = document.createElement('div');
+    toast.style.cssText = 'background: ' + (bgColors[type] || bgColors.info) + '; color: white; padding: 12px 16px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); max-width: 320px; font-weight: 500;';
+    toast.textContent = message;
+    container.appendChild(toast);
+    setTimeout(function() { toast.remove(); }, 3000);
+  }
+
+  function escapeHtml(text) {
+    var div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  window.copyRoomCode = function() {
+    navigator.clipboard.writeText(ROOM_CODE);
+    showToast('방 코드가 복사되었습니다', 'success');
+  };
+
+  window.toggleParticipantsSidebar = toggleParticipantsSidebar;
+
+  // 시간 표시
+  function updateDuration() {
+    var elapsed = Math.floor((Date.now() - roomStartTime) / 1000);
+    var minutes = Math.floor(elapsed / 60).toString().padStart(2, '0');
+    var seconds = (elapsed % 60).toString().padStart(2, '0');
+    document.getElementById('room-duration').textContent = minutes + ':' + seconds;
+  }
+  durationInterval = setInterval(updateDuration, 1000);
+
+  // 이벤트 리스너
+  document.getElementById('btn-share-screen').addEventListener('click', toggleScreenShare);
+  document.getElementById('btn-mic').addEventListener('click', toggleMic);
+  document.getElementById('btn-participants').addEventListener('click', toggleParticipantsSidebar);
+  document.getElementById('btn-leave-room').addEventListener('click', leaveRoom);
+  document.getElementById('btn-fullscreen').addEventListener('click', toggleFullscreen);
+
+  // Pusher 초기화
+  if (PUSHER_KEY && typeof Pusher !== 'undefined') {
+    var pusher = new Pusher(PUSHER_KEY, { cluster: PUSHER_CLUSTER });
+
+    // 방 채널 구독
+    var roomChannel = pusher.subscribe('group-screen-share-' + ROOM_CODE);
+
+    roomChannel.bind('participant-joined', function(data) {
+      if (data.user_id !== CURRENT_USER_ID) {
+        participants.push({
+          id: data.user_id,
+          name: data.user_name,
+          avatar_url: data.user_avatar,
+          is_sharing: false,
+          is_host: false
+        });
+        document.getElementById('participant-count').textContent = data.participant_count;
+        showToast(data.user_name + '님이 참가했습니다', 'info');
+        updateParticipantsList();
+
+        // 내가 공유 중이면 새 참여자에게 offer 전송
+        if (isSharing) {
+          setTimeout(function() {
+            createOfferTo(data.user_id);
+          }, 500);
+        }
+      }
+    });
+
+    roomChannel.bind('participant-left', function(data) {
+      participants = participants.filter(function(p) { return p.id !== data.user_id; });
+      document.getElementById('participant-count').textContent = data.participant_count;
+      showToast(data.user_name + '님이 나갔습니다', 'info');
+      updateParticipantsList();
+
+      // 해당 참여자의 스트림 제거
+      delete remoteStreams[data.user_id];
+      if (peerConnections[data.user_id]) {
+        peerConnections[data.user_id].close();
+        delete peerConnections[data.user_id];
+      }
+      updateGridLayout();
+    });
+
+    roomChannel.bind('sharing-changed', function(data) {
+      var participant = participants.find(function(p) { return p.id === data.user_id; });
+      if (participant) {
+        participant.is_sharing = data.is_sharing;
+      }
+      updateParticipantsList();
+
+      if (!data.is_sharing && data.user_id !== CURRENT_USER_ID) {
+        delete remoteStreams[data.user_id];
+        updateGridLayout();
+      }
+    });
+
+    roomChannel.bind('room-ended', function(data) {
+      showToast(data.message, 'warning');
+      cleanup();
+      setTimeout(function() {
+        window.location.href = '/group_screen_share';
+      }, 2000);
+    });
+
+    // 개인 채널 구독 (WebRTC 시그널링)
+    var userChannel = pusher.subscribe('group-screen-share-user-' + CURRENT_USER_ID);
+
+    userChannel.bind('webrtc-offer', function(data) {
+      if (data.room_code === ROOM_CODE) {
+        console.log('[GroupShare] Received offer from:', data.sender_id);
+        handleOffer(data.sender_id, data.data);
+      }
+    });
+
+    userChannel.bind('webrtc-answer', function(data) {
+      if (data.room_code === ROOM_CODE) {
+        console.log('[GroupShare] Received answer from:', data.sender_id);
+        handleAnswer(data.sender_id, data.data);
+      }
+    });
+
+    userChannel.bind('webrtc-ice-candidate', function(data) {
+      if (data.room_code === ROOM_CODE) {
+        handleIceCandidate(data.sender_id, data.data);
+      }
+    });
+  }
+
+  // 페이지 종료 시 정리
+  window.addEventListener('beforeunload', function() {
+    fetch('/group_screen_share/room/' + ROOM_CODE + '/leave', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
+      keepalive: true
+    });
+    cleanup();
+  });
+
+  // 초기화
+  updateGridLayout();
+  updateParticipantsList();
+})();
+</script>

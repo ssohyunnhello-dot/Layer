@@ -19,12 +19,30 @@ class WebRTCManager {
   private connectionState: ConnectionState = "idle"
   private remotePeerName: string = ""
 
-  // Google STUN servers for development
+  // ICE servers with STUN and TURN for reliable connectivity
   private config: RTCConfig = {
     iceServers: [
       { urls: "stun:stun.l.google.com:19302" },
       { urls: "stun:stun1.l.google.com:19302" },
-      { urls: "stun:stun2.l.google.com:19302" }
+      { urls: "stun:stun2.l.google.com:19302" },
+      { urls: "stun:stun3.l.google.com:19302" },
+      { urls: "stun:stun4.l.google.com:19302" },
+      // 무료 TURN 서버 (OpenRelay)
+      {
+        urls: "turn:openrelay.metered.ca:80",
+        username: "openrelayproject",
+        credential: "openrelayproject"
+      },
+      {
+        urls: "turn:openrelay.metered.ca:443",
+        username: "openrelayproject",
+        credential: "openrelayproject"
+      },
+      {
+        urls: "turn:openrelay.metered.ca:443?transport=tcp",
+        username: "openrelayproject",
+        credential: "openrelayproject"
+      }
     ]
   }
 
@@ -76,22 +94,66 @@ class WebRTCManager {
     }
   }
 
-  // Get local audio stream
+  // Get voice settings from localStorage
+  private getVoiceSettings(): any {
+    try {
+      const settings = localStorage.getItem('voiceSettings')
+      return settings ? JSON.parse(settings) : {}
+    } catch {
+      return {}
+    }
+  }
+
+  // Get local audio stream with high quality settings from user preferences
   async getLocalStream(): Promise<MediaStream> {
     if (this.localStream) {
       return this.localStream
     }
 
+    const settings = this.getVoiceSettings()
+
     try {
       this.localStream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
+        audio: {
+          echoCancellation: settings.echoCancellation !== false,
+          noiseSuppression: settings.noiseSuppression !== false,
+          autoGainControl: settings.autoGainControl !== false,
+          sampleRate: 48000,
+          sampleSize: 16,
+          channelCount: 1
+        },
         video: false
       })
-      console.log("[WebRTC] Got local audio stream")
+      console.log("[WebRTC] Got local audio stream with settings:", settings)
       return this.localStream
     } catch (error) {
       console.error("[WebRTC] Failed to get local stream:", error)
       throw new Error("마이크 접근 권한이 필요합니다")
+    }
+  }
+
+  // Check if PTT mode is enabled
+  isPTTEnabled(): boolean {
+    const settings = this.getVoiceSettings()
+    return settings.ptt === true
+  }
+
+  // Optimize audio codec for better quality
+  private preferOpusCodec(description: RTCSessionDescriptionInit): RTCSessionDescriptionInit {
+    if (!description.sdp) return description
+
+    // Prefer Opus codec with high bitrate
+    let sdp = description.sdp
+
+    // Set Opus parameters for high quality
+    sdp = sdp.replace(
+      /a=fmtp:111 /g,
+      'a=fmtp:111 maxaveragebitrate=128000;stereo=0;sprop-stereo=0;useinbandfec=1;'
+    )
+
+    return {
+      type: description.type,
+      sdp: sdp
     }
   }
 
@@ -159,14 +221,15 @@ class WebRTCManager {
         this.peerConnection!.addTrack(track, stream)
       })
 
-      // Create and send offer
+      // Create and send offer with optimized codec
       const offer = await this.peerConnection.createOffer()
-      await this.peerConnection.setLocalDescription(offer)
+      const optimizedOffer = this.preferOpusCodec(offer)
+      await this.peerConnection.setLocalDescription(optimizedOffer)
 
-      console.log("[WebRTC] Sending offer")
+      console.log("[WebRTC] Sending offer with optimized audio")
       await this.sendSignal(targetUserId, "offer", {
-        type: offer.type,
-        sdp: offer.sdp
+        type: optimizedOffer.type,
+        sdp: optimizedOffer.sdp
       })
     } catch (error) {
       console.error("[WebRTC] Failed to start call:", error)
@@ -205,14 +268,15 @@ class WebRTCManager {
       }
       await this.peerConnection.setRemoteDescription(new RTCSessionDescription(offer))
 
-      // Create and send answer
+      // Create and send answer with optimized codec
       const answer = await this.peerConnection.createAnswer()
-      await this.peerConnection.setLocalDescription(answer)
+      const optimizedAnswer = this.preferOpusCodec(answer)
+      await this.peerConnection.setLocalDescription(optimizedAnswer)
 
-      console.log("[WebRTC] Sending answer")
+      console.log("[WebRTC] Sending answer with optimized audio")
       await this.sendSignal(callerId, "answer", {
-        type: answer.type,
-        sdp: answer.sdp
+        type: optimizedAnswer.type,
+        sdp: optimizedAnswer.sdp
       })
     } catch (error) {
       console.error("[WebRTC] Failed to handle offer:", error)

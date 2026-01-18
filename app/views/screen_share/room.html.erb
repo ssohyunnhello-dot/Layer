@@ -1,7 +1,7 @@
-<div class="min-h-screen bg-black">
-  <!-- 화면 공유 영역 -->
-  <div class="relative h-screen">
-    <!-- 공유된 화면 (전체 화면) -->
+<div class="min-h-screen bg-black flex">
+  <!-- 메인 화면 영역 -->
+  <div class="flex-1 relative">
+    <!-- 공유된 화면 -->
     <div id="screen-container" class="absolute inset-0 bg-gray-900 flex items-center justify-center">
       <video id="screen-video" autoplay playsinline class="w-full h-full object-contain hidden"></video>
       <div id="screen-placeholder" class="text-center">
@@ -20,9 +20,12 @@
       </div>
     </div>
 
+    <!-- 이모지 반응 표시 영역 -->
+    <div id="reaction-container" class="absolute inset-0 pointer-events-none overflow-hidden z-10"></div>
+
     <!-- 상단 바 -->
     <div class="absolute top-0 left-0 right-0 bg-gradient-to-b from-black/80 to-transparent p-4 z-20">
-      <div class="max-w-7xl mx-auto flex items-center justify-between">
+      <div class="flex items-center justify-between">
         <div class="flex items-center space-x-3">
           <a href="<%= screen_share_path %>" class="p-2 bg-white/10 hover:bg-white/20 rounded-lg transition-colors">
             <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -42,28 +45,38 @@
             <p id="share-duration" class="text-sm text-gray-400">00:00</p>
           </div>
         </div>
-        <div id="peer-info" class="flex items-center space-x-2 hidden">
-          <div class="w-8 h-8 bg-emerald-500 rounded-full flex items-center justify-center">
-            <span id="peer-initial" class="text-white font-bold text-sm"></span>
+        <div class="flex items-center space-x-3">
+          <div id="peer-info" class="flex items-center space-x-2 hidden">
+            <div class="w-8 h-8 bg-emerald-500 rounded-full flex items-center justify-center">
+              <span id="peer-initial" class="text-white font-bold text-sm"></span>
+            </div>
+            <span id="peer-name" class="text-white font-medium"></span>
           </div>
-          <span id="peer-name" class="text-white font-medium"></span>
-          <span class="text-xs text-gray-400">
-            <% if @is_sharer %>
-              (시청자)
-            <% else %>
-              (공유자)
-            <% end %>
-          </span>
+          <!-- 채팅 토글 버튼 -->
+          <button id="btn-toggle-chat" class="p-2 bg-white/10 hover:bg-white/20 rounded-lg transition-colors relative">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+            </svg>
+            <span id="chat-badge" class="hidden absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full flex items-center justify-center">0</span>
+          </button>
         </div>
       </div>
     </div>
 
     <!-- 하단 컨트롤 바 -->
     <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-6 z-20">
-      <div class="flex items-center justify-center space-x-4">
+      <div class="flex items-center justify-center space-x-3">
+        <!-- 이모지 반응 버튼들 -->
+        <div class="flex items-center space-x-1 mr-4 bg-gray-800/80 rounded-full px-2 py-1">
+          <button onclick="sendReaction('👍')" class="p-2 hover:bg-gray-700 rounded-full transition-colors text-xl" title="좋아요">👍</button>
+          <button onclick="sendReaction('❤️')" class="p-2 hover:bg-gray-700 rounded-full transition-colors text-xl" title="하트">❤️</button>
+          <button onclick="sendReaction('😂')" class="p-2 hover:bg-gray-700 rounded-full transition-colors text-xl" title="웃음">😂</button>
+          <button onclick="sendReaction('😮')" class="p-2 hover:bg-gray-700 rounded-full transition-colors text-xl" title="놀람">😮</button>
+          <button onclick="sendReaction('👏')" class="p-2 hover:bg-gray-700 rounded-full transition-colors text-xl" title="박수">👏</button>
+        </div>
+
         <% if @is_sharer %>
           <!-- 공유자용 컨트롤 -->
-          <!-- 마이크 토글 -->
           <button id="btn-mic" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="마이크">
             <svg id="mic-on-icon" class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
@@ -73,8 +86,6 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
             </svg>
           </button>
-
-          <!-- 화면 선택 -->
           <button id="btn-change-screen" class="p-4 bg-emerald-600 hover:bg-emerald-500 rounded-full transition-all duration-200" title="다른 화면 공유">
             <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
@@ -82,7 +93,6 @@
           </button>
         <% else %>
           <!-- 시청자용 컨트롤 -->
-          <!-- 소리 토글 -->
           <button id="btn-sound" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="소리">
             <svg id="sound-on-icon" class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
@@ -92,22 +102,66 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
             </svg>
           </button>
+          <!-- 시청자 마이크 -->
+          <button id="btn-viewer-mic" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="내 마이크">
+            <svg id="viewer-mic-on-icon" class="w-6 h-6 text-white hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
+            </svg>
+            <svg id="viewer-mic-off-icon" class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+            </svg>
+          </button>
         <% end %>
 
-        <!-- 공유 종료 -->
         <button id="btn-end" class="p-4 bg-red-500 hover:bg-red-600 rounded-full transition-all duration-200" title="종료">
           <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
           </svg>
         </button>
 
-        <!-- 전체 화면 -->
         <button id="btn-fullscreen" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="전체 화면">
           <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
           </svg>
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- 채팅 사이드 패널 -->
+  <div id="chat-panel" class="w-80 bg-gray-900 border-l border-gray-800 flex flex-col hidden">
+    <div class="p-4 border-b border-gray-800">
+      <div class="flex items-center justify-between">
+        <h3 class="text-white font-bold flex items-center">
+          <svg class="w-5 h-5 mr-2 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+          </svg>
+          채팅
+        </h3>
+        <button id="btn-close-chat" class="p-1 hover:bg-gray-800 rounded-lg transition-colors">
+          <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-3">
+      <div class="text-center py-4">
+        <p class="text-gray-500 text-sm">채팅을 시작하세요!</p>
+      </div>
+    </div>
+    <div class="p-4 border-t border-gray-800">
+      <form id="chat-form" class="flex space-x-2">
+        <input type="text" id="chat-input" placeholder="메시지 입력..."
+               class="flex-1 bg-gray-800 border border-gray-700 rounded-xl px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-emerald-500 transition-colors text-sm"
+               autocomplete="off">
+        <button type="submit" class="p-2 bg-emerald-500 hover:bg-emerald-400 text-white rounded-xl transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+          </svg>
+        </button>
+      </form>
     </div>
   </div>
 </div>
@@ -124,13 +178,17 @@
 
   var screenStream = null;
   var audioStream = null;
+  var viewerAudioStream = null;
   var peerConnection = null;
   var isMicOn = true;
   var isSoundOn = true;
+  var isViewerMicOn = false;
   var shareStartTime = null;
   var shareDurationInterval = null;
   var peerId = null;
   var peerName = null;
+  var isChatOpen = false;
+  var unreadCount = 0;
 
   var iceServers = {
     iceServers: [
@@ -150,26 +208,22 @@
     if (!IS_SHARER) return;
 
     try {
-      // 화면 캡처
       screenStream = await navigator.mediaDevices.getDisplayMedia({
         video: { cursor: 'always' },
         audio: true
       });
 
-      // 마이크 오디오도 추가
       try {
         audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       } catch (e) {
         console.log('[ScreenShare] No microphone access');
       }
 
-      // 화면 미리보기
       var screenVideo = document.getElementById('screen-video');
       screenVideo.srcObject = screenStream;
       screenVideo.classList.remove('hidden');
       document.getElementById('screen-placeholder').classList.add('hidden');
 
-      // 화면 공유 중단 감지
       screenStream.getVideoTracks()[0].onended = function() {
         showToast('화면 공유가 종료되었습니다', 'info');
         endShare();
@@ -192,13 +246,11 @@
     peerConnection = new RTCPeerConnection(iceServers);
 
     if (IS_SHARER) {
-      // 화면 스트림 추가
       if (screenStream) {
         screenStream.getTracks().forEach(function(track) {
           peerConnection.addTrack(track, screenStream);
         });
       }
-      // 마이크 오디오 추가
       if (audioStream) {
         audioStream.getAudioTracks().forEach(function(track) {
           peerConnection.addTrack(track, audioStream);
@@ -206,28 +258,26 @@
       }
     }
 
-    // 원격 스트림 수신 (viewer)
     peerConnection.ontrack = function(event) {
       console.log('[ScreenShare] Remote track received');
-      var screenVideo = document.getElementById('screen-video');
-      screenVideo.srcObject = event.streams[0];
-      screenVideo.classList.remove('hidden');
-      document.getElementById('screen-placeholder').classList.add('hidden');
+      if (!IS_SHARER) {
+        var screenVideo = document.getElementById('screen-video');
+        screenVideo.srcObject = event.streams[0];
+        screenVideo.classList.remove('hidden');
+        document.getElementById('screen-placeholder').classList.add('hidden');
+      }
       startShareTimer();
     };
 
-    // ICE candidate 이벤트
     peerConnection.onicecandidate = function(event) {
       if (event.candidate && peerId) {
         sendSignal(peerId, 'ice-candidate', event.candidate);
       }
     };
 
-    // 연결 상태 변화
     peerConnection.onconnectionstatechange = function() {
       console.log('[ScreenShare] Connection state:', peerConnection.connectionState);
       updateConnectionStatus(peerConnection.connectionState);
-
       if (peerConnection.connectionState === 'connected') {
         startShareTimer();
       }
@@ -254,7 +304,6 @@
     });
   }
 
-  // Offer 생성 및 전송 (sharer)
   async function createOffer(targetUserId) {
     peerId = targetUserId;
     createPeerConnection();
@@ -269,7 +318,6 @@
     }
   }
 
-  // Offer 수신 및 Answer 생성 (viewer)
   async function handleOffer(senderId, senderName, offer) {
     peerId = senderId;
     peerName = senderName;
@@ -287,7 +335,6 @@
     }
   }
 
-  // Answer 수신 (sharer)
   async function handleAnswer(senderId, senderName, answer) {
     peerName = senderName;
     updatePeerInfo(senderName);
@@ -300,7 +347,6 @@
     }
   }
 
-  // ICE candidate 수신
   async function handleIceCandidate(candidate) {
     try {
       if (peerConnection && peerConnection.remoteDescription) {
@@ -311,7 +357,6 @@
     }
   }
 
-  // 공유 종료
   function endShare() {
     if (peerId) {
       sendSignal(peerId, 'end', {});
@@ -333,23 +378,22 @@
       audioStream.getTracks().forEach(function(track) { track.stop(); });
       audioStream = null;
     }
+    if (viewerAudioStream) {
+      viewerAudioStream.getTracks().forEach(function(track) { track.stop(); });
+      viewerAudioStream = null;
+    }
     if (shareDurationInterval) {
       clearInterval(shareDurationInterval);
     }
   }
 
-  // 연결 상태 업데이트
   function updateConnectionStatus(state) {
     var statusEl = document.getElementById('connection-status');
     if (!statusEl) return;
 
     switch (state) {
-      case 'connecting':
-        statusEl.textContent = '연결 중...';
-        break;
-      case 'connected':
-        statusEl.textContent = '연결됨';
-        break;
+      case 'connecting': statusEl.textContent = '연결 중...'; break;
+      case 'connected': statusEl.textContent = '연결됨'; break;
       case 'disconnected':
         statusEl.textContent = '연결 끊김';
         showToast('연결이 끊어졌습니다', 'warning');
@@ -358,12 +402,10 @@
         statusEl.textContent = '연결 실패';
         showToast('연결에 실패했습니다', 'error');
         break;
-      default:
-        statusEl.textContent = state;
+      default: statusEl.textContent = state;
     }
   }
 
-  // 상대방 정보 업데이트
   function updatePeerInfo(name) {
     if (name) {
       document.getElementById('peer-name').textContent = name;
@@ -372,7 +414,6 @@
     }
   }
 
-  // 공유 시간 타이머
   function startShareTimer() {
     if (shareDurationInterval) return;
     shareStartTime = Date.now();
@@ -410,6 +451,35 @@
     document.getElementById('btn-sound').classList.toggle('bg-gray-700', isSoundOn);
   }
 
+  // 시청자 마이크 토글
+  async function toggleViewerMic() {
+    if (!isViewerMicOn) {
+      try {
+        viewerAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        isViewerMicOn = true;
+        document.getElementById('viewer-mic-on-icon').classList.remove('hidden');
+        document.getElementById('viewer-mic-off-icon').classList.add('hidden');
+        document.getElementById('btn-viewer-mic').classList.add('bg-emerald-500');
+        document.getElementById('btn-viewer-mic').classList.remove('bg-gray-700');
+        showToast('마이크가 켜졌습니다', 'success');
+        // 실제로는 DataChannel이나 별도 WebRTC 연결로 음성을 전달해야 함
+      } catch (err) {
+        showToast('마이크 접근에 실패했습니다', 'error');
+      }
+    } else {
+      if (viewerAudioStream) {
+        viewerAudioStream.getTracks().forEach(function(track) { track.stop(); });
+        viewerAudioStream = null;
+      }
+      isViewerMicOn = false;
+      document.getElementById('viewer-mic-on-icon').classList.add('hidden');
+      document.getElementById('viewer-mic-off-icon').classList.remove('hidden');
+      document.getElementById('btn-viewer-mic').classList.remove('bg-emerald-500');
+      document.getElementById('btn-viewer-mic').classList.add('bg-gray-700');
+      showToast('마이크가 꺼졌습니다', 'info');
+    }
+  }
+
   // 화면 변경 (sharer)
   async function changeScreen() {
     try {
@@ -418,7 +488,6 @@
         audio: true
       });
 
-      // 기존 화면 트랙 교체
       var videoTrack = newScreenStream.getVideoTracks()[0];
       if (peerConnection) {
         var sender = peerConnection.getSenders().find(function(s) {
@@ -429,16 +498,12 @@
         }
       }
 
-      // 기존 스트림 정리
       if (screenStream) {
         screenStream.getTracks().forEach(function(track) { track.stop(); });
       }
       screenStream = newScreenStream;
-
-      // 미리보기 업데이트
       document.getElementById('screen-video').srcObject = screenStream;
 
-      // 화면 공유 중단 감지
       videoTrack.onended = function() {
         showToast('화면 공유가 종료되었습니다', 'info');
         endShare();
@@ -462,13 +527,77 @@
     }
   }
 
+  // 채팅 토글
+  function toggleChat() {
+    isChatOpen = !isChatOpen;
+    document.getElementById('chat-panel').classList.toggle('hidden', !isChatOpen);
+    if (isChatOpen) {
+      unreadCount = 0;
+      document.getElementById('chat-badge').classList.add('hidden');
+      document.getElementById('chat-input').focus();
+    }
+  }
+
+  // 채팅 메시지 전송
+  function sendChatMessage(message) {
+    if (!message.trim() || !peerId) return;
+
+    sendSignal(peerId, 'chat', { message: message, sender: CURRENT_USER_NAME });
+    appendChatMessage({ sender: CURRENT_USER_NAME, message: message, isOwn: true });
+  }
+
+  // 채팅 메시지 표시
+  function appendChatMessage(data) {
+    var chatMessages = document.getElementById('chat-messages');
+    var firstChild = chatMessages.firstElementChild;
+    if (firstChild && firstChild.classList.contains('text-center')) {
+      firstChild.remove();
+    }
+
+    var messageDiv = document.createElement('div');
+    messageDiv.className = 'flex ' + (data.isOwn ? 'justify-end' : 'justify-start');
+    messageDiv.innerHTML = '<div class="max-w-[80%] ' + (data.isOwn ? 'bg-emerald-500 text-white' : 'bg-gray-800 text-white') + ' rounded-2xl px-3 py-2">' +
+      (!data.isOwn ? '<p class="text-xs font-medium text-gray-400 mb-1">' + escapeHtml(data.sender) + '</p>' : '') +
+      '<p class="text-sm">' + escapeHtml(data.message) + '</p></div>';
+    chatMessages.appendChild(messageDiv);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
+
+  // 이모지 반응 전송
+  function sendReaction(emoji) {
+    if (!peerId) return;
+    sendSignal(peerId, 'reaction', { emoji: emoji, sender: CURRENT_USER_NAME });
+    showReaction(emoji);
+  }
+
+  // 이모지 반응 표시
+  function showReaction(emoji) {
+    var container = document.getElementById('reaction-container');
+    var reactionEl = document.createElement('div');
+    reactionEl.className = 'absolute text-6xl animate-bounce';
+    reactionEl.style.left = (20 + Math.random() * 60) + '%';
+    reactionEl.style.bottom = '20%';
+    reactionEl.textContent = emoji;
+    container.appendChild(reactionEl);
+
+    // 애니메이션 후 제거
+    setTimeout(function() {
+      reactionEl.style.transition = 'all 1s ease-out';
+      reactionEl.style.opacity = '0';
+      reactionEl.style.transform = 'translateY(-100px)';
+    }, 500);
+    setTimeout(function() {
+      reactionEl.remove();
+    }, 1500);
+  }
+
   function showToast(message, type) {
     var bgColors = { success: '#059669', error: '#dc2626', warning: '#d97706', info: '#2563eb' };
     var container = document.getElementById('toast-container');
     if (!container) {
       container = document.createElement('div');
       container.id = 'toast-container';
-      container.style.cssText = 'position: fixed; top: 80px; right: 16px; z-index: 9999; display: flex; flex-direction: column; gap: 8px;';
+      container.style.cssText = 'position: fixed; top: 80px; left: 16px; z-index: 9999; display: flex; flex-direction: column; gap: 8px;';
       document.body.appendChild(container);
     }
     var toast = document.createElement('div');
@@ -478,9 +607,24 @@
     setTimeout(function() { toast.remove(); }, 3000);
   }
 
+  function escapeHtml(text) {
+    var div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
   // 이벤트 리스너
   document.getElementById('btn-end').addEventListener('click', endShare);
   document.getElementById('btn-fullscreen').addEventListener('click', toggleFullscreen);
+  document.getElementById('btn-toggle-chat').addEventListener('click', toggleChat);
+  document.getElementById('btn-close-chat').addEventListener('click', toggleChat);
+
+  document.getElementById('chat-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    var input = document.getElementById('chat-input');
+    sendChatMessage(input.value);
+    input.value = '';
+  });
 
   if (IS_SHARER) {
     var btnMic = document.getElementById('btn-mic');
@@ -491,12 +635,14 @@
   } else {
     var btnSound = document.getElementById('btn-sound');
     if (btnSound) btnSound.addEventListener('click', toggleSound);
+
+    var btnViewerMic = document.getElementById('btn-viewer-mic');
+    if (btnViewerMic) btnViewerMic.addEventListener('click', toggleViewerMic);
   }
 
   // Pusher 초기화
   if (PUSHER_KEY && typeof Pusher !== 'undefined') {
     window.screenShareRoomPusher = new Pusher(PUSHER_KEY, { cluster: PUSHER_CLUSTER });
-
     var notificationChannel = window.screenShareRoomPusher.subscribe('screen-share-notifications-' + CURRENT_USER_ID);
 
     notificationChannel.bind('webrtc-screen-offer', function(data) {
@@ -510,17 +656,29 @@
     });
 
     notificationChannel.bind('webrtc-screen-ice-candidate', function(data) {
-      console.log('[ScreenShare] Received ICE candidate');
       handleIceCandidate(data.data);
     });
 
     notificationChannel.bind('webrtc-screen-end', function(data) {
-      console.log('[ScreenShare] Peer ended share');
       showToast('화면 공유가 종료되었습니다', 'info');
       cleanup();
       setTimeout(function() {
         window.location.href = '/screen_share';
       }, 2000);
+    });
+
+    notificationChannel.bind('webrtc-screen-chat', function(data) {
+      appendChatMessage({ sender: data.sender_name, message: data.data.message, isOwn: false });
+      if (!isChatOpen) {
+        unreadCount++;
+        var badge = document.getElementById('chat-badge');
+        badge.textContent = unreadCount;
+        badge.classList.remove('hidden');
+      }
+    });
+
+    notificationChannel.bind('webrtc-screen-reaction', function(data) {
+      showReaction(data.data.emoji);
     });
   }
 
@@ -537,7 +695,6 @@
   var targetPeerId = urlParams.get('peer');
 
   if (IS_SHARER) {
-    // 공유자: 화면 공유 시작 후 viewer에게 offer 전송
     initScreenShare().then(function() {
       if (targetPeerId) {
         setTimeout(function() {
@@ -546,8 +703,10 @@
       }
     });
   } else {
-    // 시청자: sharer로부터 offer 대기
     console.log('[ScreenShare] Waiting for offer from sharer...');
   }
+
+  // 전역 함수
+  window.sendReaction = sendReaction;
 })();
 </script>

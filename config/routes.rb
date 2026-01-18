@@ -53,6 +53,22 @@ Rails.application.routes.draw do
   post "voice/message", to: "voice#send_message", as: :voice_message
   get "voice/online_users", to: "voice#online_users", as: :voice_online_users
 
+  # 화상연결 페이지
+  get "video", to: "video#index", as: :video
+  get "video/room/:room_id", to: "video#room", as: :video_room
+  post "video/request", to: "video#request_call", as: :video_request
+  post "video/respond", to: "video#respond_call", as: :video_respond
+  post "video/signal", to: "video#signal", as: :video_signal
+  get "video/online_users", to: "video#online_users", as: :video_online_users
+
+  # 화면공유 페이지
+  get "screen_share", to: "screen_share#index", as: :screen_share
+  get "screen_share/room/:room_id", to: "screen_share#room", as: :screen_share_room
+  post "screen_share/request", to: "screen_share#request_share", as: :screen_share_request
+  post "screen_share/respond", to: "screen_share#respond_share", as: :screen_share_respond
+  post "screen_share/signal", to: "screen_share#signal", as: :screen_share_signal
+  get "screen_share/online_users", to: "screen_share#online_users", as: :screen_share_online_users
+
   get "up" => "rails/health#show", as: :rails_health_check
 
   # Admin routes

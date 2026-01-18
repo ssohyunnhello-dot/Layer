@@ -1,0 +1,553 @@
+<div class="min-h-screen bg-black">
+  <!-- 화면 공유 영역 -->
+  <div class="relative h-screen">
+    <!-- 공유된 화면 (전체 화면) -->
+    <div id="screen-container" class="absolute inset-0 bg-gray-900 flex items-center justify-center">
+      <video id="screen-video" autoplay playsinline class="w-full h-full object-contain hidden"></video>
+      <div id="screen-placeholder" class="text-center">
+        <div class="w-32 h-32 bg-gray-800 rounded-2xl flex items-center justify-center mx-auto mb-4">
+          <svg class="w-16 h-16 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+          </svg>
+        </div>
+        <p id="connection-status" class="text-gray-400 text-lg">
+          <% if @is_sharer %>
+            화면 공유 준비 중...
+          <% else %>
+            화면 연결 대기 중...
+          <% end %>
+        </p>
+      </div>
+    </div>
+
+    <!-- 상단 바 -->
+    <div class="absolute top-0 left-0 right-0 bg-gradient-to-b from-black/80 to-transparent p-4 z-20">
+      <div class="max-w-7xl mx-auto flex items-center justify-between">
+        <div class="flex items-center space-x-3">
+          <a href="<%= screen_share_path %>" class="p-2 bg-white/10 hover:bg-white/20 rounded-lg transition-colors">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+            </svg>
+          </a>
+          <div>
+            <h1 class="text-white font-bold flex items-center">
+              <% if @is_sharer %>
+                <span class="w-3 h-3 bg-red-500 rounded-full mr-2 animate-pulse"></span>
+                화면 공유 중
+              <% else %>
+                <span class="w-3 h-3 bg-emerald-500 rounded-full mr-2 animate-pulse"></span>
+                화면 시청 중
+              <% end %>
+            </h1>
+            <p id="share-duration" class="text-sm text-gray-400">00:00</p>
+          </div>
+        </div>
+        <div id="peer-info" class="flex items-center space-x-2 hidden">
+          <div class="w-8 h-8 bg-emerald-500 rounded-full flex items-center justify-center">
+            <span id="peer-initial" class="text-white font-bold text-sm"></span>
+          </div>
+          <span id="peer-name" class="text-white font-medium"></span>
+          <span class="text-xs text-gray-400">
+            <% if @is_sharer %>
+              (시청자)
+            <% else %>
+              (공유자)
+            <% end %>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 하단 컨트롤 바 -->
+    <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-6 z-20">
+      <div class="flex items-center justify-center space-x-4">
+        <% if @is_sharer %>
+          <!-- 공유자용 컨트롤 -->
+          <!-- 마이크 토글 -->
+          <button id="btn-mic" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="마이크">
+            <svg id="mic-on-icon" class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
+            </svg>
+            <svg id="mic-off-icon" class="w-6 h-6 text-red-400 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+            </svg>
+          </button>
+
+          <!-- 화면 선택 -->
+          <button id="btn-change-screen" class="p-4 bg-emerald-600 hover:bg-emerald-500 rounded-full transition-all duration-200" title="다른 화면 공유">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+            </svg>
+          </button>
+        <% else %>
+          <!-- 시청자용 컨트롤 -->
+          <!-- 소리 토글 -->
+          <button id="btn-sound" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="소리">
+            <svg id="sound-on-icon" class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+            </svg>
+            <svg id="sound-off-icon" class="w-6 h-6 text-red-400 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+            </svg>
+          </button>
+        <% end %>
+
+        <!-- 공유 종료 -->
+        <button id="btn-end" class="p-4 bg-red-500 hover:bg-red-600 rounded-full transition-all duration-200" title="종료">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+
+        <!-- 전체 화면 -->
+        <button id="btn-fullscreen" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="전체 화면">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://js.pusher.com/8.2.0/pusher.min.js"></script>
+<script data-turbo-temporary>
+(function() {
+  var PUSHER_KEY = '<%= @pusher_key %>';
+  var PUSHER_CLUSTER = '<%= @pusher_cluster %>';
+  var CURRENT_USER_ID = <%= current_user&.id || 0 %>;
+  var CURRENT_USER_NAME = '<%= current_user&.name&.gsub("'", "\\'") || "" %>';
+  var ROOM_ID = '<%= @room_id %>';
+  var IS_SHARER = <%= @is_sharer ? 'true' : 'false' %>;
+
+  var screenStream = null;
+  var audioStream = null;
+  var peerConnection = null;
+  var isMicOn = true;
+  var isSoundOn = true;
+  var shareStartTime = null;
+  var shareDurationInterval = null;
+  var peerId = null;
+  var peerName = null;
+
+  var iceServers = {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' }
+    ]
+  };
+
+  // 기존 Pusher 정리
+  if (window.screenShareRoomPusher) {
+    window.screenShareRoomPusher.disconnect();
+    window.screenShareRoomPusher = null;
+  }
+
+  // 화면 공유 시작 (sharer만)
+  async function initScreenShare() {
+    if (!IS_SHARER) return;
+
+    try {
+      // 화면 캡처
+      screenStream = await navigator.mediaDevices.getDisplayMedia({
+        video: { cursor: 'always' },
+        audio: true
+      });
+
+      // 마이크 오디오도 추가
+      try {
+        audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (e) {
+        console.log('[ScreenShare] No microphone access');
+      }
+
+      // 화면 미리보기
+      var screenVideo = document.getElementById('screen-video');
+      screenVideo.srcObject = screenStream;
+      screenVideo.classList.remove('hidden');
+      document.getElementById('screen-placeholder').classList.add('hidden');
+
+      // 화면 공유 중단 감지
+      screenStream.getVideoTracks()[0].onended = function() {
+        showToast('화면 공유가 종료되었습니다', 'info');
+        endShare();
+      };
+
+      console.log('[ScreenShare] Screen share initialized');
+      updateConnectionStatus('화면 공유 준비 완료');
+
+    } catch (err) {
+      console.error('[ScreenShare] Failed to get screen:', err);
+      showToast('화면 접근에 실패했습니다', 'error');
+      setTimeout(function() {
+        window.location.href = '/screen_share';
+      }, 2000);
+    }
+  }
+
+  // WebRTC 연결 생성
+  function createPeerConnection() {
+    peerConnection = new RTCPeerConnection(iceServers);
+
+    if (IS_SHARER) {
+      // 화면 스트림 추가
+      if (screenStream) {
+        screenStream.getTracks().forEach(function(track) {
+          peerConnection.addTrack(track, screenStream);
+        });
+      }
+      // 마이크 오디오 추가
+      if (audioStream) {
+        audioStream.getAudioTracks().forEach(function(track) {
+          peerConnection.addTrack(track, audioStream);
+        });
+      }
+    }
+
+    // 원격 스트림 수신 (viewer)
+    peerConnection.ontrack = function(event) {
+      console.log('[ScreenShare] Remote track received');
+      var screenVideo = document.getElementById('screen-video');
+      screenVideo.srcObject = event.streams[0];
+      screenVideo.classList.remove('hidden');
+      document.getElementById('screen-placeholder').classList.add('hidden');
+      startShareTimer();
+    };
+
+    // ICE candidate 이벤트
+    peerConnection.onicecandidate = function(event) {
+      if (event.candidate && peerId) {
+        sendSignal(peerId, 'ice-candidate', event.candidate);
+      }
+    };
+
+    // 연결 상태 변화
+    peerConnection.onconnectionstatechange = function() {
+      console.log('[ScreenShare] Connection state:', peerConnection.connectionState);
+      updateConnectionStatus(peerConnection.connectionState);
+
+      if (peerConnection.connectionState === 'connected') {
+        startShareTimer();
+      }
+    };
+
+    return peerConnection;
+  }
+
+  // 시그널 전송
+  function sendSignal(targetUserId, signalType, data) {
+    var csrfToken = document.querySelector('meta[name="csrf-token"]');
+    csrfToken = csrfToken ? csrfToken.getAttribute('content') : '';
+
+    fetch('/screen_share/signal', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      body: JSON.stringify({
+        target_user_id: targetUserId,
+        signal_type: signalType,
+        data: data
+      })
+    }).catch(function(err) {
+      console.error('[ScreenShare] Failed to send signal:', err);
+    });
+  }
+
+  // Offer 생성 및 전송 (sharer)
+  async function createOffer(targetUserId) {
+    peerId = targetUserId;
+    createPeerConnection();
+
+    try {
+      var offer = await peerConnection.createOffer();
+      await peerConnection.setLocalDescription(offer);
+      sendSignal(targetUserId, 'offer', offer);
+      console.log('[ScreenShare] Offer sent to:', targetUserId);
+    } catch (err) {
+      console.error('[ScreenShare] Failed to create offer:', err);
+    }
+  }
+
+  // Offer 수신 및 Answer 생성 (viewer)
+  async function handleOffer(senderId, senderName, offer) {
+    peerId = senderId;
+    peerName = senderName;
+    updatePeerInfo(senderName);
+    createPeerConnection();
+
+    try {
+      await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
+      var answer = await peerConnection.createAnswer();
+      await peerConnection.setLocalDescription(answer);
+      sendSignal(senderId, 'answer', answer);
+      console.log('[ScreenShare] Answer sent to:', senderId);
+    } catch (err) {
+      console.error('[ScreenShare] Failed to handle offer:', err);
+    }
+  }
+
+  // Answer 수신 (sharer)
+  async function handleAnswer(senderId, senderName, answer) {
+    peerName = senderName;
+    updatePeerInfo(senderName);
+
+    try {
+      await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
+      console.log('[ScreenShare] Answer received from:', senderId);
+    } catch (err) {
+      console.error('[ScreenShare] Failed to handle answer:', err);
+    }
+  }
+
+  // ICE candidate 수신
+  async function handleIceCandidate(candidate) {
+    try {
+      if (peerConnection && peerConnection.remoteDescription) {
+        await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+      }
+    } catch (err) {
+      console.error('[ScreenShare] Failed to add ICE candidate:', err);
+    }
+  }
+
+  // 공유 종료
+  function endShare() {
+    if (peerId) {
+      sendSignal(peerId, 'end', {});
+    }
+    cleanup();
+    window.location.href = '/screen_share';
+  }
+
+  function cleanup() {
+    if (peerConnection) {
+      peerConnection.close();
+      peerConnection = null;
+    }
+    if (screenStream) {
+      screenStream.getTracks().forEach(function(track) { track.stop(); });
+      screenStream = null;
+    }
+    if (audioStream) {
+      audioStream.getTracks().forEach(function(track) { track.stop(); });
+      audioStream = null;
+    }
+    if (shareDurationInterval) {
+      clearInterval(shareDurationInterval);
+    }
+  }
+
+  // 연결 상태 업데이트
+  function updateConnectionStatus(state) {
+    var statusEl = document.getElementById('connection-status');
+    if (!statusEl) return;
+
+    switch (state) {
+      case 'connecting':
+        statusEl.textContent = '연결 중...';
+        break;
+      case 'connected':
+        statusEl.textContent = '연결됨';
+        break;
+      case 'disconnected':
+        statusEl.textContent = '연결 끊김';
+        showToast('연결이 끊어졌습니다', 'warning');
+        break;
+      case 'failed':
+        statusEl.textContent = '연결 실패';
+        showToast('연결에 실패했습니다', 'error');
+        break;
+      default:
+        statusEl.textContent = state;
+    }
+  }
+
+  // 상대방 정보 업데이트
+  function updatePeerInfo(name) {
+    if (name) {
+      document.getElementById('peer-name').textContent = name;
+      document.getElementById('peer-initial').textContent = name.substring(0, 1).toUpperCase();
+      document.getElementById('peer-info').classList.remove('hidden');
+    }
+  }
+
+  // 공유 시간 타이머
+  function startShareTimer() {
+    if (shareDurationInterval) return;
+    shareStartTime = Date.now();
+    shareDurationInterval = setInterval(function() {
+      var elapsed = Math.floor((Date.now() - shareStartTime) / 1000);
+      var minutes = Math.floor(elapsed / 60).toString().padStart(2, '0');
+      var seconds = (elapsed % 60).toString().padStart(2, '0');
+      document.getElementById('share-duration').textContent = minutes + ':' + seconds;
+    }, 1000);
+  }
+
+  // 마이크 토글 (sharer)
+  function toggleMic() {
+    if (audioStream) {
+      var audioTrack = audioStream.getAudioTracks()[0];
+      if (audioTrack) {
+        isMicOn = !isMicOn;
+        audioTrack.enabled = isMicOn;
+        document.getElementById('mic-on-icon').classList.toggle('hidden', !isMicOn);
+        document.getElementById('mic-off-icon').classList.toggle('hidden', isMicOn);
+        document.getElementById('btn-mic').classList.toggle('bg-red-500', !isMicOn);
+        document.getElementById('btn-mic').classList.toggle('bg-gray-700', isMicOn);
+      }
+    }
+  }
+
+  // 소리 토글 (viewer)
+  function toggleSound() {
+    var screenVideo = document.getElementById('screen-video');
+    isSoundOn = !isSoundOn;
+    screenVideo.muted = !isSoundOn;
+    document.getElementById('sound-on-icon').classList.toggle('hidden', !isSoundOn);
+    document.getElementById('sound-off-icon').classList.toggle('hidden', isSoundOn);
+    document.getElementById('btn-sound').classList.toggle('bg-red-500', !isSoundOn);
+    document.getElementById('btn-sound').classList.toggle('bg-gray-700', isSoundOn);
+  }
+
+  // 화면 변경 (sharer)
+  async function changeScreen() {
+    try {
+      var newScreenStream = await navigator.mediaDevices.getDisplayMedia({
+        video: { cursor: 'always' },
+        audio: true
+      });
+
+      // 기존 화면 트랙 교체
+      var videoTrack = newScreenStream.getVideoTracks()[0];
+      if (peerConnection) {
+        var sender = peerConnection.getSenders().find(function(s) {
+          return s.track && s.track.kind === 'video';
+        });
+        if (sender) {
+          sender.replaceTrack(videoTrack);
+        }
+      }
+
+      // 기존 스트림 정리
+      if (screenStream) {
+        screenStream.getTracks().forEach(function(track) { track.stop(); });
+      }
+      screenStream = newScreenStream;
+
+      // 미리보기 업데이트
+      document.getElementById('screen-video').srcObject = screenStream;
+
+      // 화면 공유 중단 감지
+      videoTrack.onended = function() {
+        showToast('화면 공유가 종료되었습니다', 'info');
+        endShare();
+      };
+
+      showToast('화면이 변경되었습니다', 'success');
+    } catch (err) {
+      console.error('[ScreenShare] Failed to change screen:', err);
+    }
+  }
+
+  // 전체 화면
+  function toggleFullscreen() {
+    var container = document.getElementById('screen-container');
+    if (!document.fullscreenElement) {
+      container.requestFullscreen().catch(function(err) {
+        console.error('[ScreenShare] Fullscreen error:', err);
+      });
+    } else {
+      document.exitFullscreen();
+    }
+  }
+
+  function showToast(message, type) {
+    var bgColors = { success: '#059669', error: '#dc2626', warning: '#d97706', info: '#2563eb' };
+    var container = document.getElementById('toast-container');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'toast-container';
+      container.style.cssText = 'position: fixed; top: 80px; right: 16px; z-index: 9999; display: flex; flex-direction: column; gap: 8px;';
+      document.body.appendChild(container);
+    }
+    var toast = document.createElement('div');
+    toast.style.cssText = 'background: ' + (bgColors[type] || bgColors.info) + '; color: white; padding: 12px 16px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); max-width: 320px; font-weight: 500;';
+    toast.textContent = message;
+    container.appendChild(toast);
+    setTimeout(function() { toast.remove(); }, 3000);
+  }
+
+  // 이벤트 리스너
+  document.getElementById('btn-end').addEventListener('click', endShare);
+  document.getElementById('btn-fullscreen').addEventListener('click', toggleFullscreen);
+
+  if (IS_SHARER) {
+    var btnMic = document.getElementById('btn-mic');
+    if (btnMic) btnMic.addEventListener('click', toggleMic);
+
+    var btnChangeScreen = document.getElementById('btn-change-screen');
+    if (btnChangeScreen) btnChangeScreen.addEventListener('click', changeScreen);
+  } else {
+    var btnSound = document.getElementById('btn-sound');
+    if (btnSound) btnSound.addEventListener('click', toggleSound);
+  }
+
+  // Pusher 초기화
+  if (PUSHER_KEY && typeof Pusher !== 'undefined') {
+    window.screenShareRoomPusher = new Pusher(PUSHER_KEY, { cluster: PUSHER_CLUSTER });
+
+    var notificationChannel = window.screenShareRoomPusher.subscribe('screen-share-notifications-' + CURRENT_USER_ID);
+
+    notificationChannel.bind('webrtc-screen-offer', function(data) {
+      console.log('[ScreenShare] Received offer from:', data.sender_id);
+      handleOffer(data.sender_id, data.sender_name, data.data);
+    });
+
+    notificationChannel.bind('webrtc-screen-answer', function(data) {
+      console.log('[ScreenShare] Received answer from:', data.sender_id);
+      handleAnswer(data.sender_id, data.sender_name, data.data);
+    });
+
+    notificationChannel.bind('webrtc-screen-ice-candidate', function(data) {
+      console.log('[ScreenShare] Received ICE candidate');
+      handleIceCandidate(data.data);
+    });
+
+    notificationChannel.bind('webrtc-screen-end', function(data) {
+      console.log('[ScreenShare] Peer ended share');
+      showToast('화면 공유가 종료되었습니다', 'info');
+      cleanup();
+      setTimeout(function() {
+        window.location.href = '/screen_share';
+      }, 2000);
+    });
+  }
+
+  // 페이지 종료 시 정리
+  window.addEventListener('beforeunload', function() {
+    if (peerId) {
+      sendSignal(peerId, 'end', {});
+    }
+    cleanup();
+  });
+
+  // 초기화
+  var urlParams = new URLSearchParams(window.location.search);
+  var targetPeerId = urlParams.get('peer');
+
+  if (IS_SHARER) {
+    // 공유자: 화면 공유 시작 후 viewer에게 offer 전송
+    initScreenShare().then(function() {
+      if (targetPeerId) {
+        setTimeout(function() {
+          createOffer(parseInt(targetPeerId));
+        }, 1000);
+      }
+    });
+  } else {
+    // 시청자: sharer로부터 offer 대기
+    console.log('[ScreenShare] Waiting for offer from sharer...');
+  }
+})();
+</script>

@@ -1,0 +1,319 @@
+<div class="min-h-[calc(100vh-140px)] bg-black">
+  <!-- 헤더 섹션 -->
+  <div class="relative overflow-hidden">
+    <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div class="text-center">
+        <div class="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-2xl mb-6">
+          <svg class="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+          </svg>
+        </div>
+        <h1 class="text-4xl md:text-5xl font-bold text-white mb-4">
+          Screen Share
+        </h1>
+        <p class="text-lg text-gray-400">친구에게 화면을 공유하세요!</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 친구 목록 -->
+  <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="bg-gray-900 rounded-2xl border border-gray-800 overflow-hidden">
+      <div class="px-6 py-4 border-b border-gray-800">
+        <h2 class="text-lg font-bold text-white flex items-center">
+          <svg class="w-5 h-5 mr-2 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+          화면을 공유할 친구 선택
+        </h2>
+      </div>
+      <div id="friend-list" class="p-4">
+        <div class="text-center py-8">
+          <div class="animate-spin w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full mx-auto"></div>
+          <p class="text-gray-400 mt-3">친구 목록 불러오는 중...</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 안내 -->
+    <div class="mt-8 text-center">
+      <div class="inline-flex items-center space-x-2 px-4 py-2 bg-gray-900 rounded-full border border-gray-800">
+        <svg class="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <span class="text-sm text-gray-400">친구를 클릭하면 화면 공유 요청을 보낼 수 있습니다</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 수신 화면 공유 모달 -->
+<div id="incoming-share-modal" class="fixed inset-0 z-50 hidden">
+  <div class="absolute inset-0 bg-black/90 backdrop-blur-sm"></div>
+  <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-full max-w-sm">
+    <div class="bg-gray-900 rounded-3xl border border-gray-700 shadow-2xl overflow-hidden">
+      <div class="p-8 text-center">
+        <div class="w-24 h-24 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-full mx-auto mb-4 flex items-center justify-center animate-pulse">
+          <svg class="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+          </svg>
+        </div>
+        <h3 id="sharer-name" class="text-2xl font-bold text-white mb-2">알 수 없음</h3>
+        <p class="text-gray-400 mb-6">화면 공유 요청</p>
+        <div id="share-timer" class="text-sm text-gray-500 mb-6">30초 후 만료</div>
+        <div class="flex space-x-4">
+          <button onclick="rejectScreenShare()" class="flex-1 py-4 bg-red-500 hover:bg-red-600 text-white font-bold rounded-2xl transition-all duration-200 flex items-center justify-center space-x-2">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+            <span>거절</span>
+          </button>
+          <button onclick="acceptScreenShare()" class="flex-1 py-4 bg-green-500 hover:bg-green-600 text-white font-bold rounded-2xl transition-all duration-200 flex items-center justify-center space-x-2">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+            </svg>
+            <span>시청</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://js.pusher.com/8.2.0/pusher.min.js"></script>
+<script data-turbo-temporary>
+(function() {
+  var PUSHER_KEY = '<%= @pusher_key %>';
+  var PUSHER_CLUSTER = '<%= @pusher_cluster %>';
+  var CURRENT_USER_ID = <%= current_user&.id || 0 %>;
+
+  var currentIncomingRequest = null;
+  var shareTimerInterval = null;
+
+  // 기존 Pusher 정리
+  if (window.screenSharePusher) {
+    window.screenSharePusher.disconnect();
+    window.screenSharePusher = null;
+  }
+
+  // 친구 목록 로드
+  function loadFriendList() {
+    fetch('/screen_share/online_users')
+      .then(function(res) { return res.json(); })
+      .then(function(data) {
+        var friendList = document.getElementById('friend-list');
+        if (data.users && data.users.length > 0) {
+          friendList.innerHTML = '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+            data.users.map(function(user) {
+              var statusColor = user.online ? 'bg-green-500' : 'bg-gray-500';
+              var statusText = user.online ? '온라인' : '오프라인';
+              return '<button onclick="startScreenShare(' + user.id + ', \'' + escapeHtml(user.name) + '\')" ' +
+                'class="flex items-center space-x-4 p-4 bg-gray-800 hover:bg-gray-700 rounded-xl border border-gray-700 hover:border-emerald-500 transition-all duration-200 group text-left">' +
+                '<div class="relative">' +
+                  '<div class="w-14 h-14 bg-gray-600 rounded-full flex items-center justify-center">' +
+                    '<span class="text-xl font-bold text-white">' + escapeHtml(user.name.substring(0, 2).toUpperCase()) + '</span>' +
+                  '</div>' +
+                  '<span class="absolute bottom-0 right-0 w-4 h-4 ' + statusColor + ' rounded-full border-2 border-gray-800"></span>' +
+                '</div>' +
+                '<div class="flex-1 min-w-0">' +
+                  '<p class="font-semibold text-white truncate">' + escapeHtml(user.name) + '</p>' +
+                  '<p class="text-sm text-gray-400">' + statusText + '</p>' +
+                '</div>' +
+                '<div class="p-2 bg-emerald-500/20 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity">' +
+                  '<svg class="w-6 h-6 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">' +
+                    '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>' +
+                  '</svg>' +
+                '</div>' +
+              '</button>';
+            }).join('') +
+          '</div>';
+        } else {
+          friendList.innerHTML = '<div class="text-center py-12">' +
+            '<svg class="w-16 h-16 text-gray-600 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">' +
+              '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>' +
+            '</svg>' +
+            '<p class="text-gray-400 mb-4">아직 친구가 없습니다</p>' +
+            '<a href="/friends" class="inline-flex items-center px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg transition-colors">' +
+              '<svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">' +
+                '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>' +
+              '</svg>' +
+              '친구 추가하기' +
+            '</a>' +
+          '</div>';
+        }
+      })
+      .catch(function(err) {
+        console.error('Failed to load friends:', err);
+        document.getElementById('friend-list').innerHTML = '<div class="text-center py-8 text-red-400">친구 목록을 불러오는데 실패했습니다</div>';
+      });
+  }
+
+  // 화면 공유 요청
+  function startScreenShare(userId, userName) {
+    var csrfToken = document.querySelector('meta[name="csrf-token"]');
+    csrfToken = csrfToken ? csrfToken.getAttribute('content') : '';
+
+    showToast(userName + '님에게 화면 공유 요청 중...', 'info');
+
+    fetch('/screen_share/request', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      body: JSON.stringify({ viewer_id: userId })
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+      if (data.success) {
+        showToast(userName + '님에게 화면 공유 요청을 보냈습니다', 'success');
+        window.pendingShareRoomId = data.room_id;
+        window.pendingShareViewerId = userId;
+      } else {
+        showToast(data.error || '화면 공유 요청에 실패했습니다', 'error');
+      }
+    })
+    .catch(function(err) {
+      console.error('Failed to request screen share:', err);
+      showToast('화면 공유 요청 중 오류가 발생했습니다', 'error');
+    });
+  }
+
+  // 수신 화면 공유 UI
+  function showIncomingShare(data) {
+    currentIncomingRequest = data;
+    document.getElementById('sharer-name').textContent = data.sharer_name;
+    document.getElementById('incoming-share-modal').classList.remove('hidden');
+    document.body.classList.add('overflow-hidden');
+
+    var expiresAt = new Date(data.expires_at);
+    updateShareTimer(expiresAt);
+    shareTimerInterval = setInterval(function() {
+      updateShareTimer(expiresAt);
+    }, 1000);
+  }
+
+  function updateShareTimer(expiresAt) {
+    var now = new Date();
+    var remaining = Math.max(0, Math.ceil((expiresAt - now) / 1000));
+    document.getElementById('share-timer').textContent = remaining + '초 후 만료';
+    if (remaining <= 0) {
+      hideIncomingShare();
+      showToast('화면 공유 요청이 만료되었습니다', 'info');
+    }
+  }
+
+  function hideIncomingShare() {
+    document.getElementById('incoming-share-modal').classList.add('hidden');
+    document.body.classList.remove('overflow-hidden');
+    if (shareTimerInterval) {
+      clearInterval(shareTimerInterval);
+      shareTimerInterval = null;
+    }
+    currentIncomingRequest = null;
+  }
+
+  // 화면 공유 수락
+  function acceptScreenShare() {
+    if (!currentIncomingRequest) return;
+
+    var csrfToken = document.querySelector('meta[name="csrf-token"]');
+    csrfToken = csrfToken ? csrfToken.getAttribute('content') : '';
+
+    fetch('/screen_share/respond', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      body: JSON.stringify({ request_id: currentIncomingRequest.request_id, accepted: true })
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+      if (data.success) {
+        hideIncomingShare();
+        // 화면 공유 방으로 이동 (viewer 역할)
+        window.location.href = '/screen_share/room/' + data.room_id + '?role=viewer&peer=' + currentIncomingRequest.sharer_id;
+      } else {
+        showToast(data.error || '수락에 실패했습니다', 'error');
+      }
+    })
+    .catch(function(err) {
+      console.error('Failed to accept share:', err);
+      showToast('수락 중 오류가 발생했습니다', 'error');
+    });
+  }
+
+  // 화면 공유 거절
+  function rejectScreenShare() {
+    if (!currentIncomingRequest) return;
+
+    var csrfToken = document.querySelector('meta[name="csrf-token"]');
+    csrfToken = csrfToken ? csrfToken.getAttribute('content') : '';
+
+    fetch('/screen_share/respond', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      body: JSON.stringify({ request_id: currentIncomingRequest.request_id, accepted: false })
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+      hideIncomingShare();
+      showToast('화면 공유를 거절했습니다', 'info');
+    })
+    .catch(function(err) {
+      console.error('Failed to reject share:', err);
+      hideIncomingShare();
+    });
+  }
+
+  // Pusher 초기화
+  if (PUSHER_KEY && typeof Pusher !== 'undefined') {
+    window.screenSharePusher = new Pusher(PUSHER_KEY, { cluster: PUSHER_CLUSTER });
+
+    var notificationChannel = window.screenSharePusher.subscribe('screen-share-notifications-' + CURRENT_USER_ID);
+
+    notificationChannel.bind('incoming-screen-share', function(data) {
+      console.log('[ScreenShare] Incoming share:', data);
+      showIncomingShare(data);
+    });
+
+    notificationChannel.bind('screen-share-accepted', function(data) {
+      console.log('[ScreenShare] Share accepted:', data);
+      showToast('상대방이 화면 공유를 수락했습니다', 'success');
+      // 화면 공유 방으로 이동 (sharer 역할)
+      window.location.href = '/screen_share/room/' + data.room_id + '?role=sharer&peer=' + data.viewer_id;
+    });
+
+    notificationChannel.bind('screen-share-rejected', function(data) {
+      console.log('[ScreenShare] Share rejected:', data);
+      showToast(data.viewer_name + '님이 화면 공유를 거절했습니다', 'info');
+    });
+  }
+
+  function showToast(message, type) {
+    var bgColors = { success: '#059669', error: '#dc2626', warning: '#d97706', info: '#2563eb' };
+    var container = document.getElementById('toast-container');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'toast-container';
+      container.style.cssText = 'position: fixed; top: 80px; right: 16px; z-index: 9999; display: flex; flex-direction: column; gap: 8px;';
+      document.body.appendChild(container);
+    }
+    var toast = document.createElement('div');
+    toast.style.cssText = 'background: ' + (bgColors[type] || bgColors.info) + '; color: white; padding: 12px 16px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); max-width: 320px; font-weight: 500;';
+    toast.textContent = message;
+    container.appendChild(toast);
+    setTimeout(function() { toast.remove(); }, 3000);
+  }
+
+  function escapeHtml(text) {
+    var div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  // 초기화
+  loadFriendList();
+
+  // 전역 함수
+  window.startScreenShare = startScreenShare;
+  window.acceptScreenShare = acceptScreenShare;
+  window.rejectScreenShare = rejectScreenShare;
+})();
+</script>

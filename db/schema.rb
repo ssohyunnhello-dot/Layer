@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_01_17_140737) do
+ActiveRecord::Schema[8.0].define(version: 2026_01_18_000002) do
   create_table "friendships", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.bigint "requester_id", null: false
     t.bigint "receiver_id", null: false
@@ -42,6 +42,21 @@ ActiveRecord::Schema[8.0].define(version: 2026_01_17_140737) do
     t.datetime "updated_at", null: false
   end
 
+  create_table "screen_share_requests", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.bigint "sharer_id", null: false
+    t.bigint "viewer_id", null: false
+    t.string "room_id", null: false
+    t.string "status", default: "pending", null: false
+    t.datetime "expires_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["room_id"], name: "index_screen_share_requests_on_room_id"
+    t.index ["sharer_id", "status"], name: "index_screen_share_requests_on_sharer_id_and_status"
+    t.index ["sharer_id"], name: "index_screen_share_requests_on_sharer_id"
+    t.index ["viewer_id", "status"], name: "index_screen_share_requests_on_viewer_id_and_status"
+    t.index ["viewer_id"], name: "index_screen_share_requests_on_viewer_id"
+  end
+
   create_table "users", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.string "email", null: false
     t.string "name", null: false
@@ -54,6 +69,21 @@ ActiveRecord::Schema[8.0].define(version: 2026_01_17_140737) do
     t.integer "online_status", default: 0, null: false
     t.datetime "last_seen_at"
     t.index ["email"], name: "index_users_on_email", unique: true
+  end
+
+  create_table "video_call_requests", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.bigint "caller_id", null: false
+    t.bigint "callee_id", null: false
+    t.string "room_id", null: false
+    t.string "status", default: "pending", null: false
+    t.datetime "expires_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["callee_id", "status"], name: "index_video_call_requests_on_callee_id_and_status"
+    t.index ["callee_id"], name: "index_video_call_requests_on_callee_id"
+    t.index ["caller_id", "status"], name: "index_video_call_requests_on_caller_id_and_status"
+    t.index ["caller_id"], name: "index_video_call_requests_on_caller_id"
+    t.index ["room_id"], name: "index_video_call_requests_on_room_id"
   end
 
   create_table "voice_call_requests", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
@@ -74,6 +104,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_01_17_140737) do
   add_foreign_key "friendships", "users", column: "requester_id"
   add_foreign_key "messages", "users", column: "receiver_id"
   add_foreign_key "messages", "users", column: "sender_id"
+  add_foreign_key "screen_share_requests", "users", column: "sharer_id"
+  add_foreign_key "screen_share_requests", "users", column: "viewer_id"
+  add_foreign_key "video_call_requests", "users", column: "callee_id"
+  add_foreign_key "video_call_requests", "users", column: "caller_id"
   add_foreign_key "voice_call_requests", "users", column: "callee_id"
   add_foreign_key "voice_call_requests", "users", column: "caller_id"
 end

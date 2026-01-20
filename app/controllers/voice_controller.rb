@@ -70,17 +70,25 @@ class VoiceController < ApplicationController
     )
 
     Pusher.trigger(
-      "voice-notifications-#{callee.id}",
+      "private-voice-notifications-#{callee.id}",
       "incoming-call",
       {
         type: "incoming_call",
         request_id: voice_request.id,
         caller_id: current_user.id,
-        caller_name: current_user.name,
+        caller_name: current_user.display_name(callee),
+        caller_avatar: current_user.avatar_url,
         channel_name: channel_name,
         expires_at: voice_request.expires_at.iso8601
       }
     )
+
+    # 백그라운드 푸시 알림 전송 (비동기)
+    begin
+      PushNotificationService.send_incoming_call_notification(callee, current_user, channel_name, voice_request.id)
+    rescue => e
+      Rails.logger.error "[Voice] Push notification failed: #{e.message}"
+    end
 
     render json: { success: true, request_id: voice_request.id }
   rescue ActiveRecord::RecordNotFound
@@ -105,26 +113,26 @@ class VoiceController < ApplicationController
     if accepted
       voice_request.accept!
       Pusher.trigger(
-        "voice-notifications-#{voice_request.caller_id}",
+        "private-voice-notifications-#{voice_request.caller_id}",
         "request-accepted",
         {
           type: "request_accepted",
           request_id: voice_request.id,
           callee_id: current_user.id,
-          callee_name: current_user.name,
+          callee_name: current_user.display_name(voice_request.caller),
           channel_name: voice_request.channel_name
         }
       )
     else
       voice_request.reject!
       Pusher.trigger(
-        "voice-notifications-#{voice_request.caller_id}",
+        "private-voice-notifications-#{voice_request.caller_id}",
         "request-rejected",
         {
           type: "request_rejected",
           request_id: voice_request.id,
           callee_id: current_user.id,
-          callee_name: current_user.name
+          callee_name: current_user.display_name(voice_request.caller)
         }
       )
     end
@@ -140,7 +148,7 @@ class VoiceController < ApplicationController
     data = params[:data]
 
     Pusher.trigger(
-      "voice-notifications-#{target_user_id}",
+      "private-voice-notifications-#{target_user_id}",
       "webrtc-#{signal_type}",
       {
         type: "webrtc_#{signal_type}",
@@ -173,12 +181,14 @@ class VoiceController < ApplicationController
     channel_id = params[:channel_id].to_s.gsub(/[^a-z0-9-]/i, '')
     channel_id = 'general' if channel_id.blank?
     message = params[:message]
+    use_tts = params[:use_tts] == true || params[:use_tts] == "true"
+    is_reaction = params[:is_reaction] == true || params[:is_reaction] == "true"
 
     if message.blank?
       return render json: { success: false, error: "메시지를 입력하세요" }, status: :unprocessable_entity
     end
 
-    pusher_channel = "voice-channel-#{channel_id}"
+    pusher_channel = "private-voice-channel-#{channel_id}"
 
     Pusher.trigger(
       pusher_channel,
@@ -188,7 +198,9 @@ class VoiceController < ApplicationController
         sender_id: current_user.id,
         sender_name: current_user.name,
         message: message,
-        sent_at: Time.current.iso8601
+        sent_at: Time.current.iso8601,
+        use_tts: use_tts,
+        is_reaction: is_reaction
       }
     )
 

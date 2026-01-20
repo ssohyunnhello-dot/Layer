@@ -17,29 +17,51 @@
             </div>
             <div>
               <h1 class="text-xl font-bold text-white"><%= @channel_name %></h1>
-              <p class="text-sm text-emerald-400 flex items-center">
-                <span class="w-2 h-2 bg-emerald-500 rounded-full mr-2 animate-pulse"></span>
-                연결됨
+              <p id="connection-status" class="text-sm text-gray-400 flex items-center">
+                <span class="w-2 h-2 bg-yellow-500 rounded-full mr-2"></span>
+                연결 중...
               </p>
             </div>
           </div>
         </div>
         <div class="flex items-center space-x-3">
+          <!-- TTS 버튼 -->
+          <button id="btn-tts" class="p-3 bg-gray-800 hover:bg-gray-700 rounded-xl border border-gray-700 text-white transition-all duration-200" title="TTS 음성 읽기 (마이크 없이 텍스트로 대화)">
+            <svg id="tts-icon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+            </svg>
+            <svg id="tts-icon-active" class="w-5 h-5 hidden text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+            </svg>
+          </button>
+          <!-- 녹음 버튼 -->
+          <button id="btn-record" class="p-3 bg-gray-800 hover:bg-gray-700 rounded-xl border border-gray-700 text-white transition-all duration-200" title="녹음">
+            <svg id="record-icon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="10" stroke-width="2"/>
+              <circle cx="12" cy="12" r="3" fill="currentColor"/>
+            </svg>
+          </button>
+          <!-- 마이크 -->
           <button id="btn-mute" class="p-3 bg-gray-800 hover:bg-gray-700 rounded-xl border border-gray-700 text-white transition-all duration-200" title="마이크 끄기">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg id="mic-on" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
             </svg>
+            <svg id="mic-off" class="w-5 h-5 hidden text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+            </svg>
           </button>
+          <!-- 스피커 -->
           <button id="btn-deafen" class="p-3 bg-gray-800 hover:bg-gray-700 rounded-xl border border-gray-700 text-white transition-all duration-200" title="소리 끄기">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg id="speaker-on" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
             </svg>
-          </button>
-          <button id="btn-hangup" onclick="endVoiceCall()" class="hidden p-3 bg-red-500 hover:bg-red-600 rounded-xl border border-red-500 text-white transition-all duration-200" title="통화 끊기">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 8l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M5 3a2 2 0 00-2 2v1c0 8.284 6.716 15 15 15h1a2 2 0 002-2v-3.28a1 1 0 00-.684-.948l-4.493-1.498a1 1 0 00-1.21.502l-1.13 2.257a11.042 11.042 0 01-5.516-5.517l2.257-1.128a1 1 0 00.502-1.21L9.228 3.683A1 1 0 008.279 3H5z"/>
+            <svg id="speaker-off" class="w-5 h-5 hidden text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
             </svg>
           </button>
+          <!-- 나가기 -->
           <a href="<%= voice_path %>" class="p-3 bg-red-500/20 hover:bg-red-500 rounded-xl border border-red-500/50 text-red-400 hover:text-white transition-all duration-200" title="나가기">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
@@ -59,18 +81,20 @@
             <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
             </svg>
-            참가자
+            참가자 (<span id="participant-count">1</span>)
           </h3>
-          <div class="space-y-2">
+          <div id="participants-list" class="space-y-2">
             <!-- 나 -->
-            <div class="flex items-center space-x-3 p-2 bg-emerald-500/10 border border-emerald-500/30 rounded-xl">
-              <div class="w-8 h-8 bg-gray-400 rounded-full flex items-center justify-center border-2 <%= current_user&.avatar_border_color || 'border-gray-500' %>">
-                <span class="text-xs font-bold text-white"><%= current_user&.name&.first&.upcase || "?" %></span>
+            <div class="flex items-center space-x-3 p-2 bg-emerald-500/10 border border-emerald-500/30 rounded-xl" data-user-id="<%= current_user&.id %>">
+              <div class="relative">
+                <div class="w-8 h-8 bg-emerald-500 rounded-full flex items-center justify-center">
+                  <span class="text-xs font-bold text-white"><%= current_user&.name&.first&.upcase || "?" %></span>
+                </div>
+                <span id="my-speaking-indicator" class="absolute -bottom-1 -right-1 w-3 h-3 bg-gray-600 rounded-full border-2 border-gray-900"></span>
               </div>
               <div class="flex-1 min-w-0">
-                <p class="text-sm font-medium text-white truncate"><%= current_user&.name || "나" %></p>
+                <p class="text-sm font-medium text-white truncate"><%= current_user&.name || "나" %> (나)</p>
               </div>
-              <span class="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span>
             </div>
           </div>
 
@@ -81,6 +105,19 @@
             </svg>
             <span class="text-sm text-gray-500 group-hover:text-white">친구 초대</span>
           </button>
+
+          <!-- 리액션 버튼 -->
+          <div class="mt-4 pt-4 border-t border-gray-800">
+            <p class="text-xs text-gray-500 mb-2">리액션</p>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="sendReaction('👍')" class="p-2 hover:bg-gray-800 rounded-lg transition-colors text-xl" title="좋아요">👍</button>
+              <button onclick="sendReaction('❤️')" class="p-2 hover:bg-gray-800 rounded-lg transition-colors text-xl" title="하트">❤️</button>
+              <button onclick="sendReaction('😂')" class="p-2 hover:bg-gray-800 rounded-lg transition-colors text-xl" title="웃음">😂</button>
+              <button onclick="sendReaction('👏')" class="p-2 hover:bg-gray-800 rounded-lg transition-colors text-xl" title="박수">👏</button>
+              <button onclick="sendReaction('🎉')" class="p-2 hover:bg-gray-800 rounded-lg transition-colors text-xl" title="축하">🎉</button>
+              <button onclick="sendReaction('🔥')" class="p-2 hover:bg-gray-800 rounded-lg transition-colors text-xl" title="불">🔥</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -88,21 +125,21 @@
       <div class="lg:col-span-3">
         <div class="bg-gray-900 rounded-2xl border border-gray-800 flex flex-col" style="height: calc(100vh - 220px);">
           <!-- 채팅 헤더 -->
-          <div class="px-6 py-4 border-b border-gray-800">
+          <div class="px-6 py-4 border-b border-gray-800 flex items-center justify-between">
             <h3 class="text-lg font-bold text-white flex items-center">
               <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
               </svg>
               채팅
-              <span id="chat-status" class="ml-2 text-sm font-normal text-gray-500">연결 중...</span>
             </h3>
+            <span id="chat-status" class="text-sm text-gray-500">연결 중...</span>
           </div>
 
           <!-- 메시지 목록 -->
           <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-3">
             <div class="text-center py-8">
               <p class="text-emerald-400 text-sm font-medium"><%= @channel_name %>에 입장했습니다</p>
-              <p class="text-gray-500 text-xs mt-1">채팅을 시작해보세요!</p>
+              <p class="text-gray-500 text-xs mt-1">음성 연결 중...</p>
             </div>
           </div>
 
@@ -126,46 +163,42 @@
   </div>
 </div>
 
+<!-- 리액션 플로팅 컨테이너 -->
+<div id="reaction-container" class="fixed bottom-32 left-1/2 transform -translate-x-1/2 pointer-events-none z-50"></div>
+
+<!-- 녹음 상태 표시 -->
+<div id="recording-indicator" class="fixed top-20 left-1/2 transform -translate-x-1/2 bg-red-500 text-white px-4 py-2 rounded-full hidden items-center space-x-2 z-50">
+  <span class="w-3 h-3 bg-white rounded-full animate-pulse"></span>
+  <span id="recording-time">00:00</span>
+  <span>녹음 중</span>
+</div>
+
 <!-- 사용자 초대 모달 -->
 <div id="invite-modal" class="fixed inset-0 z-50 hidden">
   <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" onclick="closeInviteModal()"></div>
   <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
     <div class="bg-gray-900 rounded-2xl border border-gray-700 shadow-2xl overflow-hidden">
       <div class="px-6 py-4 border-b border-gray-700 flex items-center justify-between">
-        <h3 class="text-xl font-bold text-white flex items-center">
-          <svg class="w-6 h-6 mr-2 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>
-          </svg>
-          친구 초대
-        </h3>
+        <h3 class="text-xl font-bold text-white">친구 초대</h3>
         <button onclick="closeInviteModal()" class="p-2 hover:bg-gray-800 rounded-lg transition-colors">
           <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
           </svg>
         </button>
       </div>
-      <div class="px-6 py-3 bg-gray-800 border-b border-gray-700">
-        <p class="text-sm text-gray-300">
-          <span class="text-white font-medium"><%= @channel_name %></span> 채널로 초대합니다
-        </p>
-      </div>
       <div class="p-6">
-        <p class="text-sm text-gray-400 mb-4">초대할 사용자를 선택하세요</p>
         <div id="user-list" class="space-y-2 max-h-64 overflow-y-auto">
           <div class="text-center py-8">
             <div class="animate-spin w-8 h-8 border-2 border-white border-t-transparent rounded-full mx-auto"></div>
-            <p class="text-gray-400 mt-2">사용자 목록 로딩 중...</p>
           </div>
         </div>
-      </div>
-      <div class="px-6 py-4 border-t border-gray-700 bg-gray-800">
-        <button onclick="closeInviteModal()" class="w-full py-3 bg-gray-700 hover:bg-gray-600 text-white font-medium rounded-xl transition-colors">
-          닫기
-        </button>
       </div>
     </div>
   </div>
 </div>
+
+<!-- 원격 오디오 컨테이너 -->
+<div id="remote-audio-container" class="hidden"></div>
 
 <script src="https://js.pusher.com/8.2.0/pusher.min.js"></script>
 <script data-turbo-temporary>
@@ -176,102 +209,552 @@
   var CURRENT_USER_NAME = '<%= current_user&.name&.gsub("'", "\\'") || "" %>';
   var CHANNEL_ID = '<%= @channel_id %>';
   var CHANNEL_NAME = '<%= @channel_name&.gsub("'", "\\'") %>';
-  var chatChannelName = 'voice-channel-' + CHANNEL_ID;
 
-  // 기존 구독 정리 (중복 방지)
-  if (window.chatPusher) {
-    console.log('[Chat] Cleaning up existing subscription');
-    if (window.chatSubscription) {
-      window.chatSubscription.unbind_all();
-      window.chatPusher.unsubscribe(chatChannelName);
+  // 상태 변수
+  var localStream = null;
+  var isMuted = false;
+  var isDeafened = false;
+  var isRecording = false;
+  var isTTSEnabled = false;
+  var mediaRecorder = null;
+  var recordedChunks = [];
+  var recordingStartTime = null;
+  var recordingInterval = null;
+
+  // TTS (Text-to-Speech) 설정
+  var ttsVoice = null;
+  var ttsRate = 1.0;
+  var ttsPitch = 1.0;
+
+  // TTS 초기화 - 한국어 음성 찾기
+  function initTTS() {
+    if (!('speechSynthesis' in window)) {
+      console.warn('[TTS] Speech synthesis not supported');
+      return;
     }
-    window.chatPusher.disconnect();
-    window.chatPusher = null;
-    window.chatSubscription = null;
+
+    function loadVoices() {
+      var voices = speechSynthesis.getVoices();
+      // 한국어 음성 우선 선택
+      ttsVoice = voices.find(function(v) { return v.lang.startsWith('ko'); }) ||
+                 voices.find(function(v) { return v.lang.startsWith('en'); }) ||
+                 voices[0];
+      if (ttsVoice) {
+        console.log('[TTS] Selected voice:', ttsVoice.name, ttsVoice.lang);
+      }
+    }
+
+    loadVoices();
+    if (speechSynthesis.onvoiceschanged !== undefined) {
+      speechSynthesis.onvoiceschanged = loadVoices;
+    }
   }
 
-  console.log('[Voice] Room page loaded:', CHANNEL_ID, CHANNEL_NAME);
+  // TTS로 텍스트 읽기
+  function speakText(text, senderName) {
+    if (!('speechSynthesis' in window)) {
+      showToast('이 브라우저는 TTS를 지원하지 않습니다', 'warning');
+      return;
+    }
 
-  function subscribeToChatChannel() {
-    console.log('[Chat] Subscribing to:', chatChannelName);
-    window.chatSubscription = window.chatPusher.subscribe(chatChannelName);
-    window.chatSubscription.bind('pusher:subscription_succeeded', function() {
-      console.log('[Chat] Subscribed successfully');
-      document.getElementById('chat-status').innerHTML = '연결됨 <span class="inline-block w-2 h-2 bg-emerald-500 rounded-full ml-1 animate-pulse"></span>';
-      document.getElementById('chat-status').classList.remove('text-gray-500');
-      document.getElementById('chat-status').classList.add('text-emerald-400');
-    });
-    window.chatSubscription.bind('pusher:subscription_error', function(error) {
-      console.error('[Chat] Subscription error:', error);
-      document.getElementById('chat-status').textContent = '연결 실패';
-      document.getElementById('chat-status').classList.add('text-red-400');
-    });
-    window.chatSubscription.bind('chat-message', function(data) {
-      console.log('[Chat] Received message:', data);
-      appendChatMessage(data);
+    // 현재 재생 중인 음성 취소
+    speechSynthesis.cancel();
+
+    var utterance = new SpeechSynthesisUtterance(text);
+    if (ttsVoice) utterance.voice = ttsVoice;
+    utterance.rate = ttsRate;
+    utterance.pitch = ttsPitch;
+    utterance.lang = 'ko-KR';
+
+    utterance.onstart = function() {
+      console.log('[TTS] Speaking:', text);
+    };
+
+    utterance.onerror = function(e) {
+      console.error('[TTS] Error:', e);
+    };
+
+    speechSynthesis.speak(utterance);
+  }
+
+  // TTS 토글
+  function toggleTTS() {
+    isTTSEnabled = !isTTSEnabled;
+    var btnTTS = document.getElementById('btn-tts');
+    var ttsIcon = document.getElementById('tts-icon');
+    var ttsIconActive = document.getElementById('tts-icon-active');
+
+    if (isTTSEnabled) {
+      btnTTS.classList.remove('bg-gray-800', 'hover:bg-gray-700', 'border-gray-700');
+      btnTTS.classList.add('bg-emerald-500', 'hover:bg-emerald-400', 'border-emerald-500');
+      ttsIcon.classList.add('hidden');
+      ttsIconActive.classList.remove('hidden');
+      showToast('TTS 활성화: 메시지가 음성으로 읽힙니다', 'success');
+
+      // TTS 테스트 음성
+      speakText('TTS가 활성화되었습니다', CURRENT_USER_NAME);
+    } else {
+      btnTTS.classList.add('bg-gray-800', 'hover:bg-gray-700', 'border-gray-700');
+      btnTTS.classList.remove('bg-emerald-500', 'hover:bg-emerald-400', 'border-emerald-500');
+      ttsIcon.classList.remove('hidden');
+      ttsIconActive.classList.add('hidden');
+      speechSynthesis.cancel();
+      showToast('TTS 비활성화', 'info');
+    }
+  }
+
+  // WebRTC 연결 관리
+  var peerConnections = {}; // peerId -> RTCPeerConnection
+  var participants = {}; // peerId -> { name, stream }
+
+  var iceServers = {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+      { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' }
+    ]
+  };
+
+  // 마이크 초기화
+  async function initAudio() {
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        }
+      });
+      updateConnectionStatus('connected');
+      setupVoiceActivityDetection();
+
+      // 방에 입장 알림
+      announceJoin();
+
+      showToast('음성 연결됨', 'success');
+    } catch (err) {
+      console.error('[Voice] Mic error:', err);
+      updateConnectionStatus('failed');
+      showToast('마이크 접근 실패', 'error');
+    }
+  }
+
+  // 음성 활동 감지
+  function setupVoiceActivityDetection() {
+    if (!localStream) return;
+
+    var audioContext = new AudioContext();
+    var analyser = audioContext.createAnalyser();
+    var source = audioContext.createMediaStreamSource(localStream);
+    source.connect(analyser);
+    analyser.fftSize = 256;
+
+    var dataArray = new Uint8Array(analyser.frequencyBinCount);
+    var indicator = document.getElementById('my-speaking-indicator');
+
+    function checkLevel() {
+      analyser.getByteFrequencyData(dataArray);
+      var sum = dataArray.reduce(function(a, b) { return a + b; }, 0);
+      var avg = sum / dataArray.length;
+
+      if (avg > 30 && !isMuted) {
+        indicator.classList.remove('bg-gray-600');
+        indicator.classList.add('bg-emerald-500');
+      } else {
+        indicator.classList.remove('bg-emerald-500');
+        indicator.classList.add('bg-gray-600');
+      }
+      requestAnimationFrame(checkLevel);
+    }
+    checkLevel();
+  }
+
+  // 연결 상태 업데이트
+  function updateConnectionStatus(status) {
+    var el = document.getElementById('connection-status');
+    var dot = el.querySelector('span');
+
+    switch(status) {
+      case 'connected':
+        dot.className = 'w-2 h-2 bg-emerald-500 rounded-full mr-2 animate-pulse';
+        el.innerHTML = '<span class="w-2 h-2 bg-emerald-500 rounded-full mr-2 animate-pulse"></span>연결됨';
+        break;
+      case 'connecting':
+        dot.className = 'w-2 h-2 bg-yellow-500 rounded-full mr-2';
+        el.innerHTML = '<span class="w-2 h-2 bg-yellow-500 rounded-full mr-2"></span>연결 중...';
+        break;
+      case 'failed':
+        dot.className = 'w-2 h-2 bg-red-500 rounded-full mr-2';
+        el.innerHTML = '<span class="w-2 h-2 bg-red-500 rounded-full mr-2"></span>연결 실패';
+        break;
+    }
+  }
+
+  // WebRTC 연결 생성
+  function createPeerConnection(peerId, peerName) {
+    if (peerConnections[peerId]) {
+      peerConnections[peerId].close();
+    }
+
+    var pc = new RTCPeerConnection(iceServers);
+
+    if (localStream) {
+      localStream.getTracks().forEach(function(track) {
+        pc.addTrack(track, localStream);
+      });
+    }
+
+    pc.onicecandidate = function(event) {
+      if (event.candidate) {
+        sendSignal(peerId, 'ice-candidate', event.candidate);
+      }
+    };
+
+    pc.ontrack = function(event) {
+      console.log('[Voice] Track received from:', peerId);
+      var stream = event.streams[0];
+      participants[peerId] = { name: peerName, stream: stream };
+
+      // 오디오 요소 생성
+      var container = document.getElementById('remote-audio-container');
+      var existingAudio = document.getElementById('audio-' + peerId);
+      if (existingAudio) existingAudio.remove();
+
+      var audio = document.createElement('audio');
+      audio.id = 'audio-' + peerId;
+      audio.autoplay = true;
+      audio.srcObject = stream;
+      container.appendChild(audio);
+
+      addParticipantUI(peerId, peerName);
+      updateParticipantCount();
+    };
+
+    pc.onconnectionstatechange = function() {
+      console.log('[Voice] Connection state with', peerId, ':', pc.connectionState);
+      if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
+        removeParticipant(peerId);
+      }
+    };
+
+    peerConnections[peerId] = pc;
+    return pc;
+  }
+
+  // Offer 생성
+  async function createOffer(peerId, peerName) {
+    var pc = createPeerConnection(peerId, peerName);
+    try {
+      var offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      sendSignal(peerId, 'offer', { sdp: offer, name: CURRENT_USER_NAME });
+      console.log('[Voice] Offer sent to:', peerId);
+    } catch (err) {
+      console.error('[Voice] Create offer error:', err);
+    }
+  }
+
+  // Offer 처리
+  async function handleOffer(peerId, peerName, offer) {
+    var pc = createPeerConnection(peerId, peerName);
+    try {
+      await pc.setRemoteDescription(new RTCSessionDescription(offer));
+      var answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      sendSignal(peerId, 'answer', { sdp: answer, name: CURRENT_USER_NAME });
+      console.log('[Voice] Answer sent to:', peerId);
+    } catch (err) {
+      console.error('[Voice] Handle offer error:', err);
+    }
+  }
+
+  // Answer 처리
+  async function handleAnswer(peerId, answer) {
+    var pc = peerConnections[peerId];
+    if (pc) {
+      try {
+        await pc.setRemoteDescription(new RTCSessionDescription(answer));
+        console.log('[Voice] Answer received from:', peerId);
+      } catch (err) {
+        console.error('[Voice] Handle answer error:', err);
+      }
+    }
+  }
+
+  // ICE Candidate 처리
+  async function handleIceCandidate(peerId, candidate) {
+    var pc = peerConnections[peerId];
+    if (pc && pc.remoteDescription) {
+      try {
+        await pc.addIceCandidate(new RTCIceCandidate(candidate));
+      } catch (err) {
+        console.error('[Voice] Add ICE candidate error:', err);
+      }
+    }
+  }
+
+  // 시그널 전송
+  function sendSignal(targetUserId, signalType, data) {
+    var csrfToken = document.querySelector('meta[name="csrf-token"]');
+    csrfToken = csrfToken ? csrfToken.getAttribute('content') : '';
+
+    fetch('/voice/signal', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      body: JSON.stringify({
+        target_user_id: targetUserId,
+        signal_type: signalType,
+        data: data
+      })
+    }).catch(function(err) {
+      console.error('[Voice] Send signal error:', err);
     });
   }
 
+  // 참여 알림
+  function announceJoin() {
+    var csrfToken = document.querySelector('meta[name="csrf-token"]');
+    csrfToken = csrfToken ? csrfToken.getAttribute('content') : '';
+
+    fetch('/voice/message', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      body: JSON.stringify({
+        channel_id: CHANNEL_ID,
+        message: '__USER_JOINED__',
+        is_system: true
+      })
+    });
+  }
+
+  // 참여자 UI 추가
+  function addParticipantUI(peerId, peerName) {
+    var list = document.getElementById('participants-list');
+    if (document.querySelector('[data-user-id="' + peerId + '"]')) return;
+
+    var div = document.createElement('div');
+    div.className = 'flex items-center space-x-3 p-2 bg-gray-800/50 rounded-xl';
+    div.setAttribute('data-user-id', peerId);
+    div.innerHTML = '<div class="relative"><div class="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center"><span class="text-xs font-bold text-white">' + escapeHtml(peerName.charAt(0).toUpperCase()) + '</span></div><span id="speaking-' + peerId + '" class="absolute -bottom-1 -right-1 w-3 h-3 bg-gray-600 rounded-full border-2 border-gray-900"></span></div><div class="flex-1 min-w-0"><p class="text-sm font-medium text-white truncate">' + escapeHtml(peerName) + '</p></div>';
+    list.appendChild(div);
+
+    showToast(peerName + '님이 참가했습니다', 'info');
+  }
+
+  // 참여자 제거
+  function removeParticipant(peerId) {
+    var el = document.querySelector('[data-user-id="' + peerId + '"]');
+    if (el) el.remove();
+
+    var audio = document.getElementById('audio-' + peerId);
+    if (audio) audio.remove();
+
+    if (peerConnections[peerId]) {
+      peerConnections[peerId].close();
+      delete peerConnections[peerId];
+    }
+
+    if (participants[peerId]) {
+      showToast(participants[peerId].name + '님이 나갔습니다', 'info');
+      delete participants[peerId];
+    }
+
+    updateParticipantCount();
+  }
+
+  // 참여자 수 업데이트
+  function updateParticipantCount() {
+    var count = Object.keys(participants).length + 1;
+    document.getElementById('participant-count').textContent = count;
+  }
+
+  // 마이크 토글
+  function toggleMute() {
+    if (!localStream) return;
+
+    isMuted = !isMuted;
+    localStream.getAudioTracks().forEach(function(track) {
+      track.enabled = !isMuted;
+    });
+
+    document.getElementById('mic-on').classList.toggle('hidden', isMuted);
+    document.getElementById('mic-off').classList.toggle('hidden', !isMuted);
+    document.getElementById('btn-mute').classList.toggle('bg-red-500', isMuted);
+    document.getElementById('btn-mute').classList.toggle('border-red-500', isMuted);
+
+    showToast(isMuted ? '마이크 꺼짐' : '마이크 켜짐', 'info');
+  }
+
+  // 스피커 토글
+  function toggleDeafen() {
+    isDeafened = !isDeafened;
+
+    var container = document.getElementById('remote-audio-container');
+    var audios = container.querySelectorAll('audio');
+    audios.forEach(function(audio) {
+      audio.muted = isDeafened;
+    });
+
+    document.getElementById('speaker-on').classList.toggle('hidden', isDeafened);
+    document.getElementById('speaker-off').classList.toggle('hidden', !isDeafened);
+    document.getElementById('btn-deafen').classList.toggle('bg-red-500', isDeafened);
+    document.getElementById('btn-deafen').classList.toggle('border-red-500', isDeafened);
+
+    showToast(isDeafened ? '소리 꺼짐' : '소리 켜짐', 'info');
+  }
+
+  // 녹음 기능
+  function toggleRecording() {
+    if (!isRecording) {
+      startRecording();
+    } else {
+      stopRecording();
+    }
+  }
+
+  function startRecording() {
+    if (!localStream) {
+      showToast('마이크가 연결되지 않았습니다', 'error');
+      return;
+    }
+
+    // 모든 오디오 스트림 합치기
+    var audioContext = new AudioContext();
+    var destination = audioContext.createMediaStreamDestination();
+
+    // 내 오디오 추가
+    var mySource = audioContext.createMediaStreamSource(localStream);
+    mySource.connect(destination);
+
+    // 원격 오디오 추가
+    Object.keys(participants).forEach(function(peerId) {
+      if (participants[peerId].stream) {
+        var remoteSource = audioContext.createMediaStreamSource(participants[peerId].stream);
+        remoteSource.connect(destination);
+      }
+    });
+
+    recordedChunks = [];
+    mediaRecorder = new MediaRecorder(destination.stream, { mimeType: 'audio/webm' });
+
+    mediaRecorder.ondataavailable = function(event) {
+      if (event.data.size > 0) {
+        recordedChunks.push(event.data);
+      }
+    };
+
+    mediaRecorder.onstop = function() {
+      var blob = new Blob(recordedChunks, { type: 'audio/webm' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'voice-recording-' + new Date().toISOString().slice(0,19).replace(/:/g,'-') + '.webm';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('녹음이 저장되었습니다', 'success');
+    };
+
+    mediaRecorder.start();
+    isRecording = true;
+    recordingStartTime = Date.now();
+
+    document.getElementById('btn-record').classList.add('bg-red-500', 'border-red-500');
+    document.getElementById('recording-indicator').classList.remove('hidden');
+    document.getElementById('recording-indicator').classList.add('flex');
+
+    recordingInterval = setInterval(updateRecordingTime, 1000);
+    showToast('녹음 시작', 'info');
+  }
+
+  function stopRecording() {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      mediaRecorder.stop();
+    }
+
+    isRecording = false;
+    clearInterval(recordingInterval);
+
+    document.getElementById('btn-record').classList.remove('bg-red-500', 'border-red-500');
+    document.getElementById('recording-indicator').classList.add('hidden');
+    document.getElementById('recording-indicator').classList.remove('flex');
+  }
+
+  function updateRecordingTime() {
+    var elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
+    var minutes = Math.floor(elapsed / 60).toString().padStart(2, '0');
+    var seconds = (elapsed % 60).toString().padStart(2, '0');
+    document.getElementById('recording-time').textContent = minutes + ':' + seconds;
+  }
+
+  // 리액션 전송
+  function sendReaction(emoji) {
+    var csrfToken = document.querySelector('meta[name="csrf-token"]');
+    csrfToken = csrfToken ? csrfToken.getAttribute('content') : '';
+
+    fetch('/voice/message', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      body: JSON.stringify({
+        channel_id: CHANNEL_ID,
+        message: emoji,
+        is_reaction: true
+      })
+    });
+
+    showFloatingReaction(emoji);
+  }
+
+  // 플로팅 리액션 표시
+  function showFloatingReaction(emoji, fromOther) {
+    var container = document.getElementById('reaction-container');
+    var reaction = document.createElement('div');
+    reaction.className = 'text-4xl animate-bounce';
+    reaction.style.cssText = 'position: absolute; left: ' + (Math.random() * 200 - 100) + 'px; animation: floatUp 2s ease-out forwards;';
+    reaction.textContent = emoji;
+    container.appendChild(reaction);
+    setTimeout(function() { reaction.remove(); }, 2000);
+  }
+
+  // 채팅 메시지 추가
   function appendChatMessage(data) {
+    if (data.is_reaction) {
+      showFloatingReaction(data.message, data.sender_id !== CURRENT_USER_ID);
+      return;
+    }
+
+    if (data.message === '__USER_JOINED__') {
+      if (data.sender_id !== CURRENT_USER_ID) {
+        // 새 참여자에게 offer 보내기
+        createOffer(data.sender_id, data.sender_name);
+      }
+      return;
+    }
+
     var chatMessages = document.getElementById('chat-messages');
     var isOwnMessage = data.sender_id === CURRENT_USER_ID;
+    var hasTTS = data.use_tts === true;
     var messageDiv = document.createElement('div');
     messageDiv.className = 'flex ' + (isOwnMessage ? 'justify-end' : 'justify-start');
     var time = new Date(data.sent_at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
-    messageDiv.innerHTML = '<div class="max-w-[70%] ' + (isOwnMessage ? 'bg-emerald-500 text-white' : 'bg-gray-800 text-white') + ' rounded-2xl px-4 py-2">' +
-      (!isOwnMessage ? '<p class="text-xs font-medium text-gray-400 mb-1">' + escapeHtml(data.sender_name) + '</p>' : '') +
+
+    // TTS 메시지 표시 (스피커 아이콘 추가)
+    var ttsIndicator = hasTTS ? '<span class="inline-block ml-1" title="TTS 메시지">🔊</span>' : '';
+
+    messageDiv.innerHTML = '<div class="max-w-[70%] ' + (isOwnMessage ? 'bg-emerald-500 text-white' : (hasTTS ? 'bg-blue-600 text-white' : 'bg-gray-800 text-white')) + ' rounded-2xl px-4 py-2">' +
+      (!isOwnMessage ? '<p class="text-xs font-medium ' + (hasTTS ? 'text-blue-200' : 'text-gray-400') + ' mb-1">' + escapeHtml(data.sender_name) + ttsIndicator + '</p>' : '') +
       '<p class="text-sm">' + escapeHtml(data.message) + '</p>' +
-      '<p class="text-xs ' + (isOwnMessage ? 'text-emerald-200' : 'text-gray-500') + ' mt-1 text-right">' + time + '</p></div>';
+      '<p class="text-xs ' + (isOwnMessage ? 'text-emerald-200' : (hasTTS ? 'text-blue-200' : 'text-gray-500')) + ' mt-1 text-right">' + time + '</p></div>';
     chatMessages.appendChild(messageDiv);
     chatMessages.scrollTop = chatMessages.scrollHeight;
-  }
 
-  function setupAudioControls() {
-    var btnMute = document.getElementById('btn-mute');
-    var btnDeafen = document.getElementById('btn-deafen');
-    var isMuted = false;
-    var isDeafened = false;
-    if (btnMute) {
-      btnMute.addEventListener('click', function() {
-        isMuted = !isMuted;
-        if (isMuted) {
-          this.classList.add('bg-red-500', 'border-red-500');
-          this.classList.remove('bg-gray-800', 'border-gray-700');
-          showToast('마이크가 음소거되었습니다', 'info');
-        } else {
-          this.classList.remove('bg-red-500', 'border-red-500');
-          this.classList.add('bg-gray-800', 'border-gray-700');
-          showToast('마이크가 켜졌습니다', 'info');
-        }
-      });
-    }
-    if (btnDeafen) {
-      btnDeafen.addEventListener('click', function() {
-        isDeafened = !isDeafened;
-        if (isDeafened) {
-          this.classList.add('bg-red-500', 'border-red-500');
-          this.classList.remove('bg-gray-800', 'border-gray-700');
-          showToast('소리가 꺼졌습니다', 'info');
-        } else {
-          this.classList.remove('bg-red-500', 'border-red-500');
-          this.classList.add('bg-gray-800', 'border-gray-700');
-          showToast('소리가 켜졌습니다', 'info');
-        }
-      });
+    // 다른 사람의 TTS 메시지 읽기 (내 메시지는 제외)
+    if (hasTTS && !isOwnMessage && !isDeafened) {
+      speakText(data.message, data.sender_name);
     }
   }
 
-  function openInviteModal() {
-    document.getElementById('invite-modal').classList.remove('hidden');
-    document.body.classList.add('overflow-hidden');
-    loadUserList();
-  }
-
-  function closeInviteModal() {
-    document.getElementById('invite-modal').classList.add('hidden');
-    document.body.classList.remove('overflow-hidden');
-  }
-
+  // 친구 목록 로드
   function loadUserList() {
     var userListEl = document.getElementById('user-list');
     fetch('/voice/online_users')
@@ -279,18 +762,15 @@
       .then(function(data) {
         if (data.users && data.users.length > 0) {
           userListEl.innerHTML = data.users.map(function(user) {
-            return '<button onclick="sendVoiceRequest(' + user.id + ', \'' + escapeHtml(user.name) + '\')" class="w-full flex items-center justify-between p-3 bg-gray-800 hover:bg-gray-700 rounded-xl border border-gray-700 hover:border-emerald-500 transition-all duration-200 group"><div class="flex items-center space-x-3"><div class="w-10 h-10 bg-gray-400 group-hover:bg-gray-300 rounded-full flex items-center justify-center transition-colors"><span class="text-white font-bold text-sm">' + escapeHtml(user.name.substring(0, 2).toUpperCase()) + '</span></div><div class="text-left"><p class="font-medium text-white">' + escapeHtml(user.name) + '</p><p class="text-xs text-gray-400">' + escapeHtml(user.email) + '</p></div></div><svg class="w-5 h-5 text-gray-500 group-hover:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg></button>';
+            return '<button onclick="sendVoiceRequest(' + user.id + ', \'' + escapeHtml(user.name) + '\')" class="w-full flex items-center justify-between p-3 bg-gray-800 hover:bg-gray-700 rounded-xl transition-all"><div class="flex items-center space-x-3"><div class="w-10 h-10 bg-blue-500 rounded-full flex items-center justify-center"><span class="text-white font-bold">' + escapeHtml(user.name.charAt(0)) + '</span></div><p class="font-medium text-white">' + escapeHtml(user.name) + '</p></div><svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg></button>';
           }).join('');
         } else {
-          userListEl.innerHTML = '<div class="text-center py-8"><p class="text-gray-400">초대할 수 있는 친구가 없습니다</p><a href="/friends" class="text-emerald-400 hover:underline text-sm mt-2 inline-block">친구 추가하기</a></div>';
+          userListEl.innerHTML = '<div class="text-center py-8"><p class="text-gray-400">친구가 없습니다</p></div>';
         }
-      })
-      .catch(function(error) {
-        console.error('Failed to load users:', error);
-        userListEl.innerHTML = '<div class="text-center py-8"><p class="text-red-400">사용자 목록을 불러오는데 실패했습니다</p></div>';
       });
   }
 
+  // 음성 요청 전송
   function sendVoiceRequest(userId, userName) {
     var csrfToken = document.querySelector('meta[name="csrf-token"]');
     csrfToken = csrfToken ? csrfToken.getAttribute('content') : '';
@@ -305,13 +785,18 @@
         closeInviteModal();
         showToast(userName + '님에게 초대를 보냈습니다', 'success');
       } else {
-        showToast(data.error || '초대 전송에 실패했습니다', 'error');
+        showToast(data.error || '초대 실패', 'error');
       }
-    })
-    .catch(function(error) {
-      console.error('Failed to send invite:', error);
-      showToast('초대 전송 중 오류가 발생했습니다', 'error');
     });
+  }
+
+  function openInviteModal() {
+    document.getElementById('invite-modal').classList.remove('hidden');
+    loadUserList();
+  }
+
+  function closeInviteModal() {
+    document.getElementById('invite-modal').classList.add('hidden');
   }
 
   function showToast(message, type) {
@@ -324,7 +809,7 @@
       document.body.appendChild(container);
     }
     var toast = document.createElement('div');
-    toast.style.cssText = 'background: ' + (bgColors[type] || bgColors.info) + '; color: white; padding: 12px 16px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); max-width: 320px; font-weight: 500;';
+    toast.style.cssText = 'background: ' + (bgColors[type] || bgColors.info) + '; color: white; padding: 12px 16px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); max-width: 280px; font-size: 14px;';
     toast.textContent = message;
     container.appendChild(toast);
     setTimeout(function() { toast.remove(); }, 3000);
@@ -338,81 +823,99 @@
 
   // Pusher 초기화
   if (PUSHER_KEY && typeof Pusher !== 'undefined') {
-    window.chatPusher = new Pusher(PUSHER_KEY, { cluster: PUSHER_CLUSTER });
-    window.chatPusher.connection.bind('connected', function() {
-      console.log('[Chat] Pusher connected!');
-      subscribeToChatChannel();
+    var pusher = new Pusher(PUSHER_KEY, { cluster: PUSHER_CLUSTER });
+
+    // 채팅 채널
+    var chatChannel = pusher.subscribe('private-voice-channel-' + CHANNEL_ID);
+    chatChannel.bind('pusher:subscription_succeeded', function() {
+      document.getElementById('chat-status').innerHTML = '연결됨 <span class="w-2 h-2 bg-emerald-500 rounded-full inline-block ml-1"></span>';
     });
-    window.chatPusher.connection.bind('error', function(err) {
-      console.error('[Chat] Pusher error:', err);
-      document.getElementById('chat-status').textContent = '연결 실패';
+    chatChannel.bind('chat-message', function(data) {
+      appendChatMessage(data);
+    });
+
+    // 개인 채널 (WebRTC 시그널링)
+    var userChannel = pusher.subscribe('private-voice-notifications-' + CURRENT_USER_ID);
+
+    userChannel.bind('webrtc-offer', function(data) {
+      console.log('[Voice] Received offer from:', data.sender_id);
+      handleOffer(data.sender_id, data.data.name || 'User', data.data.sdp);
+    });
+
+    userChannel.bind('webrtc-answer', function(data) {
+      console.log('[Voice] Received answer from:', data.sender_id);
+      handleAnswer(data.sender_id, data.data.sdp);
+    });
+
+    userChannel.bind('webrtc-ice-candidate', function(data) {
+      handleIceCandidate(data.sender_id, data.data);
     });
   }
 
-  // 채팅 폼
-  var chatForm = document.getElementById('chat-form');
-  var chatInput = document.getElementById('chat-input');
-  if (chatForm) {
-    chatForm.addEventListener('submit', function(e) {
-      e.preventDefault();
-      var message = chatInput.value.trim();
-      if (!message) return;
-      var csrfToken = document.querySelector('meta[name="csrf-token"]');
-      csrfToken = csrfToken ? csrfToken.getAttribute('content') : '';
-      fetch('/voice/message', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
-        body: JSON.stringify({ channel_id: CHANNEL_ID, message: message })
+  // 이벤트 리스너
+  document.getElementById('btn-mute').addEventListener('click', toggleMute);
+  document.getElementById('btn-deafen').addEventListener('click', toggleDeafen);
+  document.getElementById('btn-record').addEventListener('click', toggleRecording);
+  document.getElementById('btn-tts').addEventListener('click', toggleTTS);
+
+  document.getElementById('chat-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    var input = document.getElementById('chat-input');
+    var message = input.value.trim();
+    if (!message) return;
+
+    var csrfToken = document.querySelector('meta[name="csrf-token"]');
+    csrfToken = csrfToken ? csrfToken.getAttribute('content') : '';
+
+    // TTS가 활성화되어 있으면 메시지와 함께 TTS 플래그 전송
+    fetch('/voice/message', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      body: JSON.stringify({
+        channel_id: CHANNEL_ID,
+        message: message,
+        use_tts: isTTSEnabled
       })
-      .then(function(response) { return response.json(); })
-      .then(function(data) {
-        if (data.success) { chatInput.value = ''; }
-        else { showToast(data.error || '메시지 전송에 실패했습니다', 'error'); }
-      })
-      .catch(function(error) {
-        console.error('Failed to send message:', error);
-        showToast('메시지 전송 중 오류가 발생했습니다', 'error');
-      });
-    });
-  }
-
-  setupAudioControls();
-
-  document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') closeInviteModal();
-  });
-
-  // 음성 통화 끊기
-  function endVoiceCall() {
-    if (window.webRTCManager && window.webRTCManager.isInCall()) {
-      window.webRTCManager.endCall();
-      showToast('음성 연결을 종료했습니다', 'info');
-      document.getElementById('btn-hangup').classList.add('hidden');
-    }
-  }
-
-  // WebRTC 상태 변화 감지
-  if (window.webRTCManager) {
-    window.webRTCManager.setOnStateChange(function(state, peerName) {
-      var hangupBtn = document.getElementById('btn-hangup');
-      if (state === 'connected' || state === 'connecting') {
-        hangupBtn.classList.remove('hidden');
-        if (state === 'connected') {
-          showToast(peerName + '님과 연결되었습니다', 'success');
-        }
-      } else {
-        hangupBtn.classList.add('hidden');
-        if (state === 'disconnected') {
-          showToast('음성 연결이 종료되었습니다', 'info');
-        }
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+      if (data.success) {
+        input.value = '';
+        // 내가 보낸 메시지는 TTS로 읽지 않음 (상대방만 듣도록)
       }
     });
-  }
+  });
 
-  // 전역 함수 노출
+  // 페이지 종료 시 정리
+  window.addEventListener('beforeunload', function() {
+    Object.keys(peerConnections).forEach(function(peerId) {
+      if (peerConnections[peerId]) peerConnections[peerId].close();
+    });
+    if (localStream) {
+      localStream.getTracks().forEach(function(track) { track.stop(); });
+    }
+    if (isRecording) stopRecording();
+  });
+
+  // 전역 함수
   window.openInviteModal = openInviteModal;
   window.closeInviteModal = closeInviteModal;
   window.sendVoiceRequest = sendVoiceRequest;
-  window.endVoiceCall = endVoiceCall;
+  window.sendReaction = sendReaction;
+
+  // 전역 함수 추가
+  window.toggleTTS = toggleTTS;
+  window.speakText = speakText;
+
+  // 초기화
+  initTTS();
+  initAudio();
 })();
 </script>
+
+<style>
+@keyframes floatUp {
+  0% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-100px); }
+}
+</style>

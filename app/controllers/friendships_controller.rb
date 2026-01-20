@@ -19,12 +19,12 @@ class FriendshipsController < ApplicationController
     if friendship.save
       # Pusher로 상대방에게 실시간 알림 전송
       Pusher.trigger(
-        "friend-notifications-#{receiver.id}",
+        "private-friend-notifications-#{receiver.id}",
         "friend-request",
         {
           type: "friend_request",
           requester_id: current_user.id,
-          requester_name: current_user.name,
+          requester_name: current_user.display_name(receiver),
           friendship_id: friendship.id
         }
       )
@@ -52,12 +52,12 @@ class FriendshipsController < ApplicationController
 
     # Pusher로 요청자에게 수락 알림
     Pusher.trigger(
-      "friend-notifications-#{friendship.requester_id}",
+      "private-friend-notifications-#{friendship.requester_id}",
       "friend-accepted",
       {
         type: "friend_accepted",
         receiver_id: current_user.id,
-        receiver_name: current_user.name,
+        receiver_name: current_user.display_name(friendship.requester),
         friendship_id: friendship.id
       }
     )
@@ -113,12 +113,13 @@ class FriendshipsController < ApplicationController
     end
 
     users = User.where.not(id: current_user.id)
-                .where("name LIKE ? OR email LIKE ?", "%#{query}%", "%#{query}%")
+                .where("name LIKE ? OR nickname LIKE ? OR email LIKE ?", "%#{query}%", "%#{query}%", "%#{query}%")
                 .limit(10)
                 .map do |user|
       {
         id: user.id,
-        name: user.name,
+        name: user.display_name(current_user),
+        nickname: user.nickname,
         email: user.email,
         avatar_url: user.avatar_url,
         friendship_status: current_user.friendship_status_with(user)

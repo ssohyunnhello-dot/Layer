@@ -1,0 +1,140 @@
+{
+  "name": "Layer",
+  "short_name": "Layer",
+  "description": "친구들과 음성/영상 통화, 화면공유, 그림방, 메시지를 즐겨보세요",
+  "start_url": "/main",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#030712",
+  "theme_color": "#030712",
+  "scope": "/",
+  "lang": "ko",
+  "categories": ["social", "communication"],
+  "icons": [
+    {
+      "src": "/icons/icon-72x72.png",
+      "sizes": "72x72",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-96x96.png",
+      "sizes": "96x96",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-128x128.png",
+      "sizes": "128x128",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-144x144.png",
+      "sizes": "144x144",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-152x152.png",
+      "sizes": "152x152",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-384x384.png",
+      "sizes": "384x384",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "음성 통화",
+      "short_name": "통화",
+      "description": "음성 통화 시작",
+      "url": "/voice",
+      "icons": [{ "src": "/icons/shortcut-voice.png", "sizes": "96x96" }]
+    },
+    {
+      "name": "영상 통화",
+      "short_name": "영상",
+      "description": "영상 통화 시작",
+      "url": "/video",
+      "icons": [{ "src": "/icons/shortcut-video.png", "sizes": "96x96" }]
+    },
+    {
+      "name": "메시지",
+      "short_name": "메시지",
+      "description": "메시지 보기",
+      "url": "/messages",
+      "icons": [{ "src": "/icons/shortcut-messages.png", "sizes": "96x96" }]
+    },
+    {
+      "name": "그림방",
+      "short_name": "그림방",
+      "description": "그림방 입장",
+      "url": "/drawing",
+      "icons": [{ "src": "/icons/shortcut-drawing.png", "sizes": "96x96" }]
+    },
+    {
+      "name": "서버",
+      "short_name": "서버",
+      "description": "서버 목록",
+      "url": "/servers",
+      "icons": [{ "src": "/icons/shortcut-servers.png", "sizes": "96x96" }]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/main.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "메인 화면"
+    },
+    {
+      "src": "/screenshots/call.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "통화 화면"
+    }
+  ],
+  "share_target": {
+    "action": "/share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        {
+          "name": "media",
+          "accept": ["image/*", "video/*", "audio/*"]
+        }
+      ]
+    }
+  },
+  "protocol_handlers": [
+    {
+      "protocol": "web+voiceapp",
+      "url": "/protocol?url=%s"
+    }
+  ],
+  "related_applications": [],
+  "prefer_related_applications": false
+}

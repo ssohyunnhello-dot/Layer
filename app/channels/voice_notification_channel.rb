@@ -1,6 +1,10 @@
 class VoiceNotificationChannel < ApplicationCable::Channel
   def subscribed
-    stream_from "voice_notifications_#{current_user.id}"
+    if current_user
+      stream_from "voice_notifications_#{current_user.id}"
+    else
+      reject
+    end
   end
 
   def unsubscribed

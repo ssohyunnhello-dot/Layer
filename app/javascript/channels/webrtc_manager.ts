@@ -18,6 +18,9 @@ class WebRTCManager {
   private onStateChange: StateChangeCallback | null = null
   private connectionState: ConnectionState = "idle"
   private remotePeerName: string = ""
+  private reconnectAttempts: number = 0
+  private maxReconnectAttempts: number = 3
+  private pendingCandidates: RTCIceCandidateInit[] = []
 
   // ICE servers with STUN and TURN for reliable connectivity
   private config: RTCConfig = {
@@ -190,6 +193,26 @@ class WebRTCManager {
     // Handle ICE connection state
     pc.oniceconnectionstatechange = () => {
       console.log("[WebRTC] ICE connection state:", pc.iceConnectionState)
+
+      if (pc.iceConnectionState === "failed") {
+        console.log("[WebRTC] ICE connection failed, attempting restart")
+        this.handleIceFailure()
+      } else if (pc.iceConnectionState === "disconnected") {
+        // Wait a bit before considering it failed
+        setTimeout(() => {
+          if (pc.iceConnectionState === "disconnected") {
+            console.log("[WebRTC] ICE still disconnected, attempting restart")
+            this.handleIceFailure()
+          }
+        }, 3000)
+      } else if (pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed") {
+        this.reconnectAttempts = 0
+      }
+    }
+
+    // Handle ICE gathering state
+    pc.onicegatheringstatechange = () => {
+      console.log("[WebRTC] ICE gathering state:", pc.iceGatheringState)
     }
 
     // Handle remote track
@@ -268,6 +291,9 @@ class WebRTCManager {
       }
       await this.peerConnection.setRemoteDescription(new RTCSessionDescription(offer))
 
+      // Process any buffered ICE candidates
+      await this.processPendingCandidates()
+
       // Create and send answer with optimized codec
       const answer = await this.peerConnection.createAnswer()
       const optimizedAnswer = this.preferOpusCodec(answer)
@@ -299,6 +325,9 @@ class WebRTCManager {
         sdp: answerData.sdp
       }
       await this.peerConnection.setRemoteDescription(new RTCSessionDescription(answer))
+
+      // Process any buffered ICE candidates
+      await this.processPendingCandidates()
     } catch (error) {
       console.error("[WebRTC] Failed to handle answer:", error)
     }
@@ -307,8 +336,11 @@ class WebRTCManager {
   // Handle incoming ICE candidate
   async handleIceCandidate(candidateData: any): Promise<void> {
     console.log("[WebRTC] Handling ICE candidate")
-    if (!this.peerConnection) {
-      console.error("[WebRTC] No peer connection")
+
+    // Buffer candidate if remote description not set yet
+    if (!this.peerConnection || !this.peerConnection.remoteDescription) {
+      console.log("[WebRTC] Buffering ICE candidate until remote description is set")
+      this.pendingCandidates.push(candidateData)
       return
     }
 
@@ -317,6 +349,25 @@ class WebRTCManager {
     } catch (error) {
       console.error("[WebRTC] Failed to add ICE candidate:", error)
     }
+  }
+
+  // Process buffered ICE candidates
+  private async processPendingCandidates(): Promise<void> {
+    if (!this.peerConnection || !this.peerConnection.remoteDescription) {
+      return
+    }
+
+    console.log(`[WebRTC] Processing ${this.pendingCandidates.length} buffered candidates`)
+
+    for (const candidate of this.pendingCandidates) {
+      try {
+        await this.peerConnection.addIceCandidate(new RTCIceCandidate(candidate))
+      } catch (error) {
+        console.error("[WebRTC] Failed to add buffered ICE candidate:", error)
+      }
+    }
+
+    this.pendingCandidates = []
   }
 
   // Play remote audio
@@ -335,6 +386,37 @@ class WebRTCManager {
       const speakerVolume = document.getElementById("speaker-volume") as HTMLInputElement
       if (speakerVolume) {
         audioElement.volume = parseInt(speakerVolume.value) / 100
+      }
+    }
+  }
+
+  // Handle ICE failure with reconnection attempt
+  private async handleIceFailure(): Promise<void> {
+    if (this.reconnectAttempts >= this.maxReconnectAttempts) {
+      console.log("[WebRTC] Max reconnect attempts reached, ending call")
+      this.cleanup()
+      return
+    }
+
+    this.reconnectAttempts++
+    console.log(`[WebRTC] Reconnection attempt ${this.reconnectAttempts}/${this.maxReconnectAttempts}`)
+
+    if (this.peerConnection) {
+      try {
+        // Try ICE restart
+        const offer = await this.peerConnection.createOffer({ iceRestart: true })
+        const optimizedOffer = this.preferOpusCodec(offer)
+        await this.peerConnection.setLocalDescription(optimizedOffer)
+
+        if (this.targetUserId) {
+          await this.sendSignal(this.targetUserId, "offer", {
+            type: optimizedOffer.type,
+            sdp: optimizedOffer.sdp,
+            iceRestart: true
+          })
+        }
+      } catch (error) {
+        console.error("[WebRTC] ICE restart failed:", error)
       }
     }
   }
@@ -379,6 +461,8 @@ class WebRTCManager {
 
     this.targetUserId = null
     this.remoteStream = null
+    this.pendingCandidates = []
+    this.reconnectAttempts = 0
     this.updateState("idle")
   }
 

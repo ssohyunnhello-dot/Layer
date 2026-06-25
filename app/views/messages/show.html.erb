@@ -1,8 +1,8 @@
-<div class="min-h-screen bg-black text-white flex flex-col">
+<div class="min-h-[100dvh] bg-black text-white flex flex-col">
   <!-- 헤더 -->
-  <div class="bg-gray-900 border-b border-gray-800 px-4 py-3">
+  <div class="bg-gray-900 border-b border-gray-800 px-4 py-3 flex-shrink-0">
     <div class="max-w-2xl mx-auto flex items-center space-x-4">
-      <a href="<%= messages_path %>" class="p-2 hover:bg-gray-800 rounded-lg transition-colors">
+      <a href="<%= messages_path %>" class="p-2 hover:bg-gray-800 rounded-lg transition-colors touch-manipulation">
         <svg class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
         </svg>
@@ -27,7 +27,7 @@
           </p>
         </div>
       </div>
-      <a href="<%= voice_path %>" class="p-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors" title="음성 통화">
+      <a href="<%= voice_path %>" class="p-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors touch-manipulation" title="음성 통화">
         <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/>
         </svg>
@@ -36,8 +36,13 @@
   </div>
 
   <!-- 메시지 목록 -->
-  <div id="messages-container" class="flex-1 overflow-y-auto px-4 py-4" style="max-height: calc(100vh - 180px);">
-    <div class="max-w-2xl mx-auto space-y-3">
+  <div id="messages-container" class="flex-1 overflow-y-auto px-4 py-4">
+    <% if @has_more %>
+      <div id="load-more-sentinel" class="text-center py-2">
+        <button id="load-more-btn" class="text-xs text-gray-500 hover:text-gray-300 transition-colors">이전 메시지 불러오기</button>
+      </div>
+    <% end %>
+    <div id="messages-list" class="max-w-2xl mx-auto space-y-3">
       <% if @messages.empty? %>
         <div class="text-center py-12">
           <p class="text-gray-500">첫 메시지를 보내보세요!</p>
@@ -45,68 +50,119 @@
       <% else %>
         <% @messages.each do |message| %>
           <% is_mine = message.sender == current_user %>
-          <div class="flex <%= is_mine ? 'justify-end' : 'justify-start' %>">
-            <div class="max-w-[75%] <%= is_mine ? 'bg-white text-black' : 'bg-gray-800 text-white' %> rounded-2xl px-4 py-2">
-              <p class="text-sm whitespace-pre-wrap"><%= message.content %></p>
-              <p class="text-xs <%= is_mine ? 'text-gray-500' : 'text-gray-400' %> mt-1 text-right">
-                <%= message.created_at.strftime("%H:%M") %>
-                <% if is_mine && message.read? %>
-                  <span class="ml-1">읽음</span>
+          <div class="flex <%= is_mine ? 'justify-end' : 'justify-start' %> message-bubble" data-message-id="<%= message.id %>">
+            <div class="max-w-[75%]">
+              <div class="<%= is_mine ? 'bg-white text-black' : 'bg-gray-800 text-white' %> rounded-2xl px-4 py-2">
+                <% if message.attachment_url.present? %>
+                  <% if message.attachment_type == "image" %>
+                    <img src="<%= message.attachment_url %>" alt="<%= message.attachment_name %>" class="max-w-full rounded-lg mb-1 cursor-pointer" onclick="window.open(this.src)">
+                  <% else %>
+                    <a href="<%= message.attachment_url %>" download="<%= message.attachment_name %>" class="flex items-center space-x-2 p-2 bg-gray-700/50 rounded-lg mb-1 hover:bg-gray-600/50 transition-colors">
+                      <svg class="w-5 h-5 text-gray-300 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                      </svg>
+                      <span class="text-sm truncate"><%= message.attachment_name %></span>
+                    </a>
+                  <% end %>
                 <% end %>
-              </p>
+                <p class="text-sm whitespace-pre-wrap"><%= message.content %></p>
+                <p class="text-xs <%= is_mine ? 'text-gray-500' : 'text-gray-400' %> mt-1 text-right">
+                  <%= message.created_at.strftime("%H:%M") %>
+                  <% if is_mine && message.read? %>
+                    <span class="ml-1 text-emerald-500">읽음</span>
+                  <% elsif is_mine %>
+                    <span class="ml-1">✓</span>
+                  <% end %>
+                </p>
+              </div>
+              <% if message.reactions.present? && message.reactions.any? %>
+                <div class="flex flex-wrap gap-1 mt-1 <%= is_mine ? 'justify-end' : 'justify-start' %>">
+                  <% message.reactions.each do |emoji, user_ids| %>
+                    <button class="reaction-btn text-xs bg-gray-800 border border-gray-700 rounded-full px-2 py-0.5 hover:border-gray-500 transition-colors" data-message-id="<%= message.id %>" data-emoji="<%= emoji %>">
+                      <%= emoji %> <span class="text-gray-400"><%= user_ids.length %></span>
+                    </button>
+                  <% end %>
+                </div>
+              <% end %>
             </div>
           </div>
         <% end %>
       <% end %>
     </div>
+    <!-- 타이핑 인디케이터 -->
+    <div id="typing-indicator" class="max-w-2xl mx-auto mt-2 hidden">
+      <div class="flex items-center space-x-2 text-gray-400 text-sm">
+        <div class="flex space-x-1">
+          <span class="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style="animation-delay:0s"></span>
+          <span class="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style="animation-delay:0.15s"></span>
+          <span class="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style="animation-delay:0.3s"></span>
+        </div>
+        <span>입력 중...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 이모지 피커 -->
+  <div id="emoji-picker" class="hidden fixed bg-gray-800 border border-gray-700 rounded-xl shadow-2xl p-2 z-50">
+    <div class="flex space-x-1">
+      <button class="emoji-pick text-xl p-1 hover:bg-gray-700 rounded transition-colors" data-emoji="👍">👍</button>
+      <button class="emoji-pick text-xl p-1 hover:bg-gray-700 rounded transition-colors" data-emoji="❤️">❤️</button>
+      <button class="emoji-pick text-xl p-1 hover:bg-gray-700 rounded transition-colors" data-emoji="😂">😂</button>
+      <button class="emoji-pick text-xl p-1 hover:bg-gray-700 rounded transition-colors" data-emoji="😮">😮</button>
+      <button class="emoji-pick text-xl p-1 hover:bg-gray-700 rounded transition-colors" data-emoji="😢">😢</button>
+      <button class="emoji-pick text-xl p-1 hover:bg-gray-700 rounded transition-colors" data-emoji="🔥">🔥</button>
+    </div>
   </div>
 
   <!-- 메시지 입력 -->
-  <div class="bg-gray-900 border-t border-gray-800 px-4 py-3">
+  <div class="bg-gray-900 border-t border-gray-800 px-4 py-3 flex-shrink-0">
     <div class="max-w-2xl mx-auto">
-      <form id="message-form" class="flex space-x-3">
+      <form id="message-form" class="flex items-center space-x-2">
+        <label class="p-3 bg-gray-800 hover:bg-gray-700 rounded-xl cursor-pointer transition-colors touch-manipulation flex-shrink-0">
+          <input type="file" id="file-input" class="hidden" accept="image/*,.pdf,.doc,.docx,.zip,.txt">
+          <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
+          </svg>
+        </label>
         <input type="text" id="message-input" placeholder="메시지를 입력하세요..."
-               class="flex-1 bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-white transition-colors"
+               class="flex-1 bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-white transition-colors min-h-[48px] touch-manipulation"
                autocomplete="off" maxlength="2000">
-        <button type="submit" class="px-6 py-3 bg-white text-black font-medium rounded-xl hover:bg-gray-200 transition-colors flex items-center space-x-2">
-          <span class="hidden sm:inline">보내기</span>
+        <button type="submit" class="p-3 bg-white text-black font-medium rounded-xl hover:bg-gray-200 transition-colors flex-shrink-0 touch-manipulation">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
           </svg>
         </button>
       </form>
+      <!-- 파일 프리뷰 -->
+      <div id="file-preview" class="hidden mt-2 p-2 bg-gray-800 rounded-lg flex items-center space-x-2">
+        <img id="file-preview-img" class="w-12 h-12 rounded object-cover hidden">
+        <span id="file-preview-name" class="text-sm text-gray-300 flex-1 truncate"></span>
+        <button id="file-preview-remove" class="text-gray-500 hover:text-white">✕</button>
+      </div>
     </div>
   </div>
 </div>
 
 <script src="https://js.pusher.com/8.2.0/pusher.min.js"></script>
-<script>
+<script data-turbo-temporary>
+(function() {
   const PUSHER_KEY = '<%= @pusher_key %>';
   const PUSHER_CLUSTER = '<%= @pusher_cluster %>';
   const CURRENT_USER_ID = <%= current_user.id %>;
   const FRIEND_ID = <%= @friend.id %>;
+  let hasMore = <%= @has_more ? 'true' : 'false' %>;
+  let oldestId = <%= @oldest_id || 'null' %>;
+  let loadingMore = false;
+  let typingTimeout = null;
+  let lastTypingSent = 0;
+  let selectedFile = null;
+  let selectedMessageId = null;
 
-  // 스크롤을 맨 아래로
   function scrollToBottom() {
     const container = document.getElementById('messages-container');
     container.scrollTop = container.scrollHeight;
   }
   scrollToBottom();
-
-  // 메시지 추가
-  function appendMessage(content, isMine, time) {
-    const container = document.querySelector('#messages-container .space-y-3');
-    const div = document.createElement('div');
-    div.className = `flex ${isMine ? 'justify-end' : 'justify-start'}`;
-    div.innerHTML = `
-      <div class="max-w-[75%] ${isMine ? 'bg-white text-black' : 'bg-gray-800 text-white'} rounded-2xl px-4 py-2">
-        <p class="text-sm whitespace-pre-wrap">${escapeHtml(content)}</p>
-        <p class="text-xs ${isMine ? 'text-gray-500' : 'text-gray-400'} mt-1 text-right">${time}</p>
-      </div>
-    `;
-    container.appendChild(div);
-    scrollToBottom();
-  }
 
   function escapeHtml(text) {
     const div = document.createElement('div');
@@ -114,54 +170,358 @@
     return div.innerHTML;
   }
 
-  // 메시지 전송
-  document.getElementById('message-form').addEventListener('submit', async function(e) {
-    e.preventDefault();
-    const input = document.getElementById('message-input');
-    const content = input.value.trim();
-    if (!content) return;
+  function getCsrfToken() {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.content : '';
+  }
 
-    input.value = '';
-    input.disabled = true;
+  // 메시지 추가
+  function appendMessage(data, isMine) {
+    const container = document.getElementById('messages-list');
+    const emptyMsg = container.querySelector('.text-center.py-12');
+    if (emptyMsg) emptyMsg.remove();
+
+    const div = document.createElement('div');
+    div.className = `flex ${isMine ? 'justify-end' : 'justify-start'} message-bubble`;
+    div.dataset.messageId = data.id;
+
+    let attachmentHtml = '';
+    if (data.attachment_url) {
+      if (data.attachment_type === 'image') {
+        attachmentHtml = `<img src="${escapeHtml(data.attachment_url)}" alt="${escapeHtml(data.attachment_name || '')}" class="max-w-full rounded-lg mb-1 cursor-pointer" onclick="window.open(this.src)">`;
+      } else {
+        attachmentHtml = `<a href="${escapeHtml(data.attachment_url)}" download="${escapeHtml(data.attachment_name || '')}" class="flex items-center space-x-2 p-2 bg-gray-700/50 rounded-lg mb-1"><svg class="w-5 h-5 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg><span class="text-sm truncate">${escapeHtml(data.attachment_name || 'file')}</span></a>`;
+      }
+    }
+
+    const time = new Date(data.created_at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+    const statusHtml = isMine ? '<span class="ml-1">✓</span>' : '';
+
+    div.innerHTML = `
+      <div class="max-w-[75%]">
+        <div class="${isMine ? 'bg-white text-black' : 'bg-gray-800 text-white'} rounded-2xl px-4 py-2">
+          ${attachmentHtml}
+          <p class="text-sm whitespace-pre-wrap">${escapeHtml(data.content)}</p>
+          <p class="text-xs ${isMine ? 'text-gray-500' : 'text-gray-400'} mt-1 text-right">${time}${statusHtml}</p>
+        </div>
+      </div>
+    `;
+    container.appendChild(div);
+    scrollToBottom();
+  }
+
+  // 이전 메시지 로드 (커서 기반 페이지네이션)
+  async function loadOlderMessages() {
+    if (loadingMore || !hasMore || !oldestId) return;
+    loadingMore = true;
 
     try {
-      const response = await fetch(`/messages/${FRIEND_ID}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content
-        },
-        body: JSON.stringify({ content: content })
+      const response = await fetch(`/messages/${FRIEND_ID}?before=${oldestId}`, {
+        headers: { 'Accept': 'application/json' }
       });
+      const data = await response.json();
 
+      if (data.messages && data.messages.length > 0) {
+        const container = document.getElementById('messages-list');
+        const firstChild = container.firstElementChild;
+
+        data.messages.forEach(msg => {
+          const isMine = msg.sender_id === CURRENT_USER_ID;
+          const div = document.createElement('div');
+          div.className = `flex ${isMine ? 'justify-end' : 'justify-start'} message-bubble`;
+          div.dataset.messageId = msg.id;
+
+          let attachmentHtml = '';
+          if (msg.attachment_url) {
+            if (msg.attachment_type === 'image') {
+              attachmentHtml = `<img src="${escapeHtml(msg.attachment_url)}" class="max-w-full rounded-lg mb-1 cursor-pointer" onclick="window.open(this.src)">`;
+            } else {
+              attachmentHtml = `<a href="${escapeHtml(msg.attachment_url)}" download class="flex items-center space-x-2 p-2 bg-gray-700/50 rounded-lg mb-1"><svg class="w-5 h-5 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3"/></svg><span class="text-sm">${escapeHtml(msg.attachment_name || 'file')}</span></a>`;
+            }
+          }
+
+          const time = new Date(msg.created_at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+          const readStatus = isMine ? (msg.read_at ? '<span class="ml-1 text-emerald-500">읽음</span>' : '<span class="ml-1">✓</span>') : '';
+
+          div.innerHTML = `
+            <div class="max-w-[75%]">
+              <div class="${isMine ? 'bg-white text-black' : 'bg-gray-800 text-white'} rounded-2xl px-4 py-2">
+                ${attachmentHtml}
+                <p class="text-sm whitespace-pre-wrap">${escapeHtml(msg.content)}</p>
+                <p class="text-xs ${isMine ? 'text-gray-500' : 'text-gray-400'} mt-1 text-right">${time}${readStatus}</p>
+              </div>
+            </div>
+          `;
+          container.insertBefore(div, firstChild);
+        });
+
+        hasMore = data.has_more;
+        oldestId = data.oldest_id;
+
+        if (!hasMore) {
+          const sentinel = document.getElementById('load-more-sentinel');
+          if (sentinel) sentinel.remove();
+        }
+      }
+    } catch (e) {
+      console.error('[Messages] Load more error:', e);
+    }
+    loadingMore = false;
+  }
+
+  // IntersectionObserver for pagination
+  const sentinel = document.getElementById('load-more-sentinel');
+  if (sentinel) {
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0].isIntersecting) loadOlderMessages();
+    }, { threshold: 0.1 });
+    observer.observe(sentinel);
+
+    const btn = document.getElementById('load-more-btn');
+    if (btn) btn.addEventListener('click', loadOlderMessages);
+  }
+
+  // 타이핑 인디케이터 전송 (쓰로틀: 3초)
+  function sendTyping() {
+    const now = Date.now();
+    if (now - lastTypingSent < 3000) return;
+    lastTypingSent = now;
+    fetch(`/messages/${FRIEND_ID}/typing`, {
+      method: 'POST',
+      headers: { 'X-CSRF-Token': getCsrfToken(), 'Content-Type': 'application/json' }
+    }).catch(() => {});
+  }
+
+  const messageInput = document.getElementById('message-input');
+  messageInput.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') sendTyping();
+  });
+
+  // 파일 첨부
+  const fileInput = document.getElementById('file-input');
+  const filePreview = document.getElementById('file-preview');
+  const filePreviewImg = document.getElementById('file-preview-img');
+  const filePreviewName = document.getElementById('file-preview-name');
+  const filePreviewRemove = document.getElementById('file-preview-remove');
+
+  fileInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      alert('파일 크기는 10MB 이하여야 합니다');
+      fileInput.value = '';
+      return;
+    }
+    selectedFile = file;
+    filePreview.classList.remove('hidden');
+    filePreviewName.textContent = file.name;
+    if (file.type.startsWith('image/')) {
+      filePreviewImg.classList.remove('hidden');
+      filePreviewImg.src = URL.createObjectURL(file);
+    } else {
+      filePreviewImg.classList.add('hidden');
+    }
+  });
+
+  filePreviewRemove.addEventListener('click', () => {
+    selectedFile = null;
+    fileInput.value = '';
+    filePreview.classList.add('hidden');
+    filePreviewImg.classList.add('hidden');
+  });
+
+  // 드래그 앤 드롭
+  const msgContainer = document.getElementById('messages-container');
+  msgContainer.addEventListener('dragover', (e) => { e.preventDefault(); e.currentTarget.classList.add('border-2', 'border-dashed', 'border-white/30'); });
+  msgContainer.addEventListener('dragleave', (e) => { e.currentTarget.classList.remove('border-2', 'border-dashed', 'border-white/30'); });
+  msgContainer.addEventListener('drop', (e) => {
+    e.preventDefault();
+    e.currentTarget.classList.remove('border-2', 'border-dashed', 'border-white/30');
+    const file = e.dataTransfer.files[0];
+    if (file) {
+      if (file.size > 10 * 1024 * 1024) { alert('파일 크기는 10MB 이하여야 합니다'); return; }
+      selectedFile = file;
+      filePreview.classList.remove('hidden');
+      filePreviewName.textContent = file.name;
+      if (file.type.startsWith('image/')) {
+        filePreviewImg.classList.remove('hidden');
+        filePreviewImg.src = URL.createObjectURL(file);
+      } else { filePreviewImg.classList.add('hidden'); }
+    }
+  });
+
+  // 메시지 전송
+  const messageForm = document.getElementById('message-form');
+  messageForm.addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const content = messageInput.value.trim();
+    if (!content && !selectedFile) return;
+
+    const csrfToken = getCsrfToken();
+    if (!csrfToken) { alert('페이지를 새로고침 해주세요.'); return; }
+
+    const savedContent = content;
+    messageInput.value = '';
+    messageInput.disabled = true;
+
+    try {
+      let response;
+      if (selectedFile) {
+        const formData = new FormData();
+        formData.append('file', selectedFile);
+        formData.append('friend_id', FRIEND_ID);
+        if (savedContent) formData.append('content', savedContent);
+        response = await fetch('/messages/upload', {
+          method: 'POST',
+          headers: { 'X-CSRF-Token': csrfToken },
+          body: formData
+        });
+        selectedFile = null;
+        fileInput.value = '';
+        filePreview.classList.add('hidden');
+      } else {
+        response = await fetch('/messages/' + FRIEND_ID, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+          body: JSON.stringify({ content: savedContent })
+        });
+      }
+
+      if (!response.ok) throw new Error('HTTP ' + response.status);
       const data = await response.json();
 
       if (data.success) {
-        const time = new Date(data.message.created_at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
-        appendMessage(content, true, time);
+        appendMessage(data.message, true);
       } else {
         alert(data.error || '메시지 전송 실패');
-        input.value = content;
+        messageInput.value = savedContent;
       }
     } catch (error) {
-      console.error('Message error:', error);
-      input.value = content;
+      alert('메시지 전송 중 오류가 발생했습니다');
+      messageInput.value = savedContent;
     }
 
-    input.disabled = false;
-    input.focus();
+    messageInput.disabled = false;
+    messageInput.focus();
   });
 
-  // 실시간 메시지 수신
+  // 이모지 리액션 (더블클릭 / 롱프레스)
+  let longPressTimer = null;
+  document.getElementById('messages-list').addEventListener('dblclick', (e) => {
+    const bubble = e.target.closest('.message-bubble');
+    if (bubble) showEmojiPicker(bubble, e);
+  });
+  document.getElementById('messages-list').addEventListener('touchstart', (e) => {
+    const bubble = e.target.closest('.message-bubble');
+    if (!bubble) return;
+    longPressTimer = setTimeout(() => showEmojiPicker(bubble, e.touches[0]), 500);
+  });
+  document.getElementById('messages-list').addEventListener('touchend', () => { clearTimeout(longPressTimer); });
+  document.getElementById('messages-list').addEventListener('touchmove', () => { clearTimeout(longPressTimer); });
+
+  function showEmojiPicker(bubble, event) {
+    selectedMessageId = bubble.dataset.messageId;
+    const picker = document.getElementById('emoji-picker');
+    picker.classList.remove('hidden');
+    const rect = bubble.getBoundingClientRect();
+    picker.style.left = Math.min(rect.left, window.innerWidth - 220) + 'px';
+    picker.style.top = (rect.top - 50) + 'px';
+  }
+
+  document.querySelectorAll('.emoji-pick').forEach(btn => {
+    btn.addEventListener('click', () => reactToMessage(selectedMessageId, btn.dataset.emoji));
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#emoji-picker') && !e.target.closest('.message-bubble')) {
+      document.getElementById('emoji-picker').classList.add('hidden');
+    }
+  });
+
+  // 기존 리액션 버튼 클릭
+  document.querySelectorAll('.reaction-btn').forEach(btn => {
+    btn.addEventListener('click', () => reactToMessage(btn.dataset.messageId, btn.dataset.emoji));
+  });
+
+  async function reactToMessage(messageId, emoji) {
+    document.getElementById('emoji-picker').classList.add('hidden');
+    try {
+      await fetch(`/messages/${messageId}/react`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
+        body: JSON.stringify({ emoji })
+      });
+    } catch (e) { console.error('[Messages] React error:', e); }
+  }
+
+  // 실시간 수신 (Pusher)
   if (PUSHER_KEY) {
     const pusher = new Pusher(PUSHER_KEY, { cluster: PUSHER_CLUSTER });
-    const channel = pusher.subscribe(`messages-${CURRENT_USER_ID}`);
+    const channel = pusher.subscribe(`private-messages-${CURRENT_USER_ID}`);
 
     channel.bind('new-message', function(data) {
       if (data.sender_id === FRIEND_ID) {
-        const time = new Date(data.created_at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
-        appendMessage(data.content, false, time);
+        appendMessage(data, false);
+        // 읽음 처리 요청
+        fetch(`/messages/${FRIEND_ID}`, { headers: { 'Accept': 'text/html' } }).catch(() => {});
+      }
+    });
+
+    // 타이핑 인디케이터 수신
+    channel.bind('typing', function(data) {
+      if (data.sender_id === FRIEND_ID) {
+        const indicator = document.getElementById('typing-indicator');
+        indicator.classList.remove('hidden');
+        clearTimeout(typingTimeout);
+        typingTimeout = setTimeout(() => indicator.classList.add('hidden'), 4000);
+        scrollToBottom();
+      }
+    });
+
+    // 배달 확인
+    channel.bind('message-delivered', function(data) {
+      const bubble = document.querySelector(`[data-message-id="${data.id}"]`);
+      if (bubble) {
+        const status = bubble.querySelector('.text-right span:last-child');
+        if (status) status.textContent = '✓✓';
+      }
+    });
+
+    // 읽음 확인 수신
+    channel.bind('messages-read', function(data) {
+      if (data.reader_id === FRIEND_ID) {
+        data.message_ids.forEach(id => {
+          const bubble = document.querySelector(`[data-message-id="${id}"]`);
+          if (bubble) {
+            const status = bubble.querySelector('.text-right span:last-child');
+            if (status) { status.textContent = '읽음'; status.classList.add('text-emerald-500'); }
+          }
+        });
+      }
+    });
+
+    // 리액션 업데이트
+    channel.bind('reaction-update', function(data) {
+      const bubble = document.querySelector(`[data-message-id="${data.message_id}"]`);
+      if (bubble) {
+        let reactionsDiv = bubble.querySelector('.flex.flex-wrap.gap-1');
+        if (!reactionsDiv) {
+          reactionsDiv = document.createElement('div');
+          reactionsDiv.className = 'flex flex-wrap gap-1 mt-1';
+          bubble.querySelector('.max-w-\\[75\\%\\]').appendChild(reactionsDiv);
+        }
+        reactionsDiv.innerHTML = '';
+        Object.entries(data.reactions).forEach(([emoji, userIds]) => {
+          const btn = document.createElement('button');
+          btn.className = 'reaction-btn text-xs bg-gray-800 border border-gray-700 rounded-full px-2 py-0.5';
+          btn.dataset.messageId = data.message_id;
+          btn.dataset.emoji = emoji;
+          btn.innerHTML = `${emoji} <span class="text-gray-400">${userIds.length}</span>`;
+          btn.addEventListener('click', () => reactToMessage(data.message_id, emoji));
+          reactionsDiv.appendChild(btn);
+        });
       }
     });
   }
+})();
 </script>

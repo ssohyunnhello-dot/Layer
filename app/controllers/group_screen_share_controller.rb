@@ -1,6 +1,7 @@
 class GroupScreenShareController < ApplicationController
   before_action :require_login
-  before_action :set_room, only: [:room, :leave, :signal, :toggle_sharing]
+  before_action :set_room, only: [:room, :leave, :signal, :toggle_sharing, :reaction]
+  before_action :verify_participant, only: [:signal, :reaction, :toggle_sharing]
 
   def index
     @rooms = GroupScreenShareRoom.active.includes(:host, :participants)
@@ -52,7 +53,7 @@ class GroupScreenShareController < ApplicationController
 
     # 다른 참여자들에게 알림
     Pusher.trigger(
-      "group-screen-share-#{room.room_code}",
+      "private-group-screen-share-#{room.room_code}",
       "participant-joined",
       {
         user_id: current_user.id,
@@ -73,7 +74,7 @@ class GroupScreenShareController < ApplicationController
       @participant = @room.participants.create!(user: current_user, joined_at: Time.current)
 
       Pusher.trigger(
-        "group-screen-share-#{@room.room_code}",
+        "private-group-screen-share-#{@room.room_code}",
         "participant-joined",
         {
           user_id: current_user.id,
@@ -95,7 +96,7 @@ class GroupScreenShareController < ApplicationController
 
     # 다른 참여자들에게 알림
     Pusher.trigger(
-      "group-screen-share-#{@room.room_code}",
+      "private-group-screen-share-#{@room.room_code}",
       "participant-left",
       {
         user_id: current_user.id,
@@ -108,7 +109,7 @@ class GroupScreenShareController < ApplicationController
     if @room.host == current_user
       @room.end!
       Pusher.trigger(
-        "group-screen-share-#{@room.room_code}",
+        "private-group-screen-share-#{@room.room_code}",
         "room-ended",
         { message: "호스트가 방을 종료했습니다" }
       )
@@ -130,7 +131,7 @@ class GroupScreenShareController < ApplicationController
     end
 
     Pusher.trigger(
-      "group-screen-share-#{@room.room_code}",
+      "private-group-screen-share-#{@room.room_code}",
       "sharing-changed",
       {
         user_id: current_user.id,
@@ -149,13 +150,27 @@ class GroupScreenShareController < ApplicationController
     data = params[:data]
 
     Pusher.trigger(
-      "group-screen-share-user-#{target_user_id}",
+      "private-group-screen-share-user-#{target_user_id}",
       "webrtc-#{signal_type}",
       {
         sender_id: current_user.id,
         sender_name: current_user.name,
         room_code: @room.room_code,
         data: data
+      }
+    )
+
+    render json: { success: true }
+  end
+
+  def reaction
+    Pusher.trigger(
+      "group-screen-share-#{@room.room_code}",
+      "reaction",
+      {
+        user_id: current_user.id,
+        user_name: current_user.name,
+        emoji: params[:emoji]
       }
     )
 
@@ -188,6 +203,14 @@ class GroupScreenShareController < ApplicationController
         format.html { redirect_to group_screen_share_path, alert: "방을 찾을 수 없거나 종료된 방입니다" }
         format.json { render json: { success: false, error: "방을 찾을 수 없습니다" }, status: :not_found }
       end
+    end
+  end
+
+  def verify_participant
+    return unless @room
+    participant = @room.participants.find_by(user: current_user, left_at: nil)
+    unless participant
+      render json: { success: false, error: "참여자가 아닙니다" }, status: :forbidden
     end
   end
 

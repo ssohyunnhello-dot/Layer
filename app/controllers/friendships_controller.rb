@@ -6,6 +6,7 @@ class FriendshipsController < ApplicationController
     @friends = current_user.friends.order(:name)
     @pending_requests = current_user.pending_friend_requests.includes(:requester)
     @sent_requests = current_user.sent_friend_requests.pending.includes(:receiver)
+    @blocked_users = current_user.blocked_users
     @pusher_key = ENV.fetch("PUSHER_KEY", "")
     @pusher_cluster = ENV.fetch("PUSHER_CLUSTER", "ap3")
   end
@@ -13,6 +14,10 @@ class FriendshipsController < ApplicationController
   # 친구 요청 보내기
   def create
     receiver = User.find(params[:receiver_id])
+
+    if current_user.blocked?(receiver)
+      return render json: { success: false, error: "차단된 사용자에게는 친구 요청을 보낼 수 없습니다" }, status: :forbidden
+    end
 
     friendship = Friendship.new(requester: current_user, receiver: receiver)
 
@@ -103,6 +108,25 @@ class FriendshipsController < ApplicationController
     friendship.destroy
 
     render json: { success: true, message: "친구를 삭제했습니다" }
+  end
+
+  # 사용자 차단
+  def block
+    user = User.find(params[:id])
+    current_user.block!(user)
+    Rails.cache.delete("user_#{current_user.id}_friends")
+    render json: { success: true, message: "사용자를 차단했습니다" }
+  rescue ActiveRecord::RecordNotFound
+    render json: { success: false, error: "사용자를 찾을 수 없습니다" }, status: :not_found
+  end
+
+  # 차단 해제
+  def unblock
+    user = User.find(params[:id])
+    current_user.unblock!(user)
+    render json: { success: true, message: "차단을 해제했습니다" }
+  rescue ActiveRecord::RecordNotFound
+    render json: { success: false, error: "사용자를 찾을 수 없습니다" }, status: :not_found
   end
 
   # 사용자 검색

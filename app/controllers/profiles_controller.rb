@@ -5,6 +5,16 @@ class ProfilesController < ApplicationController
   # 내 프로필 보기
   def show
     @user = current_user if @user.nil?
+
+    respond_to do |format|
+      format.html
+      format.json {
+        render json: {
+          success: true,
+          user: user_profile_json(@user)
+        }
+      }
+    end
   end
 
   # 프로필 수정 페이지
@@ -28,6 +38,37 @@ class ProfilesController < ApplicationController
     render json: { success: true, status: current_user.status_display }
   end
 
+  # 감정 상태 (기분 이모지) 업데이트
+  def update_mood
+    emoji = params[:emoji]
+
+    if current_user.update_mood!(emoji)
+      # 친구들에게 기분 변경 알림 (Pusher)
+      current_user.friends.each do |friend|
+        Pusher.trigger(
+          "private-user-#{friend.id}",
+          "friend-mood-updated",
+          {
+            user_id: current_user.id,
+            user_name: current_user.name,
+            mood_emoji: current_user.display_mood
+          }
+        )
+      end
+
+      render json: {
+        success: true,
+        mood_emoji: current_user.display_mood,
+        message: emoji.present? ? "기분이 업데이트되었습니다" : "기분 상태가 삭제되었습니다"
+      }
+    else
+      render json: {
+        success: false,
+        error: "올바른 이모지를 선택해주세요"
+      }, status: :unprocessable_entity
+    end
+  end
+
   private
 
   def set_user
@@ -36,6 +77,22 @@ class ProfilesController < ApplicationController
 
   def profile_params
     params.require(:user).permit(:name, :status_message, :bio, :avatar, :online_status)
+  end
+
+  def user_profile_json(user)
+    {
+      id: user.id,
+      username: user.username,
+      nickname: user.nickname,
+      avatar_url: user.avatar_url,
+      status: user.online? ? 'online' : 'offline',
+      status_message: user.status_message,
+      bio: user.bio,
+      mood_emoji: user.respond_to?(:display_mood) ? user.display_mood : nil,
+      created_at: user.created_at.strftime("%Y년 %m월 가입"),
+      is_friend: current_user.friends.include?(user),
+      is_self: user.id == current_user.id
+    }
   end
 
   def require_login

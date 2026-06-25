@@ -2,14 +2,53 @@ class VideoController < ApplicationController
   before_action :require_login
 
   def index
+    @rooms = VideoRoom.public_rooms.recent.limit(20)
     @pusher_key = ENV.fetch("PUSHER_KEY", "")
     @pusher_cluster = ENV.fetch("PUSHER_CLUSTER", "ap3")
   end
 
   def room
-    @room_id = params[:room_id]
+    @room = VideoRoom.find_by(id: params[:room_id])
+    if @room
+      @room_id = @room.id.to_s
+      @room_name = @room.name
+    else
+      @room_id = params[:room_id]
+      @room_name = nil
+    end
     @pusher_key = ENV.fetch("PUSHER_KEY", "")
     @pusher_cluster = ENV.fetch("PUSHER_CLUSTER", "ap3")
+  end
+
+  # 방 생성
+  def create_room
+    room = VideoRoom.new(
+      name: params[:name],
+      description: params[:description],
+      icon: params[:icon] || 'video',
+      host: current_user,
+      max_participants: params[:max_participants] || 10,
+      is_private: params[:is_private] || false
+    )
+
+    if room.save
+      render json: { success: true, room: { id: room.id, name: room.name } }
+    else
+      render json: { success: false, errors: room.errors.full_messages }, status: :unprocessable_entity
+    end
+  end
+
+  # 방 삭제
+  def destroy_room
+    room = VideoRoom.find(params[:id])
+    if room.host_id == current_user.id
+      room.destroy
+      render json: { success: true }
+    else
+      render json: { success: false, error: "방 소유자만 삭제할 수 있습니다" }, status: :forbidden
+    end
+  rescue ActiveRecord::RecordNotFound
+    render json: { success: false, error: "방을 찾을 수 없습니다" }, status: :not_found
   end
 
   # 화상 연결 요청 전송
@@ -36,18 +75,25 @@ class VideoController < ApplicationController
 
     # Pusher로 상대방에게 실시간 알림 전송
     Pusher.trigger(
-      "video-notifications-#{callee.id}",
+      "private-video-notifications-#{callee.id}",
       "incoming-video-call",
       {
         type: "incoming_video_call",
         request_id: video_request.id,
         caller_id: current_user.id,
-        caller_name: current_user.name,
+        caller_name: current_user.display_name(callee),
         caller_avatar: current_user.avatar_url,
         room_id: room_id,
         expires_at: video_request.expires_at.iso8601
       }
     )
+
+    # 백그라운드 푸시 알림 전송 (비동기)
+    begin
+      PushNotificationService.send_video_call_notification(callee, current_user, video_request.id, room_id)
+    rescue => e
+      Rails.logger.error "[Video] Push notification failed: #{e.message}"
+    end
 
     render json: { success: true, request_id: video_request.id, room_id: room_id }
   rescue ActiveRecord::RecordNotFound
@@ -74,13 +120,13 @@ class VideoController < ApplicationController
       video_request.accept!
       # Pusher로 요청자에게 수락 알림
       Pusher.trigger(
-        "video-notifications-#{video_request.caller_id}",
+        "private-video-notifications-#{video_request.caller_id}",
         "video-request-accepted",
         {
           type: "video_request_accepted",
           request_id: video_request.id,
           callee_id: current_user.id,
-          callee_name: current_user.name,
+          callee_name: current_user.display_name(video_request.caller),
           room_id: video_request.room_id
         }
       )
@@ -88,13 +134,13 @@ class VideoController < ApplicationController
       video_request.reject!
       # Pusher로 요청자에게 거절 알림
       Pusher.trigger(
-        "video-notifications-#{video_request.caller_id}",
+        "private-video-notifications-#{video_request.caller_id}",
         "video-request-rejected",
         {
           type: "video_request_rejected",
           request_id: video_request.id,
           callee_id: current_user.id,
-          callee_name: current_user.name
+          callee_name: current_user.display_name(video_request.caller)
         }
       )
     end
@@ -111,7 +157,7 @@ class VideoController < ApplicationController
     data = params[:data]
 
     Pusher.trigger(
-      "video-notifications-#{target_user_id}",
+      "private-video-notifications-#{target_user_id}",
       "webrtc-video-#{signal_type}",
       {
         type: "webrtc_video_#{signal_type}",

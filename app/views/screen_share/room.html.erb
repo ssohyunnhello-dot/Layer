@@ -2,9 +2,22 @@
   <!-- 메인 화면 영역 -->
   <div class="flex-1 relative">
     <!-- 공유된 화면 -->
-    <div id="screen-container" class="absolute inset-0 bg-gray-900 flex items-center justify-center">
-      <video id="screen-video" autoplay playsinline class="w-full h-full object-contain hidden"></video>
-      <div id="screen-placeholder" class="text-center">
+    <div id="screen-container" class="absolute inset-0 bg-gray-900 flex items-center justify-center overflow-hidden">
+      <!-- 줌/팬을 위한 래퍼 -->
+      <div id="video-wrapper" class="relative w-full h-full flex items-center justify-center" style="transform-origin: center center;">
+        <video id="screen-video" autoplay playsinline class="w-full h-full object-contain hidden"></video>
+        <!-- 드로잉 캔버스 오버레이 -->
+        <canvas id="drawing-canvas" class="absolute inset-0 w-full h-full pointer-events-none z-20 hidden"></canvas>
+        <!-- 원격 포인터 표시 -->
+        <div id="remote-pointer" class="absolute hidden pointer-events-none z-30">
+          <div class="w-6 h-6 bg-red-500 rounded-full opacity-80 animate-ping"></div>
+          <div class="absolute top-0 left-0 w-6 h-6 bg-red-500 rounded-full flex items-center justify-center">
+            <div class="w-2 h-2 bg-white rounded-full"></div>
+          </div>
+          <span id="pointer-label" class="absolute top-7 left-0 text-xs text-white bg-red-500 px-2 py-1 rounded whitespace-nowrap"></span>
+        </div>
+      </div>
+      <div id="screen-placeholder" class="text-center absolute">
         <div class="w-32 h-32 bg-gray-800 rounded-2xl flex items-center justify-center mx-auto mb-4">
           <svg class="w-16 h-16 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
@@ -18,6 +31,34 @@
           <% end %>
         </p>
       </div>
+    </div>
+
+    <!-- 내 화면 미리보기 (PiP 스타일) -->
+    <div id="local-screen-container" class="absolute bottom-24 right-4 w-64 h-40 bg-gray-800 rounded-2xl overflow-hidden shadow-2xl border-2 border-gray-700 z-30 hidden group cursor-move">
+      <video id="local-screen-video" autoplay playsinline muted class="w-full h-full object-contain bg-gray-900"></video>
+      <div class="absolute top-2 left-2 px-2 py-1 bg-black/60 rounded-lg text-xs text-white flex items-center space-x-1">
+        <span class="w-2 h-2 bg-red-500 rounded-full animate-pulse"></span>
+        <span>내 화면</span>
+      </div>
+      <!-- 확대/축소 버튼 -->
+      <div class="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex space-x-1">
+        <button id="btn-expand-local" class="p-1 bg-black/60 hover:bg-black/80 rounded-lg transition-colors" title="확대">
+          <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+          </svg>
+        </button>
+        <button id="btn-swap-screens" class="p-1 bg-black/60 hover:bg-black/80 rounded-lg transition-colors" title="화면 교체">
+          <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
+          </svg>
+        </button>
+      </div>
+      <!-- 내 화면 공유 중지 버튼 -->
+      <button id="btn-stop-local-share" class="absolute bottom-2 right-2 p-1.5 bg-red-500/80 hover:bg-red-500 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity" title="내 화면 공유 중지">
+        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+        </svg>
+      </button>
     </div>
 
     <!-- 이모지 반응 표시 영역 -->
@@ -52,6 +93,53 @@
             </div>
             <span id="peer-name" class="text-white font-medium"></span>
           </div>
+          <!-- 단축키 도움말 버튼 -->
+          <div class="relative">
+            <button id="btn-help" class="p-2 bg-white/10 hover:bg-white/20 rounded-lg transition-colors" title="단축키">
+              <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+            </button>
+            <div id="help-tooltip" class="hidden absolute right-0 top-12 w-64 bg-gray-800 rounded-xl p-4 shadow-2xl z-50">
+              <h4 class="text-white font-bold mb-3 text-sm">키보드 단축키</h4>
+              <div class="space-y-2 text-sm">
+                <div class="flex justify-between text-gray-300">
+                  <span>스크린샷</span>
+                  <kbd class="bg-gray-700 px-2 py-0.5 rounded text-xs">Ctrl+S</kbd>
+                </div>
+                <div class="flex justify-between text-gray-300">
+                  <span>녹화</span>
+                  <kbd class="bg-gray-700 px-2 py-0.5 rounded text-xs">Ctrl+R</kbd>
+                </div>
+                <div class="flex justify-between text-gray-300">
+                  <span>전체화면</span>
+                  <kbd class="bg-gray-700 px-2 py-0.5 rounded text-xs">F</kbd>
+                </div>
+                <div class="flex justify-between text-gray-300">
+                  <span>채팅</span>
+                  <kbd class="bg-gray-700 px-2 py-0.5 rounded text-xs">C</kbd>
+                </div>
+                <div class="flex justify-between text-gray-300">
+                  <span>마이크/소리</span>
+                  <kbd class="bg-gray-700 px-2 py-0.5 rounded text-xs">M</kbd>
+                </div>
+                <% unless @is_sharer %>
+                <div class="flex justify-between text-gray-300">
+                  <span>PiP 모드</span>
+                  <kbd class="bg-gray-700 px-2 py-0.5 rounded text-xs">P</kbd>
+                </div>
+                <div class="flex justify-between text-gray-300">
+                  <span>확대/축소</span>
+                  <kbd class="bg-gray-700 px-2 py-0.5 rounded text-xs">+/-</kbd>
+                </div>
+                <div class="flex justify-between text-gray-300">
+                  <span>줌 초기화</span>
+                  <kbd class="bg-gray-700 px-2 py-0.5 rounded text-xs">0</kbd>
+                </div>
+                <% end %>
+              </div>
+            </div>
+          </div>
           <!-- 채팅 토글 버튼 -->
           <button id="btn-toggle-chat" class="p-2 bg-white/10 hover:bg-white/20 rounded-lg transition-colors relative">
             <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -62,6 +150,113 @@
         </div>
       </div>
     </div>
+
+    <!-- 녹화 상태 표시 -->
+    <div id="recording-indicator" class="absolute top-20 left-4 hidden z-30">
+      <div class="flex items-center space-x-2 bg-red-500/90 text-white px-4 py-2 rounded-full">
+        <div class="w-3 h-3 bg-white rounded-full animate-pulse"></div>
+        <span class="font-medium">녹화 중</span>
+        <span id="recording-time" class="font-mono">00:00</span>
+      </div>
+    </div>
+
+    <!-- 드로잉 도구 패널 -->
+    <div id="drawing-tools" class="absolute left-4 top-1/2 -translate-y-1/2 z-20 hidden">
+      <div class="flex flex-col space-y-2 bg-gray-800/90 rounded-xl p-2 backdrop-blur">
+        <!-- 펜 도구 -->
+        <button id="tool-pen" class="drawing-tool p-2 hover:bg-gray-700 rounded-lg transition-colors bg-emerald-500" data-tool="pen" title="펜">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
+          </svg>
+        </button>
+        <!-- 형광펜 -->
+        <button id="tool-highlighter" class="drawing-tool p-2 hover:bg-gray-700 rounded-lg transition-colors" data-tool="highlighter" title="형광펜">
+          <svg class="w-5 h-5 text-yellow-400" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M15.5 3.5l-1.842 1.842L17.5 9.184 19.342 7.342c.78-.78.78-2.047 0-2.828l-1.014-1.014c-.78-.78-2.047-.78-2.828 0zM3 21v-4.243l9.9-9.9 4.243 4.243-9.9 9.9H3z"/>
+          </svg>
+        </button>
+        <!-- 화살표 -->
+        <button id="tool-arrow" class="drawing-tool p-2 hover:bg-gray-700 rounded-lg transition-colors" data-tool="arrow" title="화살표">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
+          </svg>
+        </button>
+        <!-- 사각형 -->
+        <button id="tool-rect" class="drawing-tool p-2 hover:bg-gray-700 rounded-lg transition-colors" data-tool="rect" title="사각형">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z"/>
+          </svg>
+        </button>
+        <!-- 원 -->
+        <button id="tool-circle" class="drawing-tool p-2 hover:bg-gray-700 rounded-lg transition-colors" data-tool="circle" title="원">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" stroke-width="2"/>
+          </svg>
+        </button>
+        <!-- 지우개 -->
+        <button id="tool-eraser" class="drawing-tool p-2 hover:bg-gray-700 rounded-lg transition-colors" data-tool="eraser" title="지우개">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+          </svg>
+        </button>
+
+        <div class="border-t border-gray-700 my-1"></div>
+
+        <!-- 색상 선택 -->
+        <div class="flex flex-wrap gap-1 justify-center p-1">
+          <button class="color-btn w-5 h-5 rounded-full bg-red-500 border-2 border-transparent hover:border-white" data-color="#ef4444"></button>
+          <button class="color-btn w-5 h-5 rounded-full bg-yellow-400 border-2 border-transparent hover:border-white" data-color="#facc15"></button>
+          <button class="color-btn w-5 h-5 rounded-full bg-emerald-500 border-2 border-transparent hover:border-white" data-color="#10b981"></button>
+          <button class="color-btn w-5 h-5 rounded-full bg-blue-500 border-2 border-transparent hover:border-white" data-color="#3b82f6"></button>
+          <button class="color-btn w-5 h-5 rounded-full bg-white border-2 border-gray-600 hover:border-white" data-color="#ffffff"></button>
+        </div>
+
+        <!-- 선 굵기 -->
+        <div class="flex items-center justify-center space-x-1 p-1">
+          <button class="size-btn w-5 h-5 rounded flex items-center justify-center hover:bg-gray-700" data-size="2">
+            <div class="w-1 h-1 bg-white rounded-full"></div>
+          </button>
+          <button class="size-btn w-5 h-5 rounded flex items-center justify-center hover:bg-gray-700 bg-gray-600" data-size="4">
+            <div class="w-2 h-2 bg-white rounded-full"></div>
+          </button>
+          <button class="size-btn w-5 h-5 rounded flex items-center justify-center hover:bg-gray-700" data-size="8">
+            <div class="w-3 h-3 bg-white rounded-full"></div>
+          </button>
+        </div>
+
+        <div class="border-t border-gray-700 my-1"></div>
+
+        <!-- 전체 지우기 -->
+        <button id="btn-clear-drawing" class="p-2 hover:bg-red-500/50 rounded-lg transition-colors" title="전체 지우기">
+          <svg class="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 줌 컨트롤 (시청자용) -->
+    <% unless @is_sharer %>
+    <div id="zoom-controls" class="absolute right-4 top-1/2 -translate-y-1/2 z-20">
+      <div class="flex flex-col space-y-2 bg-gray-800/80 rounded-xl p-2">
+        <button id="btn-zoom-in" class="p-2 hover:bg-gray-700 rounded-lg transition-colors" title="확대">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"/>
+          </svg>
+        </button>
+        <button id="btn-zoom-out" class="p-2 hover:bg-gray-700 rounded-lg transition-colors" title="축소">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM13 10H7"/>
+          </svg>
+        </button>
+        <button id="btn-zoom-reset" class="p-2 hover:bg-gray-700 rounded-lg transition-colors text-white text-xs font-bold" title="초기화">
+          1:1
+        </button>
+        <div class="border-t border-gray-700 my-1"></div>
+        <span id="zoom-level" class="text-white text-xs text-center">100%</span>
+      </div>
+    </div>
+    <% end %>
 
     <!-- 하단 컨트롤 바 -->
     <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-6 z-20">
@@ -75,44 +270,34 @@
           <button onclick="sendReaction('👏')" class="p-2 hover:bg-gray-700 rounded-full transition-colors text-xl" title="박수">👏</button>
         </div>
 
-        <% if @is_sharer %>
-          <!-- 공유자용 컨트롤 -->
-          <button id="btn-mic" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="마이크">
-            <svg id="mic-on-icon" class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
-            </svg>
-            <svg id="mic-off-icon" class="w-6 h-6 text-red-400 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
-            </svg>
-          </button>
-          <button id="btn-change-screen" class="p-4 bg-emerald-600 hover:bg-emerald-500 rounded-full transition-all duration-200" title="다른 화면 공유">
-            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-            </svg>
-          </button>
-        <% else %>
-          <!-- 시청자용 컨트롤 -->
-          <button id="btn-sound" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="소리">
-            <svg id="sound-on-icon" class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
-            </svg>
-            <svg id="sound-off-icon" class="w-6 h-6 text-red-400 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
-            </svg>
-          </button>
-          <!-- 시청자 마이크 -->
-          <button id="btn-viewer-mic" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="내 마이크">
-            <svg id="viewer-mic-on-icon" class="w-6 h-6 text-white hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
-            </svg>
-            <svg id="viewer-mic-off-icon" class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
-            </svg>
-          </button>
-        <% end %>
+        <!-- 마이크 -->
+        <button id="btn-mic" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="마이크">
+          <svg id="mic-on-icon" class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
+          </svg>
+          <svg id="mic-off-icon" class="w-6 h-6 text-red-400 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+          </svg>
+        </button>
+
+        <!-- 소리 -->
+        <button id="btn-sound" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="소리">
+          <svg id="sound-on-icon" class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+          </svg>
+          <svg id="sound-off-icon" class="w-6 h-6 text-red-400 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+          </svg>
+        </button>
+
+        <!-- 내 화면 공유 (양쪽 모두) -->
+        <button id="btn-share-my-screen" class="p-4 bg-emerald-600 hover:bg-emerald-500 rounded-full transition-all duration-200" title="내 화면 공유">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+          </svg>
+        </button>
 
         <button id="btn-end" class="p-4 bg-red-500 hover:bg-red-600 rounded-full transition-all duration-200" title="종료">
           <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -120,11 +305,84 @@
           </svg>
         </button>
 
+        <!-- 스크린샷 캡처 -->
+        <button id="btn-screenshot" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="스크린샷">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+        </button>
+
+        <!-- 녹화 버튼 -->
+        <button id="btn-record" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="녹화">
+          <svg id="record-icon" class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+          </svg>
+          <svg id="stop-record-icon" class="w-6 h-6 text-red-400 hidden" fill="currentColor" viewBox="0 0 24 24">
+            <rect x="6" y="6" width="12" height="12" rx="2"/>
+          </svg>
+        </button>
+
+        <!-- PiP 모드 (시청자용) -->
+        <% unless @is_sharer %>
+        <button id="btn-pip" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="PiP 모드">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V6z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 11h4v4h-4v-4z"/>
+          </svg>
+        </button>
+        <% end %>
+
+        <!-- 드로잉 버튼 -->
+        <button id="btn-draw" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="드로잉 (D)">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
+          </svg>
+        </button>
+
+        <!-- 포인터 (공유자용) -->
+        <% if @is_sharer %>
+        <button id="btn-pointer" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="포인터 공유">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"/>
+          </svg>
+        </button>
+
+        <!-- 화질 설정 (공유자용) -->
+        <button id="btn-quality" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200 relative" title="화질 설정">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+        </button>
+        <% end %>
+
         <button id="btn-fullscreen" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="전체 화면">
           <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
           </svg>
         </button>
+      </div>
+    </div>
+
+    <!-- 화질 설정 모달 -->
+    <div id="quality-modal" class="absolute bottom-24 left-1/2 -translate-x-1/2 hidden z-30">
+      <div class="bg-gray-800 rounded-xl p-4 shadow-2xl min-w-[200px]">
+        <h4 class="text-white font-bold mb-3 text-sm">화질 설정</h4>
+        <div class="space-y-2">
+          <button onclick="setQuality('high')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-700 transition-colors quality-option" data-quality="high">
+            <span class="text-white font-medium">고화질 (1080p)</span>
+            <span class="text-gray-400 text-xs block">최상의 품질</span>
+          </button>
+          <button onclick="setQuality('medium')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-700 transition-colors quality-option bg-emerald-500/20" data-quality="medium">
+            <span class="text-white font-medium">중화질 (720p)</span>
+            <span class="text-gray-400 text-xs block">권장</span>
+          </button>
+          <button onclick="setQuality('low')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-700 transition-colors quality-option" data-quality="low">
+            <span class="text-white font-medium">저화질 (480p)</span>
+            <span class="text-gray-400 text-xs block">느린 네트워크용</span>
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -179,10 +437,14 @@
   var screenStream = null;
   var audioStream = null;
   var viewerAudioStream = null;
+  var localScreenStream = null;  // 시청자의 화면 공유용
   var peerConnection = null;
+  var secondPeerConnection = null;  // 양방향 화면 공유용 두 번째 연결
   var isMicOn = true;
   var isSoundOn = true;
   var isViewerMicOn = false;
+  var isLocalScreenSharing = false;  // 시청자가 화면 공유 중인지
+  var isScreensSwapped = false;  // 화면이 교체되었는지
   var shareStartTime = null;
   var shareDurationInterval = null;
   var peerId = null;
@@ -190,11 +452,44 @@
   var isChatOpen = false;
   var unreadCount = 0;
 
+  // 새로운 기능 변수들
+  var mediaRecorder = null;
+  var recordedChunks = [];
+  var isRecording = false;
+  var recordingStartTime = null;
+  var recordingInterval = null;
+  var zoomLevel = 1;
+  var panX = 0;
+  var panY = 0;
+  var isDragging = false;
+  var lastMouseX = 0;
+  var lastMouseY = 0;
+  var isPointerMode = false;
+  var currentQuality = 'medium';
+
   var iceServers = {
     iceServers: [
       { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'stun:stun1.l.google.com:19302' }
-    ]
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun2.l.google.com:19302' },
+      { urls: 'stun:stun3.l.google.com:19302' },
+      {
+        urls: 'turn:openrelay.metered.ca:80',
+        username: 'openrelayproject',
+        credential: 'openrelayproject'
+      },
+      {
+        urls: 'turn:openrelay.metered.ca:443',
+        username: 'openrelayproject',
+        credential: 'openrelayproject'
+      },
+      {
+        urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+        username: 'openrelayproject',
+        credential: 'openrelayproject'
+      }
+    ],
+    iceCandidatePoolSize: 10
   };
 
   // 기존 Pusher 정리
@@ -203,41 +498,149 @@
     window.screenShareRoomPusher = null;
   }
 
-  // 화면 공유 시작 (sharer만)
-  async function initScreenShare() {
-    if (!IS_SHARER) return;
+  // iOS 감지 (iOS는 화면 공유 불가)
+  function isIOSDevice() {
+    return /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+           (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  // 화면 공유 지원 여부 확인
+  function isScreenShareSupported() {
+    return navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === 'function';
+  }
+
+  var myScreenStream = null;  // 내 화면 공유 스트림
+
+  // 내 화면 공유 시작 (양쪽 모두 가능)
+  async function startMyScreenShare() {
+    // iOS 체크 (Android는 화면 공유 가능)
+    if (isIOSDevice() || !isScreenShareSupported()) {
+      showToast('iOS에서는 화면 공유가 지원되지 않습니다. PC 또는 Android를 이용해주세요.', 'error');
+      return false;
+    }
 
     try {
-      screenStream = await navigator.mediaDevices.getDisplayMedia({
+      myScreenStream = await navigator.mediaDevices.getDisplayMedia({
         video: { cursor: 'always' },
         audio: true
       });
 
+      // 마이크도 추가
       try {
         audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       } catch (e) {
         console.log('[ScreenShare] No microphone access');
       }
 
-      var screenVideo = document.getElementById('screen-video');
-      screenVideo.srcObject = screenStream;
-      screenVideo.classList.remove('hidden');
-      document.getElementById('screen-placeholder').classList.add('hidden');
+      // 내 화면을 로컬 미리보기에 표시
+      var localVideo = document.getElementById('local-screen-video');
+      var localContainer = document.getElementById('local-screen-container');
+      localVideo.srcObject = myScreenStream;
+      localContainer.classList.remove('hidden');
 
-      screenStream.getVideoTracks()[0].onended = function() {
-        showToast('화면 공유가 종료되었습니다', 'info');
-        endShare();
+      // 라벨 업데이트
+      var label = localContainer.querySelector('span:last-child');
+      if (label) label.textContent = '내 화면';
+
+      myScreenStream.getVideoTracks()[0].onended = function() {
+        showToast('내 화면 공유가 종료되었습니다', 'info');
+        stopMyScreenShare();
       };
 
-      console.log('[ScreenShare] Screen share initialized');
-      updateConnectionStatus('화면 공유 준비 완료');
+      // WebRTC로 상대방에게 전송
+      if (peerConnection && myScreenStream) {
+        myScreenStream.getTracks().forEach(function(track) {
+          peerConnection.addTrack(track, myScreenStream);
+        });
 
+        // renegotiation
+        peerConnection.createOffer().then(function(offer) {
+          return peerConnection.setLocalDescription(offer);
+        }).then(function() {
+          if (peerId) {
+            sendSignal(peerId, 'offer', peerConnection.localDescription);
+          }
+        });
+      }
+
+      isLocalScreenSharing = true;
+      showToast('화면 공유가 시작되었습니다', 'success');
+      updateShareButton(true);
+
+      return true;
     } catch (err) {
-      console.error('[ScreenShare] Failed to get screen:', err);
-      showToast('화면 접근에 실패했습니다', 'error');
-      setTimeout(function() {
-        window.location.href = '/screen_share';
-      }, 2000);
+      console.error('[ScreenShare] Failed to share screen:', err);
+
+      var errorMsg = '화면 공유에 실패했습니다';
+      if (err.name === 'NotAllowedError') {
+        errorMsg = '화면 공유가 취소되었습니다';
+      }
+
+      showToast(errorMsg, 'error');
+      return false;
+    }
+  }
+
+  // 내 화면 공유 중지
+  function stopMyScreenShare() {
+    if (myScreenStream) {
+      myScreenStream.getTracks().forEach(function(track) { track.stop(); });
+      myScreenStream = null;
+    }
+
+    var localContainer = document.getElementById('local-screen-container');
+    var localVideo = document.getElementById('local-screen-video');
+
+    // 상대방 화면이 있으면 유지, 없으면 숨김
+    if (!localVideo.srcObject || localVideo.srcObject === myScreenStream) {
+      localContainer.classList.add('hidden');
+      localVideo.srcObject = null;
+    }
+
+    isLocalScreenSharing = false;
+    updateShareButton(false);
+  }
+
+  // 화면 공유 버튼 상태 업데이트
+  function updateShareButton(isSharing) {
+    var btn = document.getElementById('btn-share-my-screen');
+    if (btn) {
+      if (isSharing) {
+        btn.classList.add('bg-red-500');
+        btn.classList.remove('bg-blue-600', 'bg-emerald-600');
+        btn.title = '화면 공유 중지';
+      } else {
+        btn.classList.remove('bg-red-500');
+        btn.classList.add('bg-emerald-600');
+        btn.title = '내 화면 공유';
+      }
+    }
+  }
+
+  // 화면 공유 토글
+  async function toggleMyScreenShare() {
+    if (isLocalScreenSharing) {
+      stopMyScreenShare();
+    } else {
+      await startMyScreenShare();
+    }
+  }
+
+  // 초기 화면 공유 (sharer인 경우 자동 시작)
+  async function initScreenShare() {
+    if (!IS_SHARER) return;
+
+    // iOS 체크 (Android는 화면 공유 가능)
+    if (isIOSDevice() || !isScreenShareSupported()) {
+      updateConnectionStatus('iOS에서는 화면 공유가 지원되지 않습니다');
+      showToast('iOS에서는 화면 공유가 지원되지 않습니다. PC 또는 Android를 이용해주세요.', 'error');
+      // 시청은 가능하므로 리다이렉트하지 않음
+      return;
+    }
+
+    var success = await startMyScreenShare();
+    if (success) {
+      updateConnectionStatus('화면 공유 준비 완료');
     }
   }
 
@@ -245,26 +648,33 @@
   function createPeerConnection() {
     peerConnection = new RTCPeerConnection(iceServers);
 
-    if (IS_SHARER) {
-      if (screenStream) {
-        screenStream.getTracks().forEach(function(track) {
-          peerConnection.addTrack(track, screenStream);
-        });
-      }
-      if (audioStream) {
-        audioStream.getAudioTracks().forEach(function(track) {
-          peerConnection.addTrack(track, audioStream);
-        });
-      }
+    // 내 화면 공유 스트림이 있으면 추가 (양쪽 모두)
+    if (myScreenStream) {
+      myScreenStream.getTracks().forEach(function(track) {
+        peerConnection.addTrack(track, myScreenStream);
+      });
+    }
+    if (audioStream) {
+      audioStream.getAudioTracks().forEach(function(track) {
+        peerConnection.addTrack(track, audioStream);
+      });
     }
 
     peerConnection.ontrack = function(event) {
-      console.log('[ScreenShare] Remote track received');
-      if (!IS_SHARER) {
+      console.log('[ScreenShare] Remote track received, kind:', event.track.kind);
+
+      if (event.track.kind === 'video') {
+        // 상대방 화면을 메인에 표시
         var screenVideo = document.getElementById('screen-video');
-        screenVideo.srcObject = event.streams[0];
-        screenVideo.classList.remove('hidden');
-        document.getElementById('screen-placeholder').classList.add('hidden');
+        var remoteStream = event.streams[0];
+
+        // 내 화면 스트림이 아닌 경우에만 메인에 표시
+        if (remoteStream !== myScreenStream) {
+          screenVideo.srcObject = remoteStream;
+          screenVideo.classList.remove('hidden');
+          document.getElementById('screen-placeholder').classList.add('hidden');
+          showToast('상대방의 화면이 도착했습니다', 'success');
+        }
       }
       startShareTimer();
     };
@@ -385,6 +795,10 @@
     if (shareDurationInterval) {
       clearInterval(shareDurationInterval);
     }
+    // 녹화 중지
+    if (isRecording) {
+      stopRecording();
+    }
   }
 
   function updateConnectionStatus(state) {
@@ -425,19 +839,47 @@
     }, 1000);
   }
 
-  // 마이크 토글 (sharer)
-  function toggleMic() {
-    if (audioStream) {
+  // 마이크 토글 (양쪽 모두)
+  async function toggleMic() {
+    if (!audioStream) {
+      // 마이크가 없으면 요청
+      try {
+        audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+        // WebRTC에 오디오 트랙 추가
+        if (peerConnection && audioStream) {
+          audioStream.getAudioTracks().forEach(function(track) {
+            peerConnection.addTrack(track, audioStream);
+          });
+
+          // renegotiation
+          peerConnection.createOffer().then(function(offer) {
+            return peerConnection.setLocalDescription(offer);
+          }).then(function() {
+            if (peerId) {
+              sendSignal(peerId, 'offer', peerConnection.localDescription);
+            }
+          });
+        }
+
+        isMicOn = true;
+        showToast('마이크가 켜졌습니다', 'success');
+      } catch (err) {
+        showToast('마이크 접근에 실패했습니다', 'error');
+        return;
+      }
+    } else {
       var audioTrack = audioStream.getAudioTracks()[0];
       if (audioTrack) {
         isMicOn = !isMicOn;
         audioTrack.enabled = isMicOn;
-        document.getElementById('mic-on-icon').classList.toggle('hidden', !isMicOn);
-        document.getElementById('mic-off-icon').classList.toggle('hidden', isMicOn);
-        document.getElementById('btn-mic').classList.toggle('bg-red-500', !isMicOn);
-        document.getElementById('btn-mic').classList.toggle('bg-gray-700', isMicOn);
       }
     }
+
+    document.getElementById('mic-on-icon').classList.toggle('hidden', !isMicOn);
+    document.getElementById('mic-off-icon').classList.toggle('hidden', isMicOn);
+    document.getElementById('btn-mic').classList.toggle('bg-red-500', !isMicOn);
+    document.getElementById('btn-mic').classList.toggle('bg-gray-700', isMicOn);
   }
 
   // 소리 토글 (viewer)
@@ -512,6 +954,131 @@
       showToast('화면이 변경되었습니다', 'success');
     } catch (err) {
       console.error('[ScreenShare] Failed to change screen:', err);
+    }
+  }
+
+  // 시청자가 자신의 화면도 공유하기
+  async function startLocalScreenShare() {
+    if (isLocalScreenSharing) {
+      stopLocalScreenShare();
+      return;
+    }
+
+    try {
+      localScreenStream = await navigator.mediaDevices.getDisplayMedia({
+        video: { cursor: 'always' },
+        audio: false
+      });
+
+      // 로컬 화면 미리보기 표시
+      var localVideo = document.getElementById('local-screen-video');
+      localVideo.srcObject = localScreenStream;
+      document.getElementById('local-screen-container').classList.remove('hidden');
+
+      // 화면 공유가 종료되면 처리
+      localScreenStream.getVideoTracks()[0].onended = function() {
+        stopLocalScreenShare();
+      };
+
+      // 상대방에게 화면 공유 시작 알림
+      if (peerId) {
+        sendSignal(peerId, 'viewer-screen-share', { action: 'start' });
+
+        // 시청자 화면도 WebRTC로 전송
+        if (peerConnection && localScreenStream) {
+          localScreenStream.getTracks().forEach(function(track) {
+            peerConnection.addTrack(track, localScreenStream);
+          });
+
+          // renegotiation 필요
+          peerConnection.createOffer().then(function(offer) {
+            return peerConnection.setLocalDescription(offer);
+          }).then(function() {
+            sendSignal(peerId, 'offer', peerConnection.localDescription);
+          });
+        }
+      }
+
+      isLocalScreenSharing = true;
+      document.getElementById('btn-share-my-screen').classList.add('bg-emerald-500');
+      document.getElementById('btn-share-my-screen').classList.remove('bg-blue-600');
+      showToast('내 화면 공유가 시작되었습니다', 'success');
+
+    } catch (err) {
+      console.error('[ScreenShare] Failed to share local screen:', err);
+      showToast('화면 공유에 실패했습니다', 'error');
+    }
+  }
+
+  // 로컬 화면 공유 중지
+  function stopLocalScreenShare() {
+    if (localScreenStream) {
+      localScreenStream.getTracks().forEach(function(track) { track.stop(); });
+      localScreenStream = null;
+    }
+
+    document.getElementById('local-screen-container').classList.add('hidden');
+    document.getElementById('local-screen-video').srcObject = null;
+
+    if (peerId) {
+      sendSignal(peerId, 'viewer-screen-share', { action: 'stop' });
+    }
+
+    isLocalScreenSharing = false;
+    var btn = document.getElementById('btn-share-my-screen');
+    if (btn) {
+      btn.classList.remove('bg-emerald-500');
+      btn.classList.add('bg-blue-600');
+    }
+    showToast('내 화면 공유가 종료되었습니다', 'info');
+  }
+
+  // 화면 교체 (메인 <-> PiP)
+  function swapScreens() {
+    var mainVideo = document.getElementById('screen-video');
+    var localVideo = document.getElementById('local-screen-video');
+    var localContainer = document.getElementById('local-screen-container');
+
+    if (!mainVideo.srcObject || !localVideo.srcObject) return;
+
+    var tempStream = mainVideo.srcObject;
+    mainVideo.srcObject = localVideo.srcObject;
+    localVideo.srcObject = tempStream;
+
+    isScreensSwapped = !isScreensSwapped;
+
+    // 라벨 업데이트
+    var label = localContainer.querySelector('span:last-child');
+    if (label) {
+      label.textContent = isScreensSwapped ? '상대 화면' : '내 화면';
+    }
+
+    showToast('화면이 교체되었습니다', 'info');
+  }
+
+  // 로컬 화면 확대/축소
+  var isLocalExpanded = false;
+  function toggleLocalExpand() {
+    var container = document.getElementById('local-screen-container');
+    isLocalExpanded = !isLocalExpanded;
+
+    if (isLocalExpanded) {
+      container.classList.remove('w-64', 'h-40', 'bottom-24', 'right-4');
+      container.classList.add('w-1/2', 'h-1/2', 'bottom-1/4', 'right-1/4');
+    } else {
+      container.classList.remove('w-1/2', 'h-1/2', 'bottom-1/4', 'right-1/4');
+      container.classList.add('w-64', 'h-40', 'bottom-24', 'right-4');
+    }
+  }
+
+  // 공유자가 시청자 화면 수신 처리
+  function handleViewerScreenShare(data, senderId) {
+    if (data.action === 'start') {
+      showToast('상대방이 화면을 공유하기 시작했습니다', 'info');
+      // 시청자 화면을 받을 준비 - 별도의 트랙으로 수신됨
+    } else if (data.action === 'stop') {
+      showToast('상대방이 화면 공유를 종료했습니다', 'info');
+      document.getElementById('local-screen-container').classList.add('hidden');
     }
   }
 
@@ -607,6 +1174,367 @@
     setTimeout(function() { toast.remove(); }, 3000);
   }
 
+  // ========== 스크린샷 캡처 ==========
+  function captureScreenshot() {
+    var video = document.getElementById('screen-video');
+    if (!video || video.readyState < 2) {
+      showToast('화면이 준비되지 않았습니다', 'warning');
+      return;
+    }
+
+    try {
+      var canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      var ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      // 다운로드
+      canvas.toBlob(function(blob) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'screenshot_' + new Date().toISOString().slice(0, 19).replace(/[:-]/g, '') + '.png';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('스크린샷이 저장되었습니다', 'success');
+      }, 'image/png');
+
+      // 플래시 효과
+      var flash = document.createElement('div');
+      flash.style.cssText = 'position: fixed; inset: 0; background: white; opacity: 0; z-index: 9999; pointer-events: none;';
+      document.body.appendChild(flash);
+      flash.animate([{ opacity: 0.8 }, { opacity: 0 }], { duration: 200 }).onfinish = function() { flash.remove(); };
+    } catch (err) {
+      console.error('[ScreenShare] Screenshot failed:', err);
+      showToast('스크린샷 캡처에 실패했습니다', 'error');
+    }
+  }
+
+  // ========== 녹화 기능 ==========
+  function toggleRecording() {
+    if (!isRecording) {
+      startRecording();
+    } else {
+      stopRecording();
+    }
+  }
+
+  function startRecording() {
+    var video = document.getElementById('screen-video');
+    if (!video || !video.srcObject) {
+      showToast('녹화할 화면이 없습니다', 'warning');
+      return;
+    }
+
+    try {
+      recordedChunks = [];
+      var stream = video.srcObject;
+      var options = { mimeType: 'video/webm;codecs=vp9' };
+
+      if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+        options = { mimeType: 'video/webm;codecs=vp8' };
+        if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+          options = { mimeType: 'video/webm' };
+        }
+      }
+
+      mediaRecorder = new MediaRecorder(stream, options);
+
+      mediaRecorder.ondataavailable = function(event) {
+        if (event.data && event.data.size > 0) {
+          recordedChunks.push(event.data);
+        }
+      };
+
+      mediaRecorder.onstop = function() {
+        var blob = new Blob(recordedChunks, { type: 'video/webm' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'recording_' + new Date().toISOString().slice(0, 19).replace(/[:-]/g, '') + '.webm';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('녹화가 저장되었습니다', 'success');
+      };
+
+      mediaRecorder.start(1000);
+      isRecording = true;
+      recordingStartTime = Date.now();
+
+      // UI 업데이트
+      document.getElementById('record-icon').classList.add('hidden');
+      document.getElementById('stop-record-icon').classList.remove('hidden');
+      document.getElementById('btn-record').classList.add('bg-red-500');
+      document.getElementById('btn-record').classList.remove('bg-gray-700');
+      document.getElementById('recording-indicator').classList.remove('hidden');
+
+      // 녹화 시간 업데이트
+      recordingInterval = setInterval(function() {
+        var elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
+        var minutes = Math.floor(elapsed / 60).toString().padStart(2, '0');
+        var seconds = (elapsed % 60).toString().padStart(2, '0');
+        document.getElementById('recording-time').textContent = minutes + ':' + seconds;
+      }, 1000);
+
+      showToast('녹화가 시작되었습니다', 'info');
+    } catch (err) {
+      console.error('[ScreenShare] Recording failed:', err);
+      showToast('녹화를 시작할 수 없습니다', 'error');
+    }
+  }
+
+  function stopRecording() {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      mediaRecorder.stop();
+    }
+    isRecording = false;
+
+    if (recordingInterval) {
+      clearInterval(recordingInterval);
+      recordingInterval = null;
+    }
+
+    // UI 업데이트
+    document.getElementById('record-icon').classList.remove('hidden');
+    document.getElementById('stop-record-icon').classList.add('hidden');
+    document.getElementById('btn-record').classList.remove('bg-red-500');
+    document.getElementById('btn-record').classList.add('bg-gray-700');
+    document.getElementById('recording-indicator').classList.add('hidden');
+  }
+
+  // ========== 줌/팬 컨트롤 ==========
+  function zoomIn() {
+    if (zoomLevel < 3) {
+      zoomLevel = Math.min(3, zoomLevel + 0.25);
+      updateZoom();
+    }
+  }
+
+  function zoomOut() {
+    if (zoomLevel > 1) {
+      zoomLevel = Math.max(1, zoomLevel - 0.25);
+      if (zoomLevel === 1) {
+        panX = 0;
+        panY = 0;
+      }
+      updateZoom();
+    }
+  }
+
+  function resetZoom() {
+    zoomLevel = 1;
+    panX = 0;
+    panY = 0;
+    updateZoom();
+  }
+
+  function updateZoom() {
+    var wrapper = document.getElementById('video-wrapper');
+    if (wrapper) {
+      wrapper.style.transform = 'scale(' + zoomLevel + ') translate(' + panX + 'px, ' + panY + 'px)';
+    }
+    var zoomEl = document.getElementById('zoom-level');
+    if (zoomEl) {
+      zoomEl.textContent = Math.round(zoomLevel * 100) + '%';
+    }
+  }
+
+  // 마우스 드래그로 팬
+  function initPanControls() {
+    var wrapper = document.getElementById('video-wrapper');
+    if (!wrapper) return;
+
+    wrapper.addEventListener('mousedown', function(e) {
+      if (zoomLevel > 1) {
+        isDragging = true;
+        lastMouseX = e.clientX;
+        lastMouseY = e.clientY;
+        wrapper.style.cursor = 'grabbing';
+      }
+    });
+
+    document.addEventListener('mousemove', function(e) {
+      if (isDragging && zoomLevel > 1) {
+        var deltaX = (e.clientX - lastMouseX) / zoomLevel;
+        var deltaY = (e.clientY - lastMouseY) / zoomLevel;
+        panX += deltaX;
+        panY += deltaY;
+        lastMouseX = e.clientX;
+        lastMouseY = e.clientY;
+        updateZoom();
+      }
+    });
+
+    document.addEventListener('mouseup', function() {
+      isDragging = false;
+      var wrapper = document.getElementById('video-wrapper');
+      if (wrapper) wrapper.style.cursor = zoomLevel > 1 ? 'grab' : 'default';
+    });
+
+    // 마우스 휠로 줌
+    wrapper.addEventListener('wheel', function(e) {
+      e.preventDefault();
+      if (e.deltaY < 0) {
+        zoomIn();
+      } else {
+        zoomOut();
+      }
+    }, { passive: false });
+  }
+
+  // ========== PiP 모드 ==========
+  async function togglePiP() {
+    var video = document.getElementById('screen-video');
+    if (!video) return;
+
+    try {
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+        showToast('PiP 모드 종료', 'info');
+      } else if (document.pictureInPictureEnabled && video.readyState >= 2) {
+        await video.requestPictureInPicture();
+        showToast('PiP 모드 시작', 'success');
+      } else {
+        showToast('PiP 모드를 지원하지 않습니다', 'warning');
+      }
+    } catch (err) {
+      console.error('[ScreenShare] PiP failed:', err);
+      showToast('PiP 모드 전환 실패', 'error');
+    }
+  }
+
+  // ========== 포인터 공유 (공유자용) ==========
+  function togglePointerMode() {
+    isPointerMode = !isPointerMode;
+    var btn = document.getElementById('btn-pointer');
+    if (btn) {
+      btn.classList.toggle('bg-emerald-500', isPointerMode);
+      btn.classList.toggle('bg-gray-700', !isPointerMode);
+    }
+    if (isPointerMode) {
+      showToast('포인터 공유 켜짐 - 클릭하면 상대방에게 표시됩니다', 'info');
+      initPointerSharing();
+    } else {
+      showToast('포인터 공유 꺼짐', 'info');
+      removePointerSharing();
+    }
+  }
+
+  function initPointerSharing() {
+    var video = document.getElementById('screen-video');
+    if (!video) return;
+
+    video.style.cursor = 'crosshair';
+    video.addEventListener('click', handlePointerClick);
+  }
+
+  function removePointerSharing() {
+    var video = document.getElementById('screen-video');
+    if (!video) return;
+
+    video.style.cursor = 'default';
+    video.removeEventListener('click', handlePointerClick);
+  }
+
+  function handlePointerClick(e) {
+    if (!isPointerMode || !peerId) return;
+
+    var video = document.getElementById('screen-video');
+    var rect = video.getBoundingClientRect();
+
+    // 비디오 내 상대 위치 계산 (0~1 범위)
+    var relX = (e.clientX - rect.left) / rect.width;
+    var relY = (e.clientY - rect.top) / rect.height;
+
+    // 로컬에 포인터 표시
+    showPointerAt(relX, relY, CURRENT_USER_NAME);
+
+    // 상대방에게 전송
+    sendSignal(peerId, 'pointer', { x: relX, y: relY, sender: CURRENT_USER_NAME });
+  }
+
+  function showPointerAt(relX, relY, senderName) {
+    var video = document.getElementById('screen-video');
+    var pointer = document.getElementById('remote-pointer');
+    if (!video || !pointer) return;
+
+    var rect = video.getBoundingClientRect();
+    var wrapper = document.getElementById('video-wrapper');
+    var wrapperRect = wrapper.getBoundingClientRect();
+
+    // 비디오 위치에 맞게 포인터 위치 계산
+    var videoOffsetX = (wrapperRect.width - rect.width) / 2;
+    var videoOffsetY = (wrapperRect.height - rect.height) / 2;
+    var posX = videoOffsetX + (relX * rect.width) - 12;
+    var posY = videoOffsetY + (relY * rect.height) - 12;
+
+    pointer.style.left = posX + 'px';
+    pointer.style.top = posY + 'px';
+    document.getElementById('pointer-label').textContent = senderName;
+    pointer.classList.remove('hidden');
+
+    // 3초 후 숨김
+    setTimeout(function() {
+      pointer.classList.add('hidden');
+    }, 3000);
+  }
+
+  // ========== 화질 설정 ==========
+  function toggleQualityModal() {
+    var modal = document.getElementById('quality-modal');
+    if (modal) {
+      modal.classList.toggle('hidden');
+    }
+  }
+
+  function setQuality(quality) {
+    currentQuality = quality;
+
+    // UI 업데이트
+    document.querySelectorAll('.quality-option').forEach(function(el) {
+      el.classList.remove('bg-emerald-500/20');
+      if (el.dataset.quality === quality) {
+        el.classList.add('bg-emerald-500/20');
+      }
+    });
+
+    // 화질 적용
+    var constraints = getQualityConstraints(quality);
+    applyQualityConstraints(constraints);
+
+    toggleQualityModal();
+    showToast('화질이 변경되었습니다', 'success');
+  }
+
+  function getQualityConstraints(quality) {
+    switch (quality) {
+      case 'high':
+        return { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } };
+      case 'medium':
+        return { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+      case 'low':
+        return { width: { ideal: 854 }, height: { ideal: 480 }, frameRate: { ideal: 15 } };
+      default:
+        return { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+    }
+  }
+
+  function applyQualityConstraints(constraints) {
+    if (!screenStream) return;
+
+    var videoTrack = screenStream.getVideoTracks()[0];
+    if (videoTrack && videoTrack.applyConstraints) {
+      videoTrack.applyConstraints(constraints).catch(function(err) {
+        console.error('[ScreenShare] Failed to apply constraints:', err);
+      });
+    }
+  }
+
   function escapeHtml(text) {
     var div = document.createElement('div');
     div.textContent = text;
@@ -619,6 +1547,25 @@
   document.getElementById('btn-toggle-chat').addEventListener('click', toggleChat);
   document.getElementById('btn-close-chat').addEventListener('click', toggleChat);
 
+  // 새로운 기능 버튼 이벤트
+  document.getElementById('btn-screenshot').addEventListener('click', captureScreenshot);
+  document.getElementById('btn-record').addEventListener('click', toggleRecording);
+
+  // 도움말 토글
+  var btnHelp = document.getElementById('btn-help');
+  var helpTooltip = document.getElementById('help-tooltip');
+  if (btnHelp && helpTooltip) {
+    btnHelp.addEventListener('click', function() {
+      helpTooltip.classList.toggle('hidden');
+    });
+    // 외부 클릭 시 닫기
+    document.addEventListener('click', function(e) {
+      if (!btnHelp.contains(e.target) && !helpTooltip.contains(e.target)) {
+        helpTooltip.classList.add('hidden');
+      }
+    });
+  }
+
   document.getElementById('chat-form').addEventListener('submit', function(e) {
     e.preventDefault();
     var input = document.getElementById('chat-input');
@@ -626,24 +1573,54 @@
     input.value = '';
   });
 
-  if (IS_SHARER) {
-    var btnMic = document.getElementById('btn-mic');
-    if (btnMic) btnMic.addEventListener('click', toggleMic);
+  // 마이크 버튼
+  var btnMic = document.getElementById('btn-mic');
+  if (btnMic) btnMic.addEventListener('click', toggleMic);
 
-    var btnChangeScreen = document.getElementById('btn-change-screen');
-    if (btnChangeScreen) btnChangeScreen.addEventListener('click', changeScreen);
-  } else {
-    var btnSound = document.getElementById('btn-sound');
-    if (btnSound) btnSound.addEventListener('click', toggleSound);
+  // 소리 버튼
+  var btnSound = document.getElementById('btn-sound');
+  if (btnSound) btnSound.addEventListener('click', toggleSound);
 
-    var btnViewerMic = document.getElementById('btn-viewer-mic');
-    if (btnViewerMic) btnViewerMic.addEventListener('click', toggleViewerMic);
-  }
+  // 내 화면 공유 버튼 (양쪽 모두)
+  var btnShareMyScreen = document.getElementById('btn-share-my-screen');
+  if (btnShareMyScreen) btnShareMyScreen.addEventListener('click', toggleMyScreenShare);
+
+  // 기타 버튼들
+  var btnPointer = document.getElementById('btn-pointer');
+  if (btnPointer) btnPointer.addEventListener('click', togglePointerMode);
+
+  var btnQuality = document.getElementById('btn-quality');
+  if (btnQuality) btnQuality.addEventListener('click', toggleQualityModal);
+
+  var btnPip = document.getElementById('btn-pip');
+  if (btnPip) btnPip.addEventListener('click', togglePiP);
+
+  var btnZoomIn = document.getElementById('btn-zoom-in');
+  if (btnZoomIn) btnZoomIn.addEventListener('click', zoomIn);
+
+  var btnZoomOut = document.getElementById('btn-zoom-out');
+  if (btnZoomOut) btnZoomOut.addEventListener('click', zoomOut);
+
+  var btnZoomReset = document.getElementById('btn-zoom-reset');
+  if (btnZoomReset) btnZoomReset.addEventListener('click', resetZoom);
+
+  // 팬 컨트롤 초기화
+  initPanControls();
+
+  // 로컬 화면 컨트롤 버튼들
+  var btnExpandLocal = document.getElementById('btn-expand-local');
+  if (btnExpandLocal) btnExpandLocal.addEventListener('click', toggleLocalExpand);
+
+  var btnSwapScreens = document.getElementById('btn-swap-screens');
+  if (btnSwapScreens) btnSwapScreens.addEventListener('click', swapScreens);
+
+  var btnStopLocalShare = document.getElementById('btn-stop-local-share');
+  if (btnStopLocalShare) btnStopLocalShare.addEventListener('click', stopLocalScreenShare);
 
   // Pusher 초기화
   if (PUSHER_KEY && typeof Pusher !== 'undefined') {
     window.screenShareRoomPusher = new Pusher(PUSHER_KEY, { cluster: PUSHER_CLUSTER });
-    var notificationChannel = window.screenShareRoomPusher.subscribe('screen-share-notifications-' + CURRENT_USER_ID);
+    var notificationChannel = window.screenShareRoomPusher.subscribe('private-screen-share-notifications-' + CURRENT_USER_ID);
 
     notificationChannel.bind('webrtc-screen-offer', function(data) {
       console.log('[ScreenShare] Received offer from:', data.sender_id);
@@ -677,10 +1654,453 @@
       }
     });
 
+    // 시청자 화면 공유 시그널 수신
+    notificationChannel.bind('webrtc-screen-viewer-screen-share', function(data) {
+      console.log('[ScreenShare] Viewer screen share signal:', data);
+      handleViewerScreenShare(data.data, data.sender_id);
+    });
+
     notificationChannel.bind('webrtc-screen-reaction', function(data) {
       showReaction(data.data.emoji);
     });
+
+    notificationChannel.bind('webrtc-screen-pointer', function(data) {
+      showPointerAt(data.data.x, data.data.y, data.data.sender);
+    });
+
+    // 드로잉 데이터 수신
+    notificationChannel.bind('webrtc-screen-draw', function(data) {
+      receiveDrawing(data.data);
+    });
+
+    notificationChannel.bind('webrtc-screen-clear-draw', function(data) {
+      clearCanvas();
+    });
   }
+
+  // ========== 드로잉 기능 ==========
+  var isDrawingMode = false;
+  var isDrawing = false;
+  var drawingCtx = null;
+  var currentTool = 'pen';
+  var drawColor = '#ef4444';
+  var drawSize = 4;
+  var lastX = 0;
+  var lastY = 0;
+  var drawStartX = 0;
+  var drawStartY = 0;
+  var drawingHistory = [];
+  var tempCanvas = null;
+  var tempCtx = null;
+
+  function toggleDrawingMode() {
+    isDrawingMode = !isDrawingMode;
+    var canvas = document.getElementById('drawing-canvas');
+    var tools = document.getElementById('drawing-tools');
+    var btn = document.getElementById('btn-draw');
+
+    if (isDrawingMode) {
+      canvas.classList.remove('hidden');
+      canvas.classList.remove('pointer-events-none');
+      tools.classList.remove('hidden');
+      btn.classList.add('bg-emerald-500');
+      btn.classList.remove('bg-gray-700');
+      initDrawingCanvas();
+      showToast('드로잉 모드 활성화', 'success');
+    } else {
+      canvas.classList.add('pointer-events-none');
+      tools.classList.add('hidden');
+      btn.classList.remove('bg-emerald-500');
+      btn.classList.add('bg-gray-700');
+      showToast('드로잉 모드 비활성화', 'info');
+    }
+  }
+
+  function initDrawingCanvas() {
+    var canvas = document.getElementById('drawing-canvas');
+    var video = document.getElementById('screen-video');
+    var wrapper = document.getElementById('video-wrapper');
+
+    // 캔버스 크기 설정
+    canvas.width = wrapper.clientWidth;
+    canvas.height = wrapper.clientHeight;
+
+    drawingCtx = canvas.getContext('2d');
+    drawingCtx.lineCap = 'round';
+    drawingCtx.lineJoin = 'round';
+
+    // 임시 캔버스 (도형 미리보기용)
+    tempCanvas = document.createElement('canvas');
+    tempCanvas.width = canvas.width;
+    tempCanvas.height = canvas.height;
+    tempCtx = tempCanvas.getContext('2d');
+
+    // 이벤트 리스너
+    canvas.addEventListener('mousedown', startDrawing);
+    canvas.addEventListener('mousemove', draw);
+    canvas.addEventListener('mouseup', stopDrawing);
+    canvas.addEventListener('mouseout', stopDrawing);
+
+    // 터치 지원
+    canvas.addEventListener('touchstart', function(e) {
+      e.preventDefault();
+      var touch = e.touches[0];
+      startDrawing({ clientX: touch.clientX, clientY: touch.clientY });
+    });
+    canvas.addEventListener('touchmove', function(e) {
+      e.preventDefault();
+      var touch = e.touches[0];
+      draw({ clientX: touch.clientX, clientY: touch.clientY });
+    });
+    canvas.addEventListener('touchend', function(e) {
+      e.preventDefault();
+      stopDrawing(e);
+    });
+
+    // 창 크기 변경 시 캔버스 재설정
+    window.addEventListener('resize', function() {
+      if (isDrawingMode) {
+        var imageData = drawingCtx.getImageData(0, 0, canvas.width, canvas.height);
+        canvas.width = wrapper.clientWidth;
+        canvas.height = wrapper.clientHeight;
+        tempCanvas.width = canvas.width;
+        tempCanvas.height = canvas.height;
+        drawingCtx.putImageData(imageData, 0, 0);
+        drawingCtx.lineCap = 'round';
+        drawingCtx.lineJoin = 'round';
+      }
+    });
+  }
+
+  function startDrawing(e) {
+    isDrawing = true;
+    var canvas = document.getElementById('drawing-canvas');
+    var rect = canvas.getBoundingClientRect();
+    lastX = e.clientX - rect.left;
+    lastY = e.clientY - rect.top;
+    drawStartX = lastX;
+    drawStartY = lastY;
+
+    // 도형이 아닌 경우 바로 점 찍기
+    if (currentTool === 'pen' || currentTool === 'highlighter' || currentTool === 'eraser') {
+      setDrawingStyle();
+      drawingCtx.beginPath();
+      drawingCtx.moveTo(lastX, lastY);
+    }
+  }
+
+  function draw(e) {
+    if (!isDrawing) return;
+
+    var canvas = document.getElementById('drawing-canvas');
+    var rect = canvas.getBoundingClientRect();
+    var x = e.clientX - rect.left;
+    var y = e.clientY - rect.top;
+
+    if (currentTool === 'pen' || currentTool === 'highlighter') {
+      setDrawingStyle();
+      drawingCtx.lineTo(x, y);
+      drawingCtx.stroke();
+
+      // 실시간 동기화
+      sendDrawingData({
+        type: 'line',
+        tool: currentTool,
+        color: drawColor,
+        size: drawSize,
+        x1: lastX / canvas.width,
+        y1: lastY / canvas.height,
+        x2: x / canvas.width,
+        y2: y / canvas.height
+      });
+    } else if (currentTool === 'eraser') {
+      drawingCtx.globalCompositeOperation = 'destination-out';
+      drawingCtx.lineWidth = drawSize * 3;
+      drawingCtx.lineTo(x, y);
+      drawingCtx.stroke();
+      drawingCtx.globalCompositeOperation = 'source-over';
+
+      sendDrawingData({
+        type: 'erase',
+        size: drawSize * 3,
+        x1: lastX / canvas.width,
+        y1: lastY / canvas.height,
+        x2: x / canvas.width,
+        y2: y / canvas.height
+      });
+    } else {
+      // 도형 미리보기
+      drawingCtx.clearRect(0, 0, canvas.width, canvas.height);
+      drawingCtx.drawImage(tempCanvas, 0, 0);
+      setDrawingStyle();
+      drawShape(drawingCtx, drawStartX, drawStartY, x, y);
+    }
+
+    lastX = x;
+    lastY = y;
+  }
+
+  function stopDrawing(e) {
+    if (!isDrawing) return;
+    isDrawing = false;
+
+    var canvas = document.getElementById('drawing-canvas');
+
+    // 도형인 경우 최종 그리기 및 동기화
+    if (currentTool === 'arrow' || currentTool === 'rect' || currentTool === 'circle') {
+      var rect = canvas.getBoundingClientRect();
+      var endX = (e.clientX || lastX) - (rect ? rect.left : 0);
+      var endY = (e.clientY || lastY) - (rect ? rect.top : 0);
+
+      // 임시 캔버스에 현재 상태 저장
+      tempCtx.clearRect(0, 0, tempCanvas.width, tempCanvas.height);
+      tempCtx.drawImage(canvas, 0, 0);
+
+      sendDrawingData({
+        type: currentTool,
+        color: drawColor,
+        size: drawSize,
+        x1: drawStartX / canvas.width,
+        y1: drawStartY / canvas.height,
+        x2: endX / canvas.width,
+        y2: endY / canvas.height
+      });
+    }
+
+    drawingCtx.beginPath();
+  }
+
+  function setDrawingStyle() {
+    if (currentTool === 'highlighter') {
+      drawingCtx.strokeStyle = drawColor;
+      drawingCtx.lineWidth = drawSize * 3;
+      drawingCtx.globalAlpha = 0.4;
+    } else {
+      drawingCtx.strokeStyle = drawColor;
+      drawingCtx.lineWidth = drawSize;
+      drawingCtx.globalAlpha = 1;
+    }
+  }
+
+  function drawShape(ctx, x1, y1, x2, y2) {
+    ctx.beginPath();
+
+    switch (currentTool) {
+      case 'arrow':
+        // 화살표 그리기
+        var angle = Math.atan2(y2 - y1, x2 - x1);
+        var headLen = 15;
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+        break;
+      case 'rect':
+        ctx.rect(x1, y1, x2 - x1, y2 - y1);
+        break;
+      case 'circle':
+        var radiusX = Math.abs(x2 - x1) / 2;
+        var radiusY = Math.abs(y2 - y1) / 2;
+        var centerX = (x1 + x2) / 2;
+        var centerY = (y1 + y2) / 2;
+        ctx.ellipse(centerX, centerY, radiusX, radiusY, 0, 0, Math.PI * 2);
+        break;
+    }
+
+    ctx.stroke();
+  }
+
+  function sendDrawingData(data) {
+    if (peerId) {
+      sendSignal(peerId, 'draw', data);
+    }
+  }
+
+  function receiveDrawing(data) {
+    var canvas = document.getElementById('drawing-canvas');
+    if (!canvas || !drawingCtx) {
+      // 드로잉 모드가 아니면 캔버스 초기화
+      canvas = document.getElementById('drawing-canvas');
+      canvas.classList.remove('hidden');
+      var wrapper = document.getElementById('video-wrapper');
+      canvas.width = wrapper.clientWidth;
+      canvas.height = wrapper.clientHeight;
+      drawingCtx = canvas.getContext('2d');
+      drawingCtx.lineCap = 'round';
+      drawingCtx.lineJoin = 'round';
+    }
+
+    var x1 = data.x1 * canvas.width;
+    var y1 = data.y1 * canvas.height;
+    var x2 = data.x2 * canvas.width;
+    var y2 = data.y2 * canvas.height;
+
+    if (data.type === 'line') {
+      if (data.tool === 'highlighter') {
+        drawingCtx.strokeStyle = data.color;
+        drawingCtx.lineWidth = data.size * 3;
+        drawingCtx.globalAlpha = 0.4;
+      } else {
+        drawingCtx.strokeStyle = data.color;
+        drawingCtx.lineWidth = data.size;
+        drawingCtx.globalAlpha = 1;
+      }
+      drawingCtx.beginPath();
+      drawingCtx.moveTo(x1, y1);
+      drawingCtx.lineTo(x2, y2);
+      drawingCtx.stroke();
+    } else if (data.type === 'erase') {
+      drawingCtx.globalCompositeOperation = 'destination-out';
+      drawingCtx.lineWidth = data.size;
+      drawingCtx.beginPath();
+      drawingCtx.moveTo(x1, y1);
+      drawingCtx.lineTo(x2, y2);
+      drawingCtx.stroke();
+      drawingCtx.globalCompositeOperation = 'source-over';
+    } else {
+      drawingCtx.strokeStyle = data.color;
+      drawingCtx.lineWidth = data.size;
+      drawingCtx.globalAlpha = 1;
+      drawShape(drawingCtx, x1, y1, x2, y2);
+    }
+  }
+
+  function clearCanvas() {
+    var canvas = document.getElementById('drawing-canvas');
+    if (drawingCtx) {
+      drawingCtx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    if (tempCtx) {
+      tempCtx.clearRect(0, 0, tempCanvas.width, tempCanvas.height);
+    }
+  }
+
+  function clearDrawing() {
+    clearCanvas();
+    if (peerId) {
+      sendSignal(peerId, 'clear-draw', {});
+    }
+    showToast('드로잉이 지워졌습니다', 'info');
+  }
+
+  function setTool(tool) {
+    currentTool = tool;
+    document.querySelectorAll('.drawing-tool').forEach(function(el) {
+      el.classList.remove('bg-emerald-500');
+      if (el.dataset.tool === tool) {
+        el.classList.add('bg-emerald-500');
+      }
+    });
+  }
+
+  function setColor(color) {
+    drawColor = color;
+    document.querySelectorAll('.color-btn').forEach(function(el) {
+      el.classList.remove('border-white');
+      el.classList.add('border-transparent');
+      if (el.dataset.color === color) {
+        el.classList.remove('border-transparent');
+        el.classList.add('border-white');
+      }
+    });
+  }
+
+  function setSize(size) {
+    drawSize = parseInt(size);
+    document.querySelectorAll('.size-btn').forEach(function(el) {
+      el.classList.remove('bg-gray-600');
+      if (parseInt(el.dataset.size) === drawSize) {
+        el.classList.add('bg-gray-600');
+      }
+    });
+  }
+
+  // 드로잉 도구 이벤트 리스너
+  document.querySelectorAll('.drawing-tool').forEach(function(el) {
+    el.addEventListener('click', function() {
+      setTool(this.dataset.tool);
+    });
+  });
+
+  document.querySelectorAll('.color-btn').forEach(function(el) {
+    el.addEventListener('click', function() {
+      setColor(this.dataset.color);
+    });
+  });
+
+  document.querySelectorAll('.size-btn').forEach(function(el) {
+    el.addEventListener('click', function() {
+      setSize(this.dataset.size);
+    });
+  });
+
+  var btnDraw = document.getElementById('btn-draw');
+  if (btnDraw) {
+    btnDraw.addEventListener('click', toggleDrawingMode);
+  }
+
+  var btnClearDrawing = document.getElementById('btn-clear-drawing');
+  if (btnClearDrawing) {
+    btnClearDrawing.addEventListener('click', clearDrawing);
+  }
+
+  // 키보드 단축키
+  document.addEventListener('keydown', function(e) {
+    // 입력 필드에서는 단축키 무시
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+    switch (e.key.toLowerCase()) {
+      case 's':
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          captureScreenshot();
+        }
+        break;
+      case 'r':
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          toggleRecording();
+        }
+        break;
+      case 'f':
+        toggleFullscreen();
+        break;
+      case 'c':
+        toggleChat();
+        break;
+      case 'd':
+        toggleDrawingMode();
+        break;
+      case 'm':
+        if (IS_SHARER) {
+          toggleMic();
+        } else {
+          toggleSound();
+        }
+        break;
+      case 'p':
+        if (!IS_SHARER) {
+          togglePiP();
+        }
+        break;
+      case '+':
+      case '=':
+        if (!IS_SHARER) zoomIn();
+        break;
+      case '-':
+        if (!IS_SHARER) zoomOut();
+        break;
+      case '0':
+        if (!IS_SHARER) resetZoom();
+        break;
+      case 'escape':
+        if (document.fullscreenElement) {
+          document.exitFullscreen();
+        }
+        break;
+    }
+  });
 
   // 페이지 종료 시 정리
   window.addEventListener('beforeunload', function() {
@@ -708,5 +2128,6 @@
 
   // 전역 함수
   window.sendReaction = sendReaction;
+  window.setQuality = setQuality;
 })();
 </script>

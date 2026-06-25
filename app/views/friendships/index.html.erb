@@ -29,11 +29,11 @@
             <div class="bg-gray-900 rounded-xl p-4 flex items-center justify-between border border-gray-800" id="pending-request-<%= friendship.id %>">
               <div class="flex items-center space-x-4">
                 <div class="w-12 h-12 rounded-full overflow-hidden bg-gray-700 border-2 <%= friendship.requester.avatar_border_color %>">
-                  <img src="<%= friendship.requester.avatar_url %>" alt="<%= friendship.requester.name %>" class="w-full h-full object-cover grayscale">
+                  <img src="<%= friendship.requester.avatar_url %>" alt="<%= friendship.requester.display_name(current_user) %>" class="w-full h-full object-cover grayscale">
                 </div>
                 <div>
-                  <p class="font-medium text-white"><%= friendship.requester.name %></p>
-                  <p class="text-sm text-gray-400"><%= friendship.requester.email %></p>
+                  <p class="font-medium text-white"><%= friendship.requester.display_name(current_user) %></p>
+                  <p class="text-sm text-gray-400">@<%= friendship.requester.nickname || friendship.requester.email %></p>
                 </div>
               </div>
               <div class="flex space-x-2">
@@ -64,11 +64,11 @@
             <div class="bg-gray-900 rounded-xl p-4 flex items-center justify-between border border-gray-800">
               <div class="flex items-center space-x-4">
                 <div class="w-12 h-12 rounded-full overflow-hidden bg-gray-700 border-2 border-gray-600">
-                  <img src="<%= friendship.receiver.avatar_url %>" alt="<%= friendship.receiver.name %>" class="w-full h-full object-cover grayscale">
+                  <img src="<%= friendship.receiver.avatar_url %>" alt="<%= friendship.receiver.display_name(current_user) %>" class="w-full h-full object-cover grayscale">
                 </div>
                 <div>
-                  <p class="font-medium text-white"><%= friendship.receiver.name %></p>
-                  <p class="text-sm text-gray-400"><%= friendship.receiver.email %></p>
+                  <p class="font-medium text-white"><%= friendship.receiver.display_name(current_user) %></p>
+                  <p class="text-sm text-gray-400">@<%= friendship.receiver.nickname || friendship.receiver.email %></p>
                 </div>
               </div>
               <span class="px-3 py-1 bg-gray-800 text-gray-400 rounded-full text-sm">대기 중</span>
@@ -92,15 +92,16 @@
               <div class="flex items-center space-x-4">
                 <div class="relative">
                   <div class="w-12 h-12 rounded-full overflow-hidden bg-gray-700 border-2 <%= friend.avatar_border_color %>">
-                    <img src="<%= friend.avatar_url %>" alt="<%= friend.name %>" class="w-full h-full object-cover grayscale">
+                    <img src="<%= friend.avatar_url %>" alt="<%= friend.display_name(current_user) %>" class="w-full h-full object-cover grayscale">
                   </div>
                   <% if friend.currently_online? %>
                     <span class="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 rounded-full border-2 border-gray-900"></span>
                   <% end %>
                 </div>
                 <div>
-                  <p class="font-medium text-white"><%= friend.name %></p>
+                  <p class="font-medium text-white"><%= friend.display_name(current_user) %></p>
                   <p class="text-sm text-gray-400">
+                    @<%= friend.nickname %> ·
                     <% if friend.currently_online? %>
                       <span class="text-emerald-400">온라인</span>
                     <% else %>
@@ -124,7 +125,7 @@
                   </a>
                 <% end %>
                 <!-- 친구 삭제 버튼 -->
-                <button onclick="deleteFriend(<%= friend.id %>, '<%= friend.name %>')" class="p-2 bg-gray-700 text-gray-400 rounded-lg hover:bg-red-600 hover:text-white transition-all" title="친구 삭제">
+                <button onclick="deleteFriend(<%= friend.id %>, '<%= friend.display_name(current_user) %>')" class="p-2 bg-gray-700 text-gray-400 rounded-lg hover:bg-red-600 hover:text-white transition-all" title="친구 삭제">
                   <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                   </svg>
@@ -161,7 +162,7 @@
     </div>
     <div class="p-6">
       <div class="relative mb-4">
-        <input type="text" id="search-input" placeholder="이름 또는 이메일로 검색..." class="w-full px-4 py-3 bg-gray-800 text-white rounded-lg border border-gray-700 focus:border-white focus:outline-none" autocomplete="off">
+        <input type="text" id="search-input" placeholder="닉네임 또는 이메일로 검색..." class="w-full px-4 py-3 bg-gray-800 text-white rounded-lg border border-gray-700 focus:border-white focus:outline-none" autocomplete="off">
         <svg class="w-5 h-5 text-gray-500 absolute right-4 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
         </svg>
@@ -253,7 +254,7 @@
               <img src="${user.avatar_url}" alt="${user.name}" class="w-10 h-10 rounded-full object-cover grayscale">
               <div>
                 <p class="font-medium text-white">${user.name}</p>
-                <p class="text-sm text-gray-400">${user.email}</p>
+                <p class="text-sm text-gray-400">@${user.nickname || user.email}</p>
               </div>
             </div>
             ${actionButton}
@@ -360,7 +361,7 @@
   // Pusher 실시간 알림
   if (PUSHER_KEY) {
     const pusher = new Pusher(PUSHER_KEY, { cluster: PUSHER_CLUSTER });
-    const channel = pusher.subscribe(`friend-notifications-${CURRENT_USER_ID}`);
+    const channel = pusher.subscribe(`private-friend-notifications-${CURRENT_USER_ID}`);
 
     channel.bind('friend-request', function(data) {
       // 친구 요청을 받으면 페이지 새로고침 또는 UI 업데이트

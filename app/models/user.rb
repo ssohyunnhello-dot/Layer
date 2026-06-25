@@ -1,8 +1,21 @@
 class User < ApplicationRecord
   has_secure_password
 
+  # 상수
+  MAX_FAILED_LOGIN_ATTEMPTS = 5
+  ACCOUNT_LOCK_DURATION = 30.minutes
+  PASSWORD_MIN_LENGTH = 8
+
+  # 이메일 검증 정규식 (도메인 필수, TLD 포함)
+  STRICT_EMAIL_REGEX = /\A[\w+\-.]+@[a-z\d\-]+(\.[a-z\d\-]+)*\.[a-z]{2,}\z/i
+
   # 온라인 상태
   enum :online_status, { offline: 0, online: 1, away: 2, busy: 3 }
+
+  # 관리자 여부 확인
+  def admin?
+    admin == true
+  end
 
   # 친구 관계
   has_many :sent_friend_requests, class_name: "Friendship", foreign_key: :requester_id, dependent: :destroy
@@ -12,12 +25,89 @@ class User < ApplicationRecord
   has_many :sent_messages, class_name: "Message", foreign_key: :sender_id, dependent: :destroy
   has_many :received_messages, class_name: "Message", foreign_key: :receiver_id, dependent: :destroy
 
+  # 푸시 알림 구독
+  has_many :push_subscriptions, dependent: :destroy
+
+  # 차단
+  has_many :blocks, class_name: "UserBlock", foreign_key: :blocker_id, dependent: :destroy
+  has_many :blocked_users, through: :blocks, source: :blocked
+  has_many :blocked_by_records, class_name: "UserBlock", foreign_key: :blocked_id, dependent: :destroy
+  has_many :blocked_by_users, through: :blocked_by_records, source: :blocker
+
+  # 서버 멤버십
+  has_many :server_members, dependent: :destroy
+  has_many :servers, through: :server_members
+  has_many :owned_servers, class_name: "Server", foreign_key: :owner_id, dependent: :destroy
+
+  # username alias (코드 호환성을 위해)
+  alias_attribute :username, :name
+
   # Validations
-  validates :email, presence: true, uniqueness: true, format: { with: URI::MailTo::EMAIL_REGEXP }
+  validates :email, presence: true,
+                    uniqueness: { case_sensitive: false },
+                    format: { with: STRICT_EMAIL_REGEX, message: "올바른 이메일 형식이 아닙니다 (예: user@example.com)" }
   validates :name, presence: true, length: { minimum: 2, maximum: 50 }
-  validates :password, presence: true, length: { minimum: 6 }, on: :create
+  validates :password, presence: true,
+                       length: { minimum: PASSWORD_MIN_LENGTH, message: "은(는) 최소 #{PASSWORD_MIN_LENGTH}자 이상이어야 합니다" },
+                       on: :create
+  validates :password, length: { minimum: PASSWORD_MIN_LENGTH, message: "은(는) 최소 #{PASSWORD_MIN_LENGTH}자 이상이어야 합니다" },
+                       allow_nil: true,
+                       on: :update
+  validate :password_complexity, if: -> { password.present? }
   validates :status_message, length: { maximum: 100 }, allow_blank: true
   validates :bio, length: { maximum: 500 }, allow_blank: true
+  validates :nickname, presence: { message: "은(는) 필수입니다" }, on: :create
+  validates :nickname, length: { minimum: 2, maximum: 30, message: "은(는) 2자 이상 30자 이하이어야 합니다" },
+                       uniqueness: { case_sensitive: false, message: "은(는) 이미 사용 중입니다" },
+                       format: { with: /\A[a-zA-Z0-9가-힣_]+\z/, message: "은(는) 영문, 숫자, 한글, 밑줄(_)만 사용할 수 있습니다" },
+                       allow_blank: true, unless: :nickname_was_set?
+
+  # 닉네임이 이미 설정되어 있었는지 확인
+  def nickname_was_set?
+    nickname.present? && (new_record? || nickname_was.present?)
+  end
+
+  # 비밀번호 복잡성 검증
+  def password_complexity
+    return if password.blank?
+
+    errors.add(:password, "은(는) 영문자를 포함해야 합니다") unless password.match?(/[a-zA-Z]/)
+    errors.add(:password, "은(는) 숫자를 포함해야 합니다") unless password.match?(/\d/)
+  end
+
+  # 계정 잠금 여부 확인
+  def locked?
+    locked_at.present? && locked_at > ACCOUNT_LOCK_DURATION.ago
+  end
+
+  # 계정 잠금 남은 시간 (분)
+  def lock_remaining_minutes
+    return 0 unless locked?
+    ((locked_at + ACCOUNT_LOCK_DURATION - Time.current) / 60).ceil
+  end
+
+  # 로그인 실패 기록
+  def record_failed_login!
+    increment!(:failed_login_attempts)
+    update_column(:last_failed_login_at, Time.current)
+
+    # 최대 실패 횟수 초과 시 계정 잠금
+    if failed_login_attempts >= MAX_FAILED_LOGIN_ATTEMPTS
+      update_column(:locked_at, Time.current)
+    end
+  end
+
+  # 로그인 성공 시 실패 횟수 초기화
+  def reset_failed_login_attempts!
+    update_columns(failed_login_attempts: 0, locked_at: nil, last_failed_login_at: nil)
+  end
+
+  # 계정 잠금 해제 (시간 경과 후 자동 호출)
+  def unlock_if_expired!
+    if locked_at.present? && locked_at <= ACCOUNT_LOCK_DURATION.ago
+      update_columns(failed_login_attempts: 0, locked_at: nil)
+    end
+  end
 
   # 온라인 상태 업데이트
   def update_online_status(status)
@@ -49,6 +139,22 @@ class User < ApplicationRecord
   # 마지막 접속 시간 업데이트 (구버전 호환)
   def touch_last_seen
     touch_last_seen!
+  end
+
+  # 표시할 이름 (다른 사용자에게는 닉네임만 보여줌)
+  def display_name(viewer = nil)
+    # 본인이 보는 경우 본명도 표시
+    if viewer && viewer.id == id
+      nickname.presence || name
+    else
+      # 다른 사용자가 보는 경우 닉네임만 표시
+      nickname.presence || "익명"
+    end
+  end
+
+  # 본명 (본인만 볼 수 있음)
+  def real_name
+    name
   end
 
   # 프로필 사진 URL (기본 아바타 또는 업로드된 이미지)
@@ -162,5 +268,54 @@ class User < ApplicationRecord
   # 특정 사용자로부터 온 읽지 않은 메시지 수
   def unread_from(user)
     received_messages.where(sender: user).unread.count
+  end
+
+  # 차단 여부 확인
+  def blocked?(user)
+    return false if user.nil?
+    UserBlock.between(self, user).exists?
+  end
+
+  # 사용자 차단
+  def block!(user)
+    return false if user.nil? || user.id == id
+    blocks.find_or_create_by!(blocked: user)
+    # 기존 친구 관계 삭제
+    Friendship.where("(requester_id = ? AND receiver_id = ?) OR (requester_id = ? AND receiver_id = ?)",
+                     id, user.id, user.id, id).destroy_all
+    true
+  end
+
+  # 차단 해제
+  def unblock!(user)
+    return false if user.nil?
+    blocks.where(blocked: user).destroy_all
+    true
+  end
+
+  # 수락된 친구 목록 (캐싱)
+  def cached_friends
+    Rails.cache.fetch("user_#{id}_friends", expires_in: 1.minute) do
+      friends.to_a
+    end
+  end
+
+  # 감정 상태 이모지 목록
+  MOOD_EMOJIS = %w[😊 😢 😡 😴 🤔 😎 🥳 😍 🤒 💪 📚 🎮 🎵 ☕ 🍕 🏃 💼 🎉 😌 🔥]
+
+  # 감정 상태 업데이트
+  def update_mood!(emoji)
+    return false unless MOOD_EMOJIS.include?(emoji) || emoji.blank?
+    update(mood_emoji: emoji.presence, mood_updated_at: Time.current)
+  end
+
+  # 감정 상태가 최근인지 (24시간 이내)
+  def mood_recent?
+    mood_emoji.present? && mood_updated_at.present? && mood_updated_at > 24.hours.ago
+  end
+
+  # 표시할 감정 상태 (24시간 이내만)
+  def display_mood
+    mood_recent? ? mood_emoji : nil
   end
 end

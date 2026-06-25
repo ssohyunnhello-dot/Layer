@@ -38,18 +38,48 @@
             <p id="call-duration" class="text-sm text-gray-400">00:00</p>
           </div>
         </div>
-        <div id="peer-info" class="flex items-center space-x-2 hidden">
-          <div class="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center">
-            <span id="peer-initial" class="text-white font-bold text-sm"></span>
+        <div class="flex items-center space-x-3">
+          <div id="peer-info" class="flex items-center space-x-2 hidden">
+            <div class="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center">
+              <span id="peer-initial" class="text-white font-bold text-sm"></span>
+            </div>
+            <span id="peer-name" class="text-white font-medium"></span>
           </div>
-          <span id="peer-name" class="text-white font-medium"></span>
+          <!-- 상단 끊기 버튼 -->
+          <button id="btn-hangup-top" class="flex items-center space-x-2 px-4 py-2 bg-red-500 hover:bg-red-600 text-white font-bold rounded-full transition-all duration-200 shadow-lg">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 8l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M5 3a2 2 0 00-2 2v1c0 8.284 6.716 15 15 15h1a2 2 0 002-2v-3.28a1 1 0 00-.684-.948l-4.493-1.498a1 1 0 00-1.21.502l-1.13 2.257a11.042 11.042 0 01-5.516-5.517l2.257-1.128a1 1 0 00.502-1.21L9.228 3.683A1 1 0 008.279 3H5z"/>
+            </svg>
+            <span>끊기</span>
+          </button>
         </div>
+      </div>
+    </div>
+
+    <!-- 이모지 반응 표시 영역 -->
+    <div id="reaction-container" class="absolute inset-0 pointer-events-none overflow-hidden z-10"></div>
+
+    <!-- 녹화 상태 표시 -->
+    <div id="recording-indicator" class="absolute top-20 left-4 hidden z-30">
+      <div class="flex items-center space-x-2 bg-red-500/90 text-white px-4 py-2 rounded-full">
+        <div class="w-3 h-3 bg-white rounded-full animate-pulse"></div>
+        <span class="font-medium">녹화 중</span>
+        <span id="recording-time" class="font-mono">00:00</span>
       </div>
     </div>
 
     <!-- 하단 컨트롤 바 -->
     <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-6 z-20">
       <div class="flex items-center justify-center space-x-4">
+        <!-- 이모지 반응 버튼들 -->
+        <div class="flex items-center space-x-1 mr-2 bg-gray-800/80 rounded-full px-2 py-1">
+          <button onclick="sendReaction('👍')" class="p-2 hover:bg-gray-700 rounded-full transition-colors text-lg" title="좋아요">👍</button>
+          <button onclick="sendReaction('❤️')" class="p-2 hover:bg-gray-700 rounded-full transition-colors text-lg" title="하트">❤️</button>
+          <button onclick="sendReaction('😂')" class="p-2 hover:bg-gray-700 rounded-full transition-colors text-lg" title="웃음">😂</button>
+          <button onclick="sendReaction('👏')" class="p-2 hover:bg-gray-700 rounded-full transition-colors text-lg" title="박수">👏</button>
+          <button onclick="sendReaction('🔥')" class="p-2 hover:bg-gray-700 rounded-full transition-colors text-lg" title="불">🔥</button>
+        </div>
+
         <!-- 마이크 토글 -->
         <button id="btn-mic" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200 group" title="마이크">
           <svg id="mic-on-icon" class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -85,6 +115,17 @@
           </svg>
         </button>
 
+        <!-- 녹화 버튼 -->
+        <button id="btn-record" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200 group" title="녹화">
+          <svg id="record-icon" class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" stroke-width="2"/>
+            <circle cx="12" cy="12" r="3" fill="currentColor"/>
+          </svg>
+          <svg id="stop-record-icon" class="w-6 h-6 text-red-400 hidden" fill="currentColor" viewBox="0 0 24 24">
+            <rect x="6" y="6" width="12" height="12" rx="2"/>
+          </svg>
+        </button>
+
         <!-- 전체 화면 -->
         <button id="btn-fullscreen" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200 group" title="전체 화면">
           <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -116,11 +157,38 @@
   var peerId = null;
   var peerName = null;
 
+  // 녹화 관련 변수
+  var mediaRecorder = null;
+  var recordedChunks = [];
+  var isRecording = false;
+  var recordingStartTime = null;
+  var recordingInterval = null;
+
   var iceServers = {
     iceServers: [
       { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'stun:stun1.l.google.com:19302' }
-    ]
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun2.l.google.com:19302' },
+      { urls: 'stun:stun3.l.google.com:19302' },
+      { urls: 'stun:stun4.l.google.com:19302' },
+      // 무료 TURN 서버 (OpenRelay)
+      {
+        urls: 'turn:openrelay.metered.ca:80',
+        username: 'openrelayproject',
+        credential: 'openrelayproject'
+      },
+      {
+        urls: 'turn:openrelay.metered.ca:443',
+        username: 'openrelayproject',
+        credential: 'openrelayproject'
+      },
+      {
+        urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+        username: 'openrelayproject',
+        credential: 'openrelayproject'
+      }
+    ],
+    iceCandidatePoolSize: 10
   };
 
   // 기존 Pusher 정리
@@ -455,18 +523,167 @@
     setTimeout(function() { toast.remove(); }, 3000);
   }
 
+  // ========== 이모지 리액션 ==========
+  function sendReaction(emoji) {
+    if (!peerId) return;
+    sendSignal(peerId, 'reaction', { emoji: emoji, sender: CURRENT_USER_NAME });
+    showReaction(emoji);
+  }
+
+  function showReaction(emoji) {
+    var container = document.getElementById('reaction-container');
+    var reactionEl = document.createElement('div');
+    reactionEl.className = 'absolute text-6xl';
+    reactionEl.style.left = (20 + Math.random() * 60) + '%';
+    reactionEl.style.bottom = '30%';
+    reactionEl.textContent = emoji;
+    container.appendChild(reactionEl);
+
+    setTimeout(function() {
+      reactionEl.style.transition = 'all 1s ease-out';
+      reactionEl.style.opacity = '0';
+      reactionEl.style.transform = 'translateY(-100px)';
+    }, 300);
+    setTimeout(function() {
+      reactionEl.remove();
+    }, 1300);
+  }
+
+  // ========== 녹화 기능 ==========
+  function toggleRecording() {
+    if (!isRecording) {
+      startRecording();
+    } else {
+      stopRecording();
+    }
+  }
+
+  function startRecording() {
+    var video = document.getElementById('remote-video');
+    if (!video || !video.srcObject) {
+      showToast('녹화할 영상이 없습니다', 'warning');
+      return;
+    }
+
+    try {
+      recordedChunks = [];
+
+      // 원격 비디오와 로컬 오디오를 합침
+      var audioContext = new AudioContext();
+      var destination = audioContext.createMediaStreamDestination();
+
+      // 원격 오디오 추가
+      if (remoteStream) {
+        var remoteAudio = remoteStream.getAudioTracks()[0];
+        if (remoteAudio) {
+          var remoteSource = audioContext.createMediaStreamSource(new MediaStream([remoteAudio]));
+          remoteSource.connect(destination);
+        }
+      }
+
+      // 로컬 오디오 추가
+      if (localStream) {
+        var localAudio = localStream.getAudioTracks()[0];
+        if (localAudio) {
+          var localSource = audioContext.createMediaStreamSource(new MediaStream([localAudio]));
+          localSource.connect(destination);
+        }
+      }
+
+      // 비디오 + 오디오 합성
+      var combinedStream = new MediaStream([
+        ...video.srcObject.getVideoTracks(),
+        ...destination.stream.getAudioTracks()
+      ]);
+
+      var options = { mimeType: 'video/webm;codecs=vp9' };
+      if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+        options = { mimeType: 'video/webm;codecs=vp8' };
+        if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+          options = { mimeType: 'video/webm' };
+        }
+      }
+
+      mediaRecorder = new MediaRecorder(combinedStream, options);
+
+      mediaRecorder.ondataavailable = function(event) {
+        if (event.data && event.data.size > 0) {
+          recordedChunks.push(event.data);
+        }
+      };
+
+      mediaRecorder.onstop = function() {
+        var blob = new Blob(recordedChunks, { type: 'video/webm' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'video_call_' + new Date().toISOString().slice(0, 19).replace(/[:-]/g, '') + '.webm';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('녹화가 저장되었습니다', 'success');
+      };
+
+      mediaRecorder.start(1000);
+      isRecording = true;
+      recordingStartTime = Date.now();
+
+      document.getElementById('record-icon').classList.add('hidden');
+      document.getElementById('stop-record-icon').classList.remove('hidden');
+      document.getElementById('btn-record').classList.add('bg-red-500');
+      document.getElementById('btn-record').classList.remove('bg-gray-700');
+      document.getElementById('recording-indicator').classList.remove('hidden');
+
+      recordingInterval = setInterval(function() {
+        var elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
+        var minutes = Math.floor(elapsed / 60).toString().padStart(2, '0');
+        var seconds = (elapsed % 60).toString().padStart(2, '0');
+        document.getElementById('recording-time').textContent = minutes + ':' + seconds;
+      }, 1000);
+
+      showToast('녹화가 시작되었습니다', 'info');
+    } catch (err) {
+      console.error('[Video] Recording failed:', err);
+      showToast('녹화를 시작할 수 없습니다', 'error');
+    }
+  }
+
+  function stopRecording() {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      mediaRecorder.stop();
+    }
+    isRecording = false;
+
+    if (recordingInterval) {
+      clearInterval(recordingInterval);
+      recordingInterval = null;
+    }
+
+    document.getElementById('record-icon').classList.remove('hidden');
+    document.getElementById('stop-record-icon').classList.add('hidden');
+    document.getElementById('btn-record').classList.remove('bg-red-500');
+    document.getElementById('btn-record').classList.add('bg-gray-700');
+    document.getElementById('recording-indicator').classList.add('hidden');
+  }
+
   // 이벤트 리스너
   document.getElementById('btn-mic').addEventListener('click', toggleMic);
   document.getElementById('btn-camera').addEventListener('click', toggleCamera);
   document.getElementById('btn-hangup').addEventListener('click', hangup);
+  document.getElementById('btn-hangup-top').addEventListener('click', hangup);
   document.getElementById('btn-screen').addEventListener('click', toggleScreenShare);
   document.getElementById('btn-fullscreen').addEventListener('click', toggleFullscreen);
+  document.getElementById('btn-record').addEventListener('click', toggleRecording);
+
+  // 전역 함수
+  window.sendReaction = sendReaction;
 
   // Pusher 초기화
   if (PUSHER_KEY && typeof Pusher !== 'undefined') {
     window.videoRoomPusher = new Pusher(PUSHER_KEY, { cluster: PUSHER_CLUSTER });
 
-    var notificationChannel = window.videoRoomPusher.subscribe('video-notifications-' + CURRENT_USER_ID);
+    var notificationChannel = window.videoRoomPusher.subscribe('private-video-notifications-' + CURRENT_USER_ID);
 
     notificationChannel.bind('webrtc-video-offer', function(data) {
       console.log('[Video] Received offer from:', data.sender_id);
@@ -490,6 +707,11 @@
       setTimeout(function() {
         window.location.href = '/video';
       }, 2000);
+    });
+
+    // 이모지 리액션 수신
+    notificationChannel.bind('webrtc-video-reaction', function(data) {
+      showReaction(data.data.emoji);
     });
   }
 

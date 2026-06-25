@@ -35,29 +35,43 @@
     <div id="room-list" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <% if @rooms.any? %>
         <% @rooms.each do |room| %>
-          <a href="<%= voice_room_path(room.id) %>"
-             class="group block bg-gray-900 hover:bg-gray-800 rounded-2xl border border-gray-800 hover:border-emerald-500/50 p-6 transition-all duration-300 hover:scale-[1.02] hover:shadow-xl hover:shadow-emerald-500/10">
-            <div class="flex items-center space-x-4">
-              <div class="w-14 h-14 bg-gray-800 group-hover:bg-emerald-500 rounded-xl flex items-center justify-center transition-colors duration-300">
-                <svg class="w-7 h-7 text-gray-400 group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <%= raw room.icon_svg %>
+          <div class="group relative bg-gray-900 hover:bg-gray-800 rounded-2xl border border-gray-800 hover:border-emerald-500/50 p-6 transition-all duration-300 hover:scale-[1.02] hover:shadow-xl hover:shadow-emerald-500/10">
+            <% if room.host_id == current_user.id %>
+              <div class="absolute top-2 left-2 px-2 py-1 bg-emerald-500/20 text-emerald-400 text-xs font-medium rounded-full border border-emerald-500/30">
+                내 방
+              </div>
+            <% end %>
+            <a href="<%= voice_room_path(room.id) %>" class="block">
+              <div class="flex items-center space-x-4">
+                <div class="w-14 h-14 bg-gray-800 group-hover:bg-emerald-500 rounded-xl flex items-center justify-center transition-colors duration-300">
+                  <svg class="w-7 h-7 text-gray-400 group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <%= raw room.icon_svg %>
+                  </svg>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <h3 class="text-lg font-bold text-white group-hover:text-emerald-400 transition-colors truncate">
+                    <%= room.name %>
+                  </h3>
+                  <p class="text-sm text-gray-500 truncate">
+                    <%= room.description.presence || "#{room.host.name}님의 대화방" %>
+                  </p>
+                </div>
+                <div class="flex items-center space-x-2">
+                  <svg class="w-5 h-5 text-gray-600 group-hover:text-emerald-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                  </svg>
+                </div>
+              </div>
+            </a>
+            <% if room.host_id == current_user.id %>
+              <button onclick="deleteVoiceRoom(<%= room.id %>, event)" class="absolute top-2 right-2 flex items-center space-x-1 px-3 py-1.5 bg-red-500/20 hover:bg-red-500 text-red-400 hover:text-white rounded-lg transition-all border border-red-500/30 hover:border-red-500" title="방 삭제">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                 </svg>
-              </div>
-              <div class="flex-1 min-w-0">
-                <h3 class="text-lg font-bold text-white group-hover:text-emerald-400 transition-colors truncate">
-                  <%= room.name %>
-                </h3>
-                <p class="text-sm text-gray-500 truncate">
-                  <%= room.description.presence || "#{room.host.name}님의 대화방" %>
-                </p>
-              </div>
-              <div class="flex items-center space-x-2">
-                <svg class="w-5 h-5 text-gray-600 group-hover:text-emerald-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
-                </svg>
-              </div>
-            </div>
-          </a>
+                <span class="text-xs font-medium">삭제</span>
+              </button>
+            <% end %>
+          </div>
         <% end %>
       <% else %>
         <div class="col-span-2 text-center py-16">
@@ -226,9 +240,37 @@
     });
   }
 
+  function deleteVoiceRoom(roomId, event) {
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (!confirm('정말 이 대화방을 삭제하시겠습니까?')) return;
+
+    var csrfToken = document.querySelector('meta[name="csrf-token"]');
+    csrfToken = csrfToken ? csrfToken.getAttribute('content') : '';
+
+    fetch('/voice/rooms/' + roomId, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken }
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+      if (data.success) {
+        window.location.reload();
+      } else {
+        alert(data.error || '삭제에 실패했습니다');
+      }
+    })
+    .catch(function(err) {
+      console.error('Failed to delete room:', err);
+      alert('삭제 중 오류가 발생했습니다');
+    });
+  }
+
   window.showCreateRoomModal = showCreateRoomModal;
   window.hideCreateRoomModal = hideCreateRoomModal;
   window.selectIcon = selectIcon;
+  window.deleteVoiceRoom = deleteVoiceRoom;
   window.createRoom = createRoom;
 })();
 </script>

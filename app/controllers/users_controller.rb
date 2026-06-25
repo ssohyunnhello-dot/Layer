@@ -3,7 +3,12 @@ class UsersController < ApplicationController
     @user = User.new(user_params)
 
     if @user.save
+      # Session Fixation 방지: 회원가입 후 세션 초기화
+      reset_session
+
       session[:user_id] = @user.id
+      cookies.signed[:user_id] = @user.id  # ActionCable 인증용
+      @user.go_online!  # 온라인 상태로 변경
       redirect_to main_path, notice: "회원가입이 완료되었습니다. 환영합니다!"
     else
       flash[:alert] = @user.errors.full_messages.join(", ")
@@ -14,6 +19,6 @@ class UsersController < ApplicationController
   private
 
   def user_params
-    params.require(:user).permit(:name, :email, :password, :password_confirmation)
+    params.require(:user).permit(:name, :nickname, :email, :password, :password_confirmation)
   end
 end

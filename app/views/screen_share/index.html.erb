@@ -1,48 +1,222 @@
 <div class="min-h-[calc(100vh-140px)] bg-black">
-  <!-- 헤더 섹션 -->
+  <!-- 히어로 섹션 -->
   <div class="relative overflow-hidden">
+    <div class="absolute inset-0 bg-gradient-to-br from-purple-600/10 to-pink-600/10"></div>
+    <div class="absolute top-0 left-1/4 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl"></div>
+    <div class="absolute bottom-0 right-1/4 w-96 h-96 bg-pink-500/10 rounded-full blur-3xl"></div>
+
     <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <div class="text-center">
-        <div class="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-2xl mb-6">
-          <svg class="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div class="inline-flex items-center justify-center w-24 h-24 bg-gradient-to-br from-purple-500 to-pink-600 rounded-3xl mb-6 shadow-2xl shadow-purple-500/30">
+          <svg class="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
           </svg>
         </div>
         <h1 class="text-4xl md:text-5xl font-bold text-white mb-4">
-          Screen Share
+          화면 공유
         </h1>
-        <p class="text-lg text-gray-400">친구에게 화면을 공유하세요!</p>
+        <p class="text-lg text-gray-400 max-w-2xl mx-auto mb-8">
+          방에 참여하거나 직접 만들어서 친구들과 화면을 공유하세요
+        </p>
+
+        <!-- 방 만들기 버튼 -->
+        <button onclick="showCreateRoomModal()" class="inline-flex items-center px-6 py-3 bg-purple-500 hover:bg-purple-400 text-white rounded-xl transition-all font-medium shadow-lg shadow-purple-500/30 hover:scale-105">
+          <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
+          </svg>
+          방 만들기
+        </button>
       </div>
     </div>
   </div>
 
-  <!-- 친구 목록 -->
+  <!-- 방 목록 -->
   <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <h2 class="text-xl font-bold text-white mb-4 flex items-center">
+      <svg class="w-6 h-6 mr-2 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+      </svg>
+      화면 공유 방
+    </h2>
+    <div id="room-list" class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
+      <% if @rooms.any? %>
+        <% @rooms.each do |room| %>
+          <div class="group relative bg-gray-900 hover:bg-gray-800 rounded-2xl border border-gray-800 hover:border-purple-500/50 p-6 transition-all duration-300 hover:scale-[1.02] hover:shadow-xl hover:shadow-purple-500/10">
+            <a href="<%= screen_share_room_path(room.id) %>" class="block">
+              <div class="flex items-center space-x-4">
+                <div class="w-14 h-14 bg-gray-800 group-hover:bg-purple-500 rounded-xl flex items-center justify-center transition-colors duration-300">
+                  <svg class="w-7 h-7 text-gray-400 group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <%= raw room.icon_svg %>
+                  </svg>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <h3 class="text-lg font-bold text-white group-hover:text-purple-400 transition-colors truncate">
+                    <%= room.name %>
+                  </h3>
+                  <p class="text-sm text-gray-500 truncate">
+                    <%= room.description.presence || "#{room.host.name}님의 방" %>
+                  </p>
+                </div>
+                <div class="flex items-center space-x-2">
+                  <svg class="w-5 h-5 text-gray-600 group-hover:text-purple-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                  </svg>
+                </div>
+              </div>
+            </a>
+            <% if room.host_id == current_user.id %>
+              <button onclick="deleteScreenShareRoom(<%= room.id %>, event)" class="absolute top-2 right-2 p-2 bg-red-500/20 hover:bg-red-500 text-red-400 hover:text-white rounded-lg transition-all opacity-0 group-hover:opacity-100" title="방 삭제">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                </svg>
+              </button>
+            <% end %>
+          </div>
+        <% end %>
+      <% else %>
+        <div class="col-span-2 text-center py-16">
+          <div class="w-20 h-20 bg-gray-800 rounded-full flex items-center justify-center mx-auto mb-4">
+            <svg class="w-10 h-10 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+            </svg>
+          </div>
+          <p class="text-white font-medium mb-2">아직 방이 없습니다</p>
+          <p class="text-gray-400 text-sm mb-6">첫 번째 화면 공유 방을 만들어보세요!</p>
+          <button onclick="showCreateRoomModal()" class="inline-flex items-center px-6 py-3 bg-purple-500 hover:bg-purple-400 text-white rounded-xl transition-colors font-medium">
+            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
+            </svg>
+            방 만들기
+          </button>
+        </div>
+      <% end %>
+    </div>
+
+    <!-- 구분선 -->
+    <div class="relative my-8">
+      <div class="absolute inset-0 flex items-center">
+        <div class="w-full border-t border-gray-800"></div>
+      </div>
+      <div class="relative flex justify-center">
+        <span class="px-4 bg-black text-gray-500 text-sm">또는 친구에게 직접 공유</span>
+      </div>
+    </div>
+
+    <!-- 친구 목록 -->
     <div class="bg-gray-900 rounded-2xl border border-gray-800 overflow-hidden">
       <div class="px-6 py-4 border-b border-gray-800">
         <h2 class="text-lg font-bold text-white flex items-center">
           <svg class="w-5 h-5 mr-2 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
           </svg>
-          화면을 공유할 친구 선택
+          1:1 화면 공유
         </h2>
       </div>
       <div id="friend-list" class="p-4">
         <div class="text-center py-8">
-          <div class="animate-spin w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full mx-auto"></div>
+          <div class="animate-spin w-8 h-8 border-2 border-purple-500 border-t-transparent rounded-full mx-auto"></div>
           <p class="text-gray-400 mt-3">친구 목록 불러오는 중...</p>
         </div>
       </div>
     </div>
 
-    <!-- 안내 -->
-    <div class="mt-8 text-center">
-      <div class="inline-flex items-center space-x-2 px-4 py-2 bg-gray-900 rounded-full border border-gray-800">
-        <svg class="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-        </svg>
-        <span class="text-sm text-gray-400">친구를 클릭하면 화면 공유 요청을 보낼 수 있습니다</span>
+    <!-- iOS 안내 -->
+    <div id="ios-notice" class="mt-6 hidden">
+      <div class="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-4">
+        <div class="flex items-start space-x-3">
+          <svg class="w-6 h-6 text-yellow-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+          </svg>
+          <div>
+            <h4 class="text-yellow-400 font-bold">iOS 화면 공유 제한</h4>
+            <p class="text-gray-400 text-sm mt-1">iPhone/iPad에서는 화면 공유가 지원되지 않습니다. PC 또는 Android에서 접속해주세요.</p>
+          </div>
+        </div>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- 방 생성 모달 -->
+<div id="create-room-modal" class="fixed inset-0 z-50 hidden">
+  <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" onclick="hideCreateRoomModal()"></div>
+  <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
+    <div class="bg-gray-900 rounded-2xl border border-gray-700 shadow-2xl p-6">
+      <div class="flex items-center justify-between mb-6">
+        <h3 class="text-xl font-bold text-white">새 화면 공유 방</h3>
+        <button onclick="hideCreateRoomModal()" class="p-2 hover:bg-gray-800 rounded-lg transition-colors">
+          <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <form id="create-room-form" onsubmit="createRoom(event)">
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm text-gray-400 mb-2">방 이름 *</label>
+            <input type="text" id="room-name" required maxlength="50" placeholder="예: 코딩 같이하기"
+                   class="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 transition-colors">
+          </div>
+
+          <div>
+            <label class="block text-sm text-gray-400 mb-2">설명 (선택)</label>
+            <input type="text" id="room-description" maxlength="200" placeholder="방에 대한 간단한 설명"
+                   class="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 transition-colors">
+          </div>
+
+          <div>
+            <label class="block text-sm text-gray-400 mb-2">아이콘</label>
+            <div class="grid grid-cols-4 gap-2" id="icon-selector">
+              <button type="button" onclick="selectIcon('screen')" class="icon-btn p-3 bg-gray-800 hover:bg-purple-500 rounded-xl transition-colors selected" data-icon="screen">
+                <svg class="w-6 h-6 text-gray-400 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                </svg>
+              </button>
+              <button type="button" onclick="selectIcon('presentation')" class="icon-btn p-3 bg-gray-800 hover:bg-purple-500 rounded-xl transition-colors" data-icon="presentation">
+                <svg class="w-6 h-6 text-gray-400 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/>
+                </svg>
+              </button>
+              <button type="button" onclick="selectIcon('coding')" class="icon-btn p-3 bg-gray-800 hover:bg-purple-500 rounded-xl transition-colors" data-icon="coding">
+                <svg class="w-6 h-6 text-gray-400 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/>
+                </svg>
+              </button>
+              <button type="button" onclick="selectIcon('gaming')" class="icon-btn p-3 bg-gray-800 hover:bg-purple-500 rounded-xl transition-colors" data-icon="gaming">
+                <svg class="w-6 h-6 text-gray-400 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/>
+                </svg>
+              </button>
+              <button type="button" onclick="selectIcon('work')" class="icon-btn p-3 bg-gray-800 hover:bg-purple-500 rounded-xl transition-colors" data-icon="work">
+                <svg class="w-6 h-6 text-gray-400 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                </svg>
+              </button>
+              <button type="button" onclick="selectIcon('study')" class="icon-btn p-3 bg-gray-800 hover:bg-purple-500 rounded-xl transition-colors" data-icon="study">
+                <svg class="w-6 h-6 text-gray-400 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                </svg>
+              </button>
+              <button type="button" onclick="selectIcon('coffee')" class="icon-btn p-3 bg-gray-800 hover:bg-purple-500 rounded-xl transition-colors" data-icon="coffee">
+                <svg class="w-6 h-6 text-gray-400 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 8h1a4 4 0 010 8h-1M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8zm4-4h8m-4 0v4"/>
+                </svg>
+              </button>
+              <button type="button" onclick="selectIcon('star')" class="icon-btn p-3 bg-gray-800 hover:bg-purple-500 rounded-xl transition-colors" data-icon="star">
+                <svg class="w-6 h-6 text-gray-400 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>
+                </svg>
+              </button>
+            </div>
+            <input type="hidden" id="room-icon" value="screen">
+          </div>
+
+          <button type="submit" class="w-full bg-purple-500 hover:bg-purple-400 text-white font-bold py-3 px-4 rounded-xl transition-colors">
+            방 만들기
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 </div>
@@ -53,7 +227,7 @@
   <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-full max-w-sm">
     <div class="bg-gray-900 rounded-3xl border border-gray-700 shadow-2xl overflow-hidden">
       <div class="p-8 text-center">
-        <div class="w-24 h-24 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-full mx-auto mb-4 flex items-center justify-center animate-pulse">
+        <div class="w-24 h-24 bg-gradient-to-br from-purple-500 to-pink-600 rounded-full mx-auto mb-4 flex items-center justify-center animate-pulse">
           <svg class="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
           </svg>
@@ -73,7 +247,7 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
             </svg>
-            <span>시청</span>
+            <span>참여</span>
           </button>
         </div>
       </div>
@@ -87,6 +261,7 @@
   var PUSHER_KEY = '<%= @pusher_key %>';
   var PUSHER_CLUSTER = '<%= @pusher_cluster %>';
   var CURRENT_USER_ID = <%= current_user&.id || 0 %>;
+  var selectedIcon = 'screen';
 
   var currentIncomingRequest = null;
   var shareTimerInterval = null;
@@ -95,6 +270,65 @@
   if (window.screenSharePusher) {
     window.screenSharePusher.disconnect();
     window.screenSharePusher = null;
+  }
+
+  // 방 생성 모달 표시/숨기기
+  function showCreateRoomModal() {
+    document.getElementById('create-room-modal').classList.remove('hidden');
+    document.body.classList.add('overflow-hidden');
+  }
+
+  function hideCreateRoomModal() {
+    document.getElementById('create-room-modal').classList.add('hidden');
+    document.body.classList.remove('overflow-hidden');
+  }
+
+  // 아이콘 선택
+  function selectIcon(icon) {
+    selectedIcon = icon;
+    document.getElementById('room-icon').value = icon;
+    document.querySelectorAll('.icon-btn').forEach(function(btn) {
+      btn.classList.remove('selected', 'bg-purple-500');
+      btn.classList.add('bg-gray-800');
+      btn.querySelector('svg').classList.remove('text-white');
+      btn.querySelector('svg').classList.add('text-gray-400');
+    });
+    var selectedBtn = document.querySelector('.icon-btn[data-icon="' + icon + '"]');
+    if (selectedBtn) {
+      selectedBtn.classList.add('selected', 'bg-purple-500');
+      selectedBtn.classList.remove('bg-gray-800');
+      selectedBtn.querySelector('svg').classList.add('text-white');
+      selectedBtn.querySelector('svg').classList.remove('text-gray-400');
+    }
+  }
+
+  // 방 생성
+  function createRoom(e) {
+    e.preventDefault();
+    var name = document.getElementById('room-name').value;
+    var description = document.getElementById('room-description').value;
+    var icon = document.getElementById('room-icon').value;
+
+    var csrfToken = document.querySelector('meta[name="csrf-token"]');
+    csrfToken = csrfToken ? csrfToken.getAttribute('content') : '';
+
+    fetch('/screen_share/rooms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      body: JSON.stringify({ name: name, description: description, icon: icon })
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+      if (data.success) {
+        window.location.href = '/screen_share/room/' + data.room.id;
+      } else {
+        alert(data.errors ? data.errors.join('\n') : '방 생성에 실패했습니다');
+      }
+    })
+    .catch(function(err) {
+      console.error('Failed to create room:', err);
+      alert('방 생성 중 오류가 발생했습니다');
+    });
   }
 
   // 친구 목록 로드
@@ -109,7 +343,7 @@
               var statusColor = user.online ? 'bg-green-500' : 'bg-gray-500';
               var statusText = user.online ? '온라인' : '오프라인';
               return '<button onclick="startScreenShare(' + user.id + ', \'' + escapeHtml(user.name) + '\')" ' +
-                'class="flex items-center space-x-4 p-4 bg-gray-800 hover:bg-gray-700 rounded-xl border border-gray-700 hover:border-emerald-500 transition-all duration-200 group text-left">' +
+                'class="flex items-center space-x-4 p-4 bg-gray-800 hover:bg-gray-700 rounded-xl border border-gray-700 hover:border-purple-500 transition-all duration-200 group text-left">' +
                 '<div class="relative">' +
                   '<div class="w-14 h-14 bg-gray-600 rounded-full flex items-center justify-center">' +
                     '<span class="text-xl font-bold text-white">' + escapeHtml(user.name.substring(0, 2).toUpperCase()) + '</span>' +
@@ -120,8 +354,8 @@
                   '<p class="font-semibold text-white truncate">' + escapeHtml(user.name) + '</p>' +
                   '<p class="text-sm text-gray-400">' + statusText + '</p>' +
                 '</div>' +
-                '<div class="p-2 bg-emerald-500/20 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity">' +
-                  '<svg class="w-6 h-6 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">' +
+                '<div class="p-2 bg-purple-500/20 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity">' +
+                  '<svg class="w-6 h-6 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">' +
                     '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>' +
                   '</svg>' +
                 '</div>' +
@@ -134,7 +368,7 @@
               '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>' +
             '</svg>' +
             '<p class="text-gray-400 mb-4">아직 친구가 없습니다</p>' +
-            '<a href="/friends" class="inline-flex items-center px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg transition-colors">' +
+            '<a href="/friends" class="inline-flex items-center px-4 py-2 bg-purple-500 hover:bg-purple-600 text-white rounded-lg transition-colors">' +
               '<svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">' +
                 '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>' +
               '</svg>' +
@@ -266,7 +500,7 @@
   if (PUSHER_KEY && typeof Pusher !== 'undefined') {
     window.screenSharePusher = new Pusher(PUSHER_KEY, { cluster: PUSHER_CLUSTER });
 
-    var notificationChannel = window.screenSharePusher.subscribe('screen-share-notifications-' + CURRENT_USER_ID);
+    var notificationChannel = window.screenSharePusher.subscribe('private-screen-share-notifications-' + CURRENT_USER_ID);
 
     notificationChannel.bind('incoming-screen-share', function(data) {
       console.log('[ScreenShare] Incoming share:', data);
@@ -287,7 +521,7 @@
   }
 
   function showToast(message, type) {
-    var bgColors = { success: '#059669', error: '#dc2626', warning: '#d97706', info: '#2563eb' };
+    var bgColors = { success: '#059669', error: '#dc2626', warning: '#d97706', info: '#7c3aed' };
     var container = document.getElementById('toast-container');
     if (!container) {
       container = document.createElement('div');
@@ -308,12 +542,66 @@
     return div.innerHTML;
   }
 
+  // iOS 감지 (iOS만 화면 공유 불가)
+  function isIOSDevice() {
+    return /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+           (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  // 화면 공유 지원 여부 확인
+  function isScreenShareSupported() {
+    return navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === 'function';
+  }
+
   // 초기화
   loadFriendList();
 
+  // iOS 안내 표시 (Android는 화면 공유 가능)
+  if (isIOSDevice() || !isScreenShareSupported()) {
+    document.getElementById('ios-notice').classList.remove('hidden');
+  }
+
+  // 방 삭제
+  function deleteScreenShareRoom(roomId, event) {
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (!confirm('정말 이 방을 삭제하시겠습니까?')) return;
+
+    var csrfToken = document.querySelector('meta[name="csrf-token"]');
+    csrfToken = csrfToken ? csrfToken.getAttribute('content') : '';
+
+    fetch('/screen_share/rooms/' + roomId, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken }
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+      if (data.success) {
+        window.location.reload();
+      } else {
+        alert(data.error || '삭제에 실패했습니다');
+      }
+    })
+    .catch(function(err) {
+      console.error('Failed to delete room:', err);
+      alert('삭제 중 오류가 발생했습니다');
+    });
+  }
+
   // 전역 함수
+  window.showCreateRoomModal = showCreateRoomModal;
+  window.hideCreateRoomModal = hideCreateRoomModal;
+  window.selectIcon = selectIcon;
+  window.createRoom = createRoom;
+  window.deleteScreenShareRoom = deleteScreenShareRoom;
   window.startScreenShare = startScreenShare;
   window.acceptScreenShare = acceptScreenShare;
   window.rejectScreenShare = rejectScreenShare;
 })();
 </script>
+
+<style>
+.icon-btn.selected { background-color: #a855f7 !important; }
+.icon-btn.selected svg { color: white !important; }
+</style>

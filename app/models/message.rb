@@ -3,6 +3,8 @@ class Message < ApplicationRecord
   belongs_to :receiver, class_name: "User"
 
   validates :content, presence: true, length: { maximum: 2000 }
+  validates :attachment_url, length: { maximum: 500 }, allow_blank: true
+  validates :attachment_type, inclusion: { in: %w[image file audio], allow_blank: true }
   validate :must_be_friends
 
   scope :unread, -> { where(read_at: nil) }

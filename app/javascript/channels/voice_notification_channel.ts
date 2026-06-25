@@ -37,6 +37,7 @@ class VoiceNotificationManager {
   notificationContainer: HTMLElement | null = null
   currentNotification: HTMLElement | null = null
   countdownInterval: number | null = null
+  ringtoneInterval: number | null = null
   userId: number | null = null
 
   connect() {
@@ -62,9 +63,16 @@ class VoiceNotificationManager {
 
     this.pusher = new Pusher(pusherKey, {
       cluster: pusherCluster,
+      authEndpoint: "/pusher/auth",
+      auth: {
+        headers: {
+          "X-CSRF-Token": this.getCSRFToken()
+        }
+      }
     })
 
-    this.channel = this.pusher.subscribe(`voice-notifications-${this.userId}`)
+    // Private 채널 사용 (인증 필요)
+    this.channel = this.pusher.subscribe(`private-voice-notifications-${this.userId}`)
 
     this.channel.bind("pusher:subscription_succeeded", () => {
       console.log("[VoiceNotification] Connected successfully!")
@@ -116,7 +124,7 @@ class VoiceNotificationManager {
   disconnect() {
     if (this.channel) {
       this.channel.unbind_all()
-      this.pusher?.unsubscribe(`voice-notifications-${this.userId}`)
+      this.pusher?.unsubscribe(`private-voice-notifications-${this.userId}`)
     }
     if (this.pusher) {
       this.pusher.disconnect()
@@ -304,27 +312,84 @@ class VoiceNotificationManager {
       this.currentNotification.remove()
       this.currentNotification = null
     }
+    // Stop the ringtone when notification is cleared
+    this.stopNotificationSound()
   }
 
   playNotificationSound() {
+    // Stop any existing ringtone
+    this.stopNotificationSound()
+
     try {
       const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)()
-      const oscillator = audioContext.createOscillator()
-      const gainNode = audioContext.createGain()
 
-      oscillator.connect(gainNode)
-      gainNode.connect(audioContext.destination)
+      // Play ringtone pattern that repeats
+      const playRing = () => {
+        // First tone (higher pitch)
+        const osc1 = audioContext.createOscillator()
+        const gain1 = audioContext.createGain()
+        osc1.connect(gain1)
+        gain1.connect(audioContext.destination)
+        osc1.frequency.value = 880
+        osc1.type = 'sine'
+        gain1.gain.setValueAtTime(0.3, audioContext.currentTime)
+        gain1.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3)
+        osc1.start(audioContext.currentTime)
+        osc1.stop(audioContext.currentTime + 0.3)
 
-      oscillator.frequency.setValueAtTime(880, audioContext.currentTime)
-      oscillator.frequency.setValueAtTime(1100, audioContext.currentTime + 0.1)
+        // Second tone (even higher pitch) - after short delay
+        setTimeout(() => {
+          const osc2 = audioContext.createOscillator()
+          const gain2 = audioContext.createGain()
+          osc2.connect(gain2)
+          gain2.connect(audioContext.destination)
+          osc2.frequency.value = 1100
+          osc2.type = 'sine'
+          gain2.gain.setValueAtTime(0.3, audioContext.currentTime)
+          gain2.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3)
+          osc2.start(audioContext.currentTime)
+          osc2.stop(audioContext.currentTime + 0.3)
+        }, 200)
 
-      gainNode.gain.setValueAtTime(0.3, audioContext.currentTime)
-      gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5)
+        // Third tone (back to first pitch) - completing the ring pattern
+        setTimeout(() => {
+          const osc3 = audioContext.createOscillator()
+          const gain3 = audioContext.createGain()
+          osc3.connect(gain3)
+          gain3.connect(audioContext.destination)
+          osc3.frequency.value = 880
+          osc3.type = 'sine'
+          gain3.gain.setValueAtTime(0.3, audioContext.currentTime)
+          gain3.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3)
+          osc3.start(audioContext.currentTime)
+          osc3.stop(audioContext.currentTime + 0.3)
+        }, 400)
+      }
 
-      oscillator.start(audioContext.currentTime)
-      oscillator.stop(audioContext.currentTime + 0.5)
+      // Play immediately
+      playRing()
+
+      // Repeat every 2 seconds for up to 30 seconds
+      let repeatCount = 0
+      const maxRepeats = 15
+      this.ringtoneInterval = window.setInterval(() => {
+        repeatCount++
+        if (repeatCount >= maxRepeats) {
+          this.stopNotificationSound()
+          return
+        }
+        playRing()
+      }, 2000)
+
     } catch (e) {
-      // Ignore audio errors
+      console.error("[VoiceNotification] Failed to play sound:", e)
+    }
+  }
+
+  stopNotificationSound() {
+    if (this.ringtoneInterval) {
+      clearInterval(this.ringtoneInterval)
+      this.ringtoneInterval = null
     }
   }
 

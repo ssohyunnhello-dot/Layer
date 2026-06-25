@@ -1,5 +1,6 @@
 class ScreenShareController < ApplicationController
   before_action :require_login
+  before_action :authorize_signal_peer, only: [:signal]
 
   # WebRTC 시그널링으로 중계 가능한 타입 화이트리스트
   ALLOWED_SIGNAL_TYPES = %w[offer answer ice-candidate end].freeze
@@ -156,22 +157,14 @@ class ScreenShareController < ApplicationController
 
   # WebRTC 시그널링 (offer/answer/ice-candidate/end)
   def signal
-    signal_type = params[:signal_type].to_s
-    unless ALLOWED_SIGNAL_TYPES.include?(signal_type)
-      return render json: { success: false, error: "허용되지 않은 시그널 타입입니다" }, status: :bad_request
-    end
-
-    target_user_id = params[:target_user_id]
-    data = params[:data]
-
     Pusher.trigger(
-      "private-screen-share-notifications-#{target_user_id}",
-      "webrtc-screen-#{signal_type}",
+      "private-screen-share-notifications-#{@signal_target.id}",
+      "webrtc-screen-#{@signal_type}",
       {
-        type: "webrtc_screen_#{signal_type}",
+        type: "webrtc_screen_#{@signal_type}",
         sender_id: current_user.id,
         sender_name: current_user.name,
-        data: data
+        data: params[:data]
       }
     )
 
@@ -197,6 +190,19 @@ class ScreenShareController < ApplicationController
   end
 
   private
+
+  # 시그널링 송신측 인가: 친구 관계인 상대에게만, 허용된 타입만 중계
+  def authorize_signal_peer
+    @signal_type = params[:signal_type].to_s
+    unless ALLOWED_SIGNAL_TYPES.include?(@signal_type)
+      return render json: { success: false, error: "허용되지 않은 시그널 타입입니다" }, status: :bad_request
+    end
+
+    @signal_target = User.find_by(id: params[:target_user_id])
+    unless @signal_target && current_user.friend_with?(@signal_target)
+      return render json: { success: false, error: "화면 공유 권한이 없습니다" }, status: :forbidden
+    end
+  end
 
   def require_login
     unless current_user

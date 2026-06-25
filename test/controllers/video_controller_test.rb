@@ -165,4 +165,14 @@ class VideoControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :bad_request
   end
+
+  test "should not relay signal to a non-friend" do
+    post login_path, params: { email: @user.email, password: "password123" }
+
+    post video_signal_path, params: {
+      target_user_id: @non_friend.id, signal_type: "offer", data: {}
+    }, as: :json
+
+    assert_response :forbidden
+  end
 end

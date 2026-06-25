@@ -38,6 +38,66 @@ class User < ApplicationRecord
   has_many :server_members, dependent: :destroy
   has_many :servers, through: :server_members
   has_many :owned_servers, class_name: "Server", foreign_key: :owner_id, dependent: :destroy
+  has_many :sent_server_invites, class_name: "ServerInvite", foreign_key: :inviter_id, dependent: :destroy
+  has_many :authored_server_messages, class_name: "ServerMessage", foreign_key: :author_id, dependent: :destroy
+
+  # 채널
+  has_many :channel_permissions, dependent: :destroy
+  has_many :channel_read_states, dependent: :destroy
+
+  # 메시지 반응
+  has_many :message_reactions, dependent: :destroy
+
+  # 음성 메시지
+  has_many :sent_voice_messages, class_name: "VoiceMessage", foreign_key: :sender_id, dependent: :destroy
+  has_many :received_voice_messages, class_name: "VoiceMessage", foreign_key: :receiver_id, dependent: :destroy
+
+  # 통화/영상/음성 통화 요청
+  has_many :caller_voice_call_requests, class_name: "VoiceCallRequest", foreign_key: :caller_id, dependent: :destroy
+  has_many :callee_voice_call_requests, class_name: "VoiceCallRequest", foreign_key: :callee_id, dependent: :destroy
+  has_many :caller_video_call_requests, class_name: "VideoCallRequest", foreign_key: :caller_id, dependent: :destroy
+  has_many :callee_video_call_requests, class_name: "VideoCallRequest", foreign_key: :callee_id, dependent: :destroy
+
+  # 통화 기록/품질 (callee 는 nullable 이라 보존)
+  has_many :caller_call_logs, class_name: "CallLog", foreign_key: :caller_id, dependent: :destroy
+  has_many :callee_call_logs, class_name: "CallLog", foreign_key: :callee_id, dependent: :nullify
+  has_many :call_quality_metrics, dependent: :destroy
+  has_many :user_call_settings, class_name: "UserCallSettings", dependent: :destroy
+
+  # 화면 공유
+  has_many :sent_screen_share_requests, class_name: "ScreenShareRequest", foreign_key: :sharer_id, dependent: :destroy
+  has_many :received_screen_share_requests, class_name: "ScreenShareRequest", foreign_key: :viewer_id, dependent: :destroy
+  has_many :hosted_screen_share_rooms, class_name: "ScreenShareRoom", foreign_key: :host_id, dependent: :destroy
+  has_many :group_screen_share_participants, dependent: :destroy
+  has_many :hosted_group_screen_share_rooms, class_name: "GroupScreenShareRoom", foreign_key: :host_id, dependent: :destroy
+
+  # 음성/영상 방
+  has_many :hosted_voice_rooms, class_name: "VoiceRoom", foreign_key: :host_id, dependent: :destroy
+  has_many :hosted_video_rooms, class_name: "VideoRoom", foreign_key: :host_id, dependent: :destroy
+  has_many :group_voice_participants, dependent: :destroy
+  has_many :hosted_group_voice_rooms, class_name: "GroupVoiceRoom", foreign_key: :host_id, dependent: :destroy
+  has_many :owned_voice_channels, class_name: "VoiceChannel", foreign_key: :owner_id, dependent: :destroy
+  has_many :voice_channel_participants, dependent: :destroy
+
+  # 그림(캐치마인드) 방
+  has_many :hosted_drawing_rooms, class_name: "DrawingRoom", foreign_key: :host_id, dependent: :destroy
+  has_many :drawing_participants, dependent: :destroy
+
+  # 같이보기 방
+  has_many :hosted_watch_together_rooms, class_name: "WatchTogetherRoom", foreign_key: :host_id, dependent: :destroy
+  has_many :watch_together_participants, dependent: :destroy
+
+  # 피드백 (user 는 nullable 이라 보존)
+  has_many :feedbacks, dependent: :nullify
+  has_many :feedback_comments, dependent: :destroy
+  has_many :feedback_votes, dependent: :destroy
+
+  # API / OAuth / 봇 / 웹훅
+  has_many :owned_api_applications, class_name: "ApiApplication", foreign_key: :owner_id, dependent: :destroy
+  has_many :oauth_access_tokens, dependent: :destroy
+  has_many :user_api_keys, dependent: :destroy
+  has_many :added_bot_servers, class_name: "BotServer", foreign_key: :added_by_id, dependent: :destroy
+  has_many :created_webhooks, class_name: "Webhook", foreign_key: :creator_id, dependent: :destroy
 
   # username alias (코드 호환성을 위해)
   alias_attribute :username, :name

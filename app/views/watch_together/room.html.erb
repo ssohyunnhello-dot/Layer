@@ -1,0 +1,405 @@
+<div class="min-h-screen bg-black flex">
+  <!-- 메인 영상 영역 -->
+  <div class="flex-1 flex flex-col">
+    <!-- 상단 바 -->
+    <div class="bg-gray-900 border-b border-gray-800 px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center space-x-4">
+        <a href="<%= watch_together_path %>" class="p-2 hover:bg-gray-800 rounded-lg">
+          <svg class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+          </svg>
+        </a>
+        <div>
+          <h1 class="text-white font-bold"><%= @room.video_title || "함께 보기" %></h1>
+          <p class="text-sm text-gray-400">
+            방 코드: <span class="text-purple-400 font-mono"><%= @room.room_code %></span>
+            · <span id="participant-count"><%= @room.participant_count %></span>명 시청 중
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center space-x-2">
+        <button onclick="copyRoomCode()" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-sm text-gray-300">
+          코드 복사
+        </button>
+        <% if @is_host %>
+        <button onclick="openChangeVideoModal()" class="px-3 py-2 bg-purple-500 hover:bg-purple-400 rounded-lg text-sm text-white">
+          영상 변경
+        </button>
+        <% end %>
+        <button onclick="leaveRoom()" class="px-4 py-2 bg-red-500 hover:bg-red-400 rounded-lg text-white">
+          나가기
+        </button>
+      </div>
+    </div>
+
+    <!-- 영상 플레이어 -->
+    <div class="flex-1 relative bg-black flex items-center justify-center">
+      <div id="player-container" class="w-full max-w-5xl aspect-video">
+        <% if @room.video_url&.include?('youtube') || @room.video_url&.include?('youtu.be') %>
+          <div id="youtube-player" class="w-full h-full"></div>
+        <% else %>
+          <video id="video-player" class="w-full h-full" controls>
+            <source src="<%= @room.video_url %>" type="video/mp4">
+          </video>
+        <% end %>
+      </div>
+
+      <!-- 동기화 상태 -->
+      <div id="sync-indicator" class="absolute top-4 right-4 hidden">
+        <div class="bg-green-500 text-white px-3 py-1 rounded-full text-sm flex items-center space-x-2">
+          <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+          </svg>
+          <span>동기화 중...</span>
+        </div>
+      </div>
+
+      <!-- 리액션 표시 영역 -->
+      <div id="reaction-container" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+    </div>
+
+    <!-- 컨트롤 바 -->
+    <div class="bg-gray-900 border-t border-gray-800 px-4 py-3 flex items-center justify-center space-x-4">
+      <!-- 리액션 -->
+      <div class="flex items-center space-x-1 bg-gray-800 rounded-full px-2 py-1">
+        <button onclick="sendReaction('👍')" class="p-2 hover:bg-gray-700 rounded-full text-lg">👍</button>
+        <button onclick="sendReaction('❤️')" class="p-2 hover:bg-gray-700 rounded-full text-lg">❤️</button>
+        <button onclick="sendReaction('😂')" class="p-2 hover:bg-gray-700 rounded-full text-lg">😂</button>
+        <button onclick="sendReaction('😮')" class="p-2 hover:bg-gray-700 rounded-full text-lg">😮</button>
+        <button onclick="sendReaction('👏')" class="p-2 hover:bg-gray-700 rounded-full text-lg">👏</button>
+      </div>
+
+      <% if @is_host %>
+      <!-- 호스트 컨트롤 -->
+      <div class="flex items-center space-x-2">
+        <button id="btn-sync" onclick="syncNow()" class="px-4 py-2 bg-purple-500 hover:bg-purple-400 rounded-lg text-white font-medium">
+          지금 동기화
+        </button>
+      </div>
+      <% end %>
+    </div>
+  </div>
+
+  <!-- 채팅 사이드바 -->
+  <div class="w-80 bg-gray-900 border-l border-gray-800 flex flex-col">
+    <div class="p-4 border-b border-gray-800">
+      <h3 class="text-white font-bold flex items-center">
+        <svg class="w-5 h-5 mr-2 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+        </svg>
+        실시간 채팅
+      </h3>
+    </div>
+    <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-3">
+      <div class="text-center py-4">
+        <p class="text-gray-500 text-sm">채팅을 시작하세요!</p>
+      </div>
+    </div>
+    <div class="p-4 border-t border-gray-800">
+      <form id="chat-form" class="flex space-x-2">
+        <input type="text" id="chat-input" placeholder="메시지 입력..."
+               class="flex-1 bg-gray-800 border border-gray-700 rounded-xl px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 text-sm"
+               autocomplete="off">
+        <button type="submit" class="p-2 bg-purple-500 hover:bg-purple-400 text-white rounded-xl">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+          </svg>
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 영상 변경 모달 -->
+<div id="change-video-modal" class="fixed inset-0 z-50 hidden">
+  <div class="absolute inset-0 bg-black/80" onclick="closeChangeVideoModal()"></div>
+  <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
+    <div class="bg-gray-900 rounded-2xl border border-gray-700 p-6">
+      <h3 class="text-xl font-bold text-white mb-4">영상 변경</h3>
+      <div class="space-y-4">
+        <input type="url" id="new-video-url" placeholder="새 영상 URL"
+               class="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white">
+        <input type="text" id="new-video-title" placeholder="영상 제목 (선택)"
+               class="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white">
+        <div class="flex space-x-3">
+          <button onclick="closeChangeVideoModal()" class="flex-1 px-4 py-3 bg-gray-700 rounded-xl text-white">
+            취소
+          </button>
+          <button onclick="changeVideo()" class="flex-1 px-4 py-3 bg-purple-500 rounded-xl text-white">
+            변경
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script src="https://js.pusher.com/8.2.0/pusher.min.js"></script>
+<script>
+(function() {
+  var PUSHER_KEY = '<%= @pusher_key %>';
+  var PUSHER_CLUSTER = '<%= @pusher_cluster %>';
+  var CURRENT_USER_ID = <%= current_user.id %>;
+  var CURRENT_USER_NAME = '<%= current_user.name.gsub("'", "\\'") %>';
+  var ROOM_CODE = '<%= @room.room_code %>';
+  var IS_HOST = <%= @is_host %>;
+  var VIDEO_URL = '<%= @room.video_url&.gsub("'", "\\'") %>';
+  var INITIAL_TIME = <%= @room.current_time || 0 %>;
+  var INITIAL_PLAYING = <%= @room.is_playing %>;
+
+  var csrfToken = document.querySelector('meta[name="csrf-token"]');
+  csrfToken = csrfToken ? csrfToken.getAttribute('content') : '';
+
+  var player = null;
+  var isYouTube = VIDEO_URL.includes('youtube') || VIDEO_URL.includes('youtu.be');
+  var isSyncing = false;
+
+  // YouTube API 준비
+  if (isYouTube) {
+    window.onYouTubeIframeAPIReady = function() {
+      var videoId = extractYouTubeId(VIDEO_URL);
+      player = new YT.Player('youtube-player', {
+        videoId: videoId,
+        playerVars: { autoplay: 0, controls: IS_HOST ? 1 : 0 },
+        events: {
+          onReady: function(event) {
+            event.target.seekTo(INITIAL_TIME);
+            if (INITIAL_PLAYING) event.target.playVideo();
+          },
+          onStateChange: function(event) {
+            if (IS_HOST && !isSyncing) {
+              var state = event.data;
+              var isPlaying = state === YT.PlayerState.PLAYING;
+              var currentTime = event.target.getCurrentTime();
+              syncToServer(currentTime, isPlaying);
+            }
+          }
+        }
+      });
+    };
+  } else {
+    var videoEl = document.getElementById('video-player');
+    if (videoEl) {
+      videoEl.currentTime = INITIAL_TIME;
+      if (INITIAL_PLAYING) videoEl.play();
+
+      if (IS_HOST) {
+        videoEl.addEventListener('play', function() { syncToServer(videoEl.currentTime, true); });
+        videoEl.addEventListener('pause', function() { syncToServer(videoEl.currentTime, false); });
+        videoEl.addEventListener('seeked', function() { syncToServer(videoEl.currentTime, !videoEl.paused); });
+      }
+    }
+  }
+
+  function extractYouTubeId(url) {
+    var match = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([^&?\/]+)/);
+    return match ? match[1] : '';
+  }
+
+  function syncToServer(currentTime, isPlaying) {
+    fetch('/watch_together/room/' + ROOM_CODE + '/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      body: JSON.stringify({ current_time: currentTime, is_playing: isPlaying })
+    });
+  }
+
+  function applySync(currentTime, isPlaying) {
+    if (IS_HOST) return;
+    isSyncing = true;
+
+    if (isYouTube && player) {
+      player.seekTo(currentTime);
+      if (isPlaying) player.playVideo();
+      else player.pauseVideo();
+    } else {
+      var videoEl = document.getElementById('video-player');
+      if (videoEl) {
+        videoEl.currentTime = currentTime;
+        if (isPlaying) videoEl.play();
+        else videoEl.pause();
+      }
+    }
+
+    showSyncIndicator();
+    setTimeout(function() { isSyncing = false; }, 1000);
+  }
+
+  function showSyncIndicator() {
+    var indicator = document.getElementById('sync-indicator');
+    indicator.classList.remove('hidden');
+    setTimeout(function() { indicator.classList.add('hidden'); }, 2000);
+  }
+
+  // 채팅
+  function sendChatMessage(message) {
+    fetch('/watch_together/room/' + ROOM_CODE + '/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      body: JSON.stringify({ message: message })
+    });
+  }
+
+  function appendChatMessage(data) {
+    var chatMessages = document.getElementById('chat-messages');
+    var firstChild = chatMessages.firstElementChild;
+    if (firstChild && firstChild.classList.contains('text-center')) {
+      firstChild.remove();
+    }
+
+    var isOwn = data.user_id === CURRENT_USER_ID;
+    var div = document.createElement('div');
+    div.className = 'flex ' + (isOwn ? 'justify-end' : 'justify-start');
+    div.innerHTML = '<div class="max-w-[80%] ' + (isOwn ? 'bg-purple-500 text-white' : 'bg-gray-800 text-white') + ' rounded-2xl px-3 py-2">' +
+      (!isOwn ? '<p class="text-xs text-gray-400 mb-1">' + escapeHtml(data.user_name) + '</p>' : '') +
+      '<p class="text-sm">' + escapeHtml(data.message) + '</p></div>';
+    chatMessages.appendChild(div);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
+
+  // 리액션
+  function sendReaction(emoji) {
+    fetch('/watch_together/room/' + ROOM_CODE + '/reaction', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      body: JSON.stringify({ emoji: emoji })
+    });
+    showReaction(emoji);
+  }
+
+  function showReaction(emoji) {
+    var container = document.getElementById('reaction-container');
+    var el = document.createElement('div');
+    el.className = 'absolute text-6xl';
+    el.style.left = (20 + Math.random() * 60) + '%';
+    el.style.bottom = '20%';
+    el.textContent = emoji;
+    container.appendChild(el);
+    setTimeout(function() {
+      el.style.transition = 'all 1s ease-out';
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(-100px)';
+    }, 300);
+    setTimeout(function() { el.remove(); }, 1300);
+  }
+
+  function escapeHtml(text) {
+    var div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  // 유틸리티
+  window.syncNow = function() {
+    if (!IS_HOST) return;
+    var currentTime = 0;
+    var isPlaying = false;
+
+    if (isYouTube && player) {
+      currentTime = player.getCurrentTime();
+      isPlaying = player.getPlayerState() === YT.PlayerState.PLAYING;
+    } else {
+      var videoEl = document.getElementById('video-player');
+      if (videoEl) {
+        currentTime = videoEl.currentTime;
+        isPlaying = !videoEl.paused;
+      }
+    }
+    syncToServer(currentTime, isPlaying);
+  };
+
+  window.copyRoomCode = function() {
+    navigator.clipboard.writeText(ROOM_CODE).then(function() {
+      alert('방 코드가 복사되었습니다: ' + ROOM_CODE);
+    });
+  };
+
+  window.leaveRoom = function() {
+    fetch('/watch_together/room/' + ROOM_CODE + '/leave', {
+      method: 'POST',
+      headers: { 'X-CSRF-Token': csrfToken }
+    }).then(function() {
+      window.location.href = '/watch_together';
+    });
+  };
+
+  window.openChangeVideoModal = function() {
+    document.getElementById('change-video-modal').classList.remove('hidden');
+  };
+
+  window.closeChangeVideoModal = function() {
+    document.getElementById('change-video-modal').classList.add('hidden');
+  };
+
+  window.changeVideo = function() {
+    var newUrl = document.getElementById('new-video-url').value;
+    var newTitle = document.getElementById('new-video-title').value;
+
+    fetch('/watch_together/room/' + ROOM_CODE + '/update_video', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      body: JSON.stringify({ video_url: newUrl, video_title: newTitle })
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+      if (data.success) {
+        window.location.reload();
+      }
+    });
+  };
+
+  window.sendReaction = sendReaction;
+
+  // 이벤트 리스너
+  document.getElementById('chat-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    var input = document.getElementById('chat-input');
+    if (input.value.trim()) {
+      sendChatMessage(input.value.trim());
+      appendChatMessage({ user_id: CURRENT_USER_ID, user_name: CURRENT_USER_NAME, message: input.value.trim() });
+      input.value = '';
+    }
+  });
+
+  // Pusher
+  var pusher = new Pusher(PUSHER_KEY, { cluster: PUSHER_CLUSTER });
+  var channel = pusher.subscribe('private-watch-together-' + ROOM_CODE);
+
+  channel.bind('sync', function(data) {
+    applySync(data.current_time, data.is_playing);
+  });
+
+  channel.bind('chat-message', function(data) {
+    if (data.user_id !== CURRENT_USER_ID) {
+      appendChatMessage(data);
+    }
+  });
+
+  channel.bind('reaction', function(data) {
+    if (data.user_id !== CURRENT_USER_ID) {
+      showReaction(data.emoji);
+    }
+  });
+
+  channel.bind('video-changed', function(data) {
+    window.location.reload();
+  });
+
+  channel.bind('room-ended', function(data) {
+    alert(data.reason || '방이 종료되었습니다');
+    window.location.href = '/watch_together';
+  });
+
+  channel.bind('participant-joined', function(data) {
+    var count = document.getElementById('participant-count');
+    count.textContent = parseInt(count.textContent) + 1;
+  });
+
+  channel.bind('participant-left', function(data) {
+    var count = document.getElementById('participant-count');
+    count.textContent = Math.max(1, parseInt(count.textContent) - 1);
+  });
+})();
+</script>

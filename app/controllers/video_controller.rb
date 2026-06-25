@@ -1,6 +1,9 @@
 class VideoController < ApplicationController
   before_action :require_login
 
+  # WebRTC 시그널링으로 중계 가능한 타입 화이트리스트
+  ALLOWED_SIGNAL_TYPES = %w[offer answer ice-candidate hangup].freeze
+
   def index
     @rooms = VideoRoom.public_rooms.recent.limit(20)
     @pusher_key = ENV.fetch("PUSHER_KEY", "")
@@ -152,8 +155,12 @@ class VideoController < ApplicationController
 
   # WebRTC 시그널링 (offer/answer/ice-candidate/hangup)
   def signal
+    signal_type = params[:signal_type].to_s
+    unless ALLOWED_SIGNAL_TYPES.include?(signal_type)
+      return render json: { success: false, error: "허용되지 않은 시그널 타입입니다" }, status: :bad_request
+    end
+
     target_user_id = params[:target_user_id]
-    signal_type = params[:signal_type]
     data = params[:data]
 
     Pusher.trigger(
@@ -169,7 +176,8 @@ class VideoController < ApplicationController
 
     render json: { success: true }
   rescue => e
-    render json: { success: false, error: e.message }, status: :unprocessable_entity
+    Rails.logger.error "[Video] Signal relay failed: #{e.message}"
+    render json: { success: false, error: "시그널 전송에 실패했습니다" }, status: :unprocessable_entity
   end
 
   # 온라인 친구 목록

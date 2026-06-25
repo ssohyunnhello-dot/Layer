@@ -92,4 +92,25 @@ class ScreenShareControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :forbidden
   end
+
+  # 시그널 타입 화이트리스트 테스트
+  test "should relay allowed signal type" do
+    post login_path, params: { email: @user.email, password: "password123" }
+
+    post screen_share_signal_path, params: {
+      target_user_id: @friend.id, signal_type: "offer", data: { sdp: "..." }
+    }, as: :json
+
+    assert_response :success
+  end
+
+  test "should reject unknown signal type" do
+    post login_path, params: { email: @user.email, password: "password123" }
+
+    post screen_share_signal_path, params: {
+      target_user_id: @friend.id, signal_type: "evil-event", data: {}
+    }, as: :json
+
+    assert_response :bad_request
+  end
 end

@@ -3,6 +3,9 @@ class GroupVoiceController < ApplicationController
   before_action :set_room_for_actions, only: [:signal, :reaction, :toggle_mute, :toggle_video]
   before_action :verify_participant, only: [:signal, :reaction, :toggle_mute, :toggle_video]
 
+  # WebRTC 시그널링으로 중계 가능한 타입 화이트리스트
+  ALLOWED_SIGNAL_TYPES = %w[offer answer ice-candidate].freeze
+
   def index
     @rooms = GroupVoiceRoom.active.includes(:host, :participants).order(created_at: :desc)
     @pusher_key = ENV.fetch("PUSHER_KEY", "")
@@ -112,8 +115,12 @@ class GroupVoiceController < ApplicationController
   end
 
   def signal
+    signal_type = params[:signal_type].to_s
+    unless ALLOWED_SIGNAL_TYPES.include?(signal_type)
+      return render json: { success: false, error: "허용되지 않은 시그널 타입입니다" }, status: :bad_request
+    end
+
     target_user_id = params[:target_user_id]
-    signal_type = params[:signal_type]
     data = params[:data]
 
     Pusher.trigger(

@@ -86,9 +86,9 @@ class PusherController < ApplicationController
       room = WatchTogetherRoom.find_by(room_code: room_code)
       room && room.active? && room.participants.exists?(user_id: current_user.id, left_at: nil)
 
-    # 음성 채널 (공개 채널 - 로그인한 사용자 모두 접근 가능)
+    # 음성 채널 (공개/임시 채널은 로그인 사용자 허용, 비공개 방은 호스트만)
     when /^private-voice-channel-(.+)$/
-      true
+      voice_channel_accessible?($1)
 
     # Presence 채널 (로그인한 사용자 모두 접근 가능)
     when /^presence-/
@@ -99,5 +99,20 @@ class PusherController < ApplicationController
       Rails.logger.warn "[Pusher Auth] Unknown channel pattern: #{channel_name}"
       false
     end
+  end
+
+  # 음성 채널 접근 권한 판단
+  # - 채널 식별자는 영숫자/하이픈만 허용 (채널명 인젝션 방지)
+  # - 숫자형 식별자는 VoiceRoom을 가리키며, 비공개 방은 호스트만 접근 가능
+  # - 그 외(공개 방·임시 로비 채널)는 로그인 사용자 모두 허용
+  def voice_channel_accessible?(channel_id)
+    return false unless channel_id.match?(/\A[a-z0-9\-]+\z/i)
+
+    if channel_id.match?(/\A\d+\z/)
+      room = VoiceRoom.find_by(id: channel_id)
+      return room.host_id == current_user.id if room&.is_private?
+    end
+
+    true
   end
 end

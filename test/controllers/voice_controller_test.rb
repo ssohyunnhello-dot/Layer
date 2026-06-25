@@ -198,4 +198,48 @@ class VoiceControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :forbidden
   end
+
+  test "should send message to public room" do
+    room = VoiceRoom.create!(name: "공개방", host: @caller, is_private: false)
+    post login_path, params: { email: @callee.email, password: "password123" }
+
+    post voice_message_path, params: {
+      channel_id: room.id, message: "안녕하세요"
+    }, as: :json
+
+    assert_response :success
+    assert JSON.parse(response.body)["success"]
+  end
+
+  test "should not send message to private room as non-host" do
+    room = VoiceRoom.create!(name: "비공개방", host: @caller, is_private: true)
+    post login_path, params: { email: @callee.email, password: "password123" }
+
+    post voice_message_path, params: {
+      channel_id: room.id, message: "끼어들기"
+    }, as: :json
+
+    assert_response :forbidden
+  end
+
+  test "should allow host to send message to private room" do
+    room = VoiceRoom.create!(name: "비공개방", host: @caller, is_private: true)
+    post login_path, params: { email: @caller.email, password: "password123" }
+
+    post voice_message_path, params: {
+      channel_id: room.id, message: "호스트 메시지"
+    }, as: :json
+
+    assert_response :success
+  end
+
+  test "should reject overly long message" do
+    post login_path, params: { email: @caller.email, password: "password123" }
+
+    post voice_message_path, params: {
+      channel_id: "general", message: "x" * 1001
+    }, as: :json
+
+    assert_response :unprocessable_entity
+  end
 end

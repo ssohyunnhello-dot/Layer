@@ -91,6 +91,53 @@ class PusherControllerTest < ActionDispatch::IntegrationTest
     assert_not_equal 403, response.status
   end
 
+  test "should reject auth for voice channel with malformed id" do
+    post login_path, params: { email: @user.email, password: "password123" }
+
+    post pusher_auth_path, params: {
+      channel_name: "private-voice-channel-../etc",
+      socket_id: "123.456"
+    }, as: :json
+
+    assert_response :forbidden
+  end
+
+  test "should allow host to auth for own private voice room" do
+    room = VoiceRoom.create!(name: "비공개", host: @user, is_private: true)
+    post login_path, params: { email: @user.email, password: "password123" }
+
+    post pusher_auth_path, params: {
+      channel_name: "private-voice-channel-#{room.id}",
+      socket_id: "123.456"
+    }, as: :json
+
+    assert_not_equal 403, response.status
+  end
+
+  test "should reject non-host auth for private voice room" do
+    room = VoiceRoom.create!(name: "비공개", host: @user, is_private: true)
+    post login_path, params: { email: @other_user.email, password: "password123" }
+
+    post pusher_auth_path, params: {
+      channel_name: "private-voice-channel-#{room.id}",
+      socket_id: "123.456"
+    }, as: :json
+
+    assert_response :forbidden
+  end
+
+  test "should allow any user to auth for public voice room" do
+    room = VoiceRoom.create!(name: "공개", host: @user, is_private: false)
+    post login_path, params: { email: @other_user.email, password: "password123" }
+
+    post pusher_auth_path, params: {
+      channel_name: "private-voice-channel-#{room.id}",
+      socket_id: "123.456"
+    }, as: :json
+
+    assert_not_equal 403, response.status
+  end
+
   test "should reject auth with blank channel name" do
     post login_path, params: { email: @user.email, password: "password123" }
 

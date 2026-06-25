@@ -5,6 +5,9 @@ class VoiceController < ApplicationController
   # WebRTC 시그널링으로 중계 가능한 타입 화이트리스트
   ALLOWED_SIGNAL_TYPES = %w[offer answer ice-candidate hangup].freeze
 
+  # 음성 채널 채팅 메시지 최대 길이 (과대 TTS/채팅 페이로드 브로드캐스트 방지)
+  MAX_MESSAGE_LENGTH = 1000
+
   def index
     @rooms = VoiceRoom.public_rooms.recent.limit(20)
     @pusher_key = ENV.fetch("PUSHER_KEY", "")
@@ -189,6 +192,18 @@ class VoiceController < ApplicationController
       return render json: { success: false, error: "메시지를 입력하세요" }, status: :unprocessable_entity
     end
 
+    if message.to_s.length > MAX_MESSAGE_LENGTH
+      return render json: { success: false, error: "메시지가 너무 깁니다" }, status: :unprocessable_entity
+    end
+
+    # 비공개 방에는 호스트만 메시지를 전송할 수 있음
+    if channel_id.match?(/\A\d+\z/)
+      room = VoiceRoom.find_by(id: channel_id)
+      if room&.is_private? && room.host_id != current_user.id
+        return render json: { success: false, error: "비공개 방 접근 권한이 없습니다" }, status: :forbidden
+      end
+    end
+
     pusher_channel = "private-voice-channel-#{channel_id}"
 
     Pusher.trigger(
@@ -207,7 +222,8 @@ class VoiceController < ApplicationController
 
     render json: { success: true, channel: pusher_channel }
   rescue => e
-    render json: { success: false, error: e.message }, status: :unprocessable_entity
+    Rails.logger.error "[Voice] send_message failed: #{e.message}"
+    render json: { success: false, error: "메시지 전송에 실패했습니다" }, status: :unprocessable_entity
   end
 
   private

@@ -1,0 +1,547 @@
+<div class="min-h-screen bg-black">
+  <!-- 상단 바 -->
+  <div class="fixed top-0 left-0 right-0 bg-gray-900/90 backdrop-blur border-b border-gray-800 z-50">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center space-x-4">
+        <a href="<%= group_voice_path %>" class="p-2 hover:bg-gray-800 rounded-lg transition-colors">
+          <svg class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+          </svg>
+        </a>
+        <div>
+          <h1 class="text-white font-bold"><%= @room.name || "#{@room.host.name}의 통화방" %></h1>
+          <p class="text-sm text-gray-400">
+            방 코드: <span class="text-emerald-400 font-mono"><%= @room.room_code %></span>
+            · <span id="participant-count"><%= @room.participant_count %></span>/<%= @room.max_participants %>명
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center space-x-2">
+        <button onclick="copyRoomCode()" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-sm text-gray-300 transition-colors">
+          코드 복사
+        </button>
+        <button onclick="leaveRoom()" class="px-4 py-2 bg-red-500 hover:bg-red-400 rounded-lg text-white font-medium transition-colors">
+          나가기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 비디오 그리드 -->
+  <div class="pt-20 pb-32 px-4">
+    <div id="video-grid" class="max-w-5xl mx-auto grid gap-4 p-4" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));">
+      <!-- 내 비디오 -->
+      <div class="relative bg-gray-900 rounded-2xl overflow-hidden aspect-video border-2 border-emerald-500" id="local-container">
+        <video id="local-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+        <div id="local-audio-only" class="absolute inset-0 bg-gray-800 flex items-center justify-center hidden">
+          <div class="text-center">
+            <div class="w-20 h-20 bg-emerald-500 rounded-full flex items-center justify-center mx-auto mb-2">
+              <span class="text-2xl font-bold text-white"><%= current_user.name.first.upcase %></span>
+            </div>
+            <p class="text-white font-medium"><%= current_user.name %></p>
+          </div>
+        </div>
+        <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between">
+          <span class="bg-black/60 px-2 py-1 rounded text-white text-sm"><%= current_user.name %> (나)</span>
+          <div class="flex space-x-1">
+            <span id="local-mute-badge" class="hidden bg-red-500 p-1 rounded">
+              <svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/>
+              </svg>
+            </span>
+          </div>
+        </div>
+      </div>
+      <!-- 원격 참가자들은 JavaScript로 추가됨 -->
+    </div>
+  </div>
+
+  <!-- 리액션 표시 영역 -->
+  <div id="reaction-container" class="fixed inset-0 pointer-events-none z-40 overflow-hidden"></div>
+
+  <!-- 하단 컨트롤 바 -->
+  <div class="fixed bottom-0 left-0 right-0 bg-gray-900/90 backdrop-blur border-t border-gray-800 z-50">
+    <div class="max-w-3xl mx-auto px-4 py-4 flex items-center justify-center space-x-3">
+      <!-- 리액션 -->
+      <div class="flex items-center space-x-1 mr-2 bg-gray-800 rounded-full px-2 py-1">
+        <button onclick="sendReaction('👍')" class="p-2 hover:bg-gray-700 rounded-full text-lg">👍</button>
+        <button onclick="sendReaction('❤️')" class="p-2 hover:bg-gray-700 rounded-full text-lg">❤️</button>
+        <button onclick="sendReaction('😂')" class="p-2 hover:bg-gray-700 rounded-full text-lg">😂</button>
+        <button onclick="sendReaction('👏')" class="p-2 hover:bg-gray-700 rounded-full text-lg">👏</button>
+        <button onclick="sendReaction('🔥')" class="p-2 hover:bg-gray-700 rounded-full text-lg">🔥</button>
+      </div>
+
+      <!-- 마이크 -->
+      <button id="btn-mic" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-colors">
+        <svg id="mic-on" class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
+        </svg>
+        <svg id="mic-off" class="w-6 h-6 text-red-400 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+        </svg>
+      </button>
+
+      <% if @room.video_enabled %>
+      <!-- 카메라 -->
+      <button id="btn-camera" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-colors">
+        <svg id="camera-on" class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+        </svg>
+        <svg id="camera-off" class="w-6 h-6 text-red-400 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/>
+        </svg>
+      </button>
+      <% end %>
+
+      <!-- 녹화 -->
+      <button id="btn-record" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-colors">
+        <svg id="record-icon" class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="10" stroke-width="2"/>
+          <circle cx="12" cy="12" r="3" fill="currentColor"/>
+        </svg>
+        <svg id="stop-record-icon" class="w-6 h-6 text-red-400 hidden" fill="currentColor" viewBox="0 0 24 24">
+          <rect x="6" y="6" width="12" height="12" rx="2"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- 녹화 인디케이터 -->
+  <div id="recording-indicator" class="fixed top-24 left-4 hidden z-50">
+    <div class="flex items-center space-x-2 bg-red-500 text-white px-4 py-2 rounded-full">
+      <div class="w-3 h-3 bg-white rounded-full animate-pulse"></div>
+      <span id="recording-time">00:00</span>
+    </div>
+  </div>
+</div>
+
+<script src="https://js.pusher.com/8.2.0/pusher.min.js"></script>
+<script>
+(function() {
+  var PUSHER_KEY = '<%= @pusher_key %>';
+  var PUSHER_CLUSTER = '<%= @pusher_cluster %>';
+  var CURRENT_USER_ID = <%= current_user.id %>;
+  var CURRENT_USER_NAME = '<%= current_user.name.gsub("'", "\\'") %>';
+  var ROOM_CODE = '<%= @room.room_code %>';
+  var VIDEO_ENABLED = <%= @room.video_enabled %>;
+  var IS_HOST = <%= @is_host %>;
+
+  var csrfToken = document.querySelector('meta[name="csrf-token"]');
+  csrfToken = csrfToken ? csrfToken.getAttribute('content') : '';
+
+  var localStream = null;
+  var peerConnections = {}; // peerId -> RTCPeerConnection
+  var remoteStreams = {}; // peerId -> MediaStream
+  var participants = {}; // peerId -> { name, ... }
+  var isMuted = false;
+  var isCameraOn = VIDEO_ENABLED;
+
+  var iceServers = {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+      { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' }
+    ]
+  };
+
+  // 녹화 관련
+  var mediaRecorder = null;
+  var recordedChunks = [];
+  var isRecording = false;
+  var recordingStartTime = null;
+  var recordingInterval = null;
+
+  // 미디어 초기화
+  async function initMedia() {
+    try {
+      var constraints = VIDEO_ENABLED
+        ? { video: { width: { ideal: 640 }, height: { ideal: 480 } }, audio: true }
+        : { audio: true };
+
+      localStream = await navigator.mediaDevices.getUserMedia(constraints);
+
+      var localVideo = document.getElementById('local-video');
+      localVideo.srcObject = localStream;
+
+      if (!VIDEO_ENABLED) {
+        document.getElementById('local-audio-only').classList.remove('hidden');
+        localVideo.classList.add('hidden');
+      }
+
+      // 기존 참여자들에게 연결 시작
+      fetchParticipants();
+    } catch (err) {
+      console.error('[GroupVoice] Media error:', err);
+      alert('카메라/마이크 접근에 실패했습니다');
+    }
+  }
+
+  // 참여자 목록 가져오기
+  function fetchParticipants() {
+    fetch('/group_voice/room/' + ROOM_CODE + '/participants')
+      .then(function(res) { return res.json(); })
+      .then(function(data) {
+        if (data.success) {
+          data.participants.forEach(function(p) {
+            if (p.user_id !== CURRENT_USER_ID) {
+              participants[p.user_id] = p;
+              createOffer(p.user_id, p.user_name);
+            }
+          });
+        }
+      });
+  }
+
+  // PeerConnection 생성
+  function createPeerConnection(peerId, peerName) {
+    if (peerConnections[peerId]) {
+      peerConnections[peerId].close();
+    }
+
+    var pc = new RTCPeerConnection(iceServers);
+
+    if (localStream) {
+      localStream.getTracks().forEach(function(track) {
+        pc.addTrack(track, localStream);
+      });
+    }
+
+    pc.onicecandidate = function(event) {
+      if (event.candidate) {
+        sendSignal(peerId, 'ice-candidate', event.candidate);
+      }
+    };
+
+    pc.ontrack = function(event) {
+      console.log('[GroupVoice] Track from:', peerId);
+      remoteStreams[peerId] = event.streams[0];
+      addRemoteVideo(peerId, peerName, event.streams[0]);
+    };
+
+    pc.onconnectionstatechange = function() {
+      console.log('[GroupVoice] Connection state with', peerId, ':', pc.connectionState);
+      if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
+        removeParticipant(peerId);
+      }
+    };
+
+    peerConnections[peerId] = pc;
+    return pc;
+  }
+
+  // Offer 생성
+  async function createOffer(peerId, peerName) {
+    var pc = createPeerConnection(peerId, peerName);
+    try {
+      var offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      sendSignal(peerId, 'offer', { sdp: offer, name: CURRENT_USER_NAME });
+    } catch (err) {
+      console.error('[GroupVoice] Create offer error:', err);
+    }
+  }
+
+  // Offer 처리
+  async function handleOffer(peerId, peerName, offer) {
+    participants[peerId] = { user_name: peerName };
+    var pc = createPeerConnection(peerId, peerName);
+    try {
+      await pc.setRemoteDescription(new RTCSessionDescription(offer));
+      var answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      sendSignal(peerId, 'answer', { sdp: answer, name: CURRENT_USER_NAME });
+    } catch (err) {
+      console.error('[GroupVoice] Handle offer error:', err);
+    }
+  }
+
+  // Answer 처리
+  async function handleAnswer(peerId, answer) {
+    var pc = peerConnections[peerId];
+    if (pc) {
+      try {
+        await pc.setRemoteDescription(new RTCSessionDescription(answer));
+      } catch (err) {
+        console.error('[GroupVoice] Handle answer error:', err);
+      }
+    }
+  }
+
+  // ICE Candidate 처리
+  async function handleIceCandidate(peerId, candidate) {
+    var pc = peerConnections[peerId];
+    if (pc && pc.remoteDescription) {
+      try {
+        await pc.addIceCandidate(new RTCIceCandidate(candidate));
+      } catch (err) {
+        console.error('[GroupVoice] Add ICE error:', err);
+      }
+    }
+  }
+
+  // 시그널 전송
+  function sendSignal(targetUserId, signalType, data) {
+    fetch('/group_voice/room/' + ROOM_CODE + '/signal', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      body: JSON.stringify({ target_user_id: targetUserId, signal_type: signalType, data: data })
+    });
+  }
+
+  // 원격 비디오 추가
+  function addRemoteVideo(peerId, peerName, stream) {
+    if (document.getElementById('remote-' + peerId)) return;
+
+    var grid = document.getElementById('video-grid');
+    var container = document.createElement('div');
+    container.id = 'remote-' + peerId;
+    container.className = 'relative bg-gray-900 rounded-2xl overflow-hidden aspect-video border border-gray-700';
+
+    var video = document.createElement('video');
+    video.autoplay = true;
+    video.playsinline = true;
+    video.srcObject = stream;
+    video.className = 'w-full h-full object-cover';
+
+    var audioOnly = document.createElement('div');
+    audioOnly.className = 'absolute inset-0 bg-gray-800 flex items-center justify-center' + (VIDEO_ENABLED ? ' hidden' : '');
+    audioOnly.innerHTML = '<div class="text-center"><div class="w-20 h-20 bg-blue-500 rounded-full flex items-center justify-center mx-auto mb-2"><span class="text-2xl font-bold text-white">' + peerName.charAt(0).toUpperCase() + '</span></div><p class="text-white font-medium">' + peerName + '</p></div>';
+
+    var label = document.createElement('div');
+    label.className = 'absolute bottom-3 left-3';
+    label.innerHTML = '<span class="bg-black/60 px-2 py-1 rounded text-white text-sm">' + peerName + '</span>';
+
+    container.appendChild(video);
+    container.appendChild(audioOnly);
+    container.appendChild(label);
+    grid.appendChild(container);
+
+    if (!VIDEO_ENABLED) {
+      video.classList.add('hidden');
+      audioOnly.classList.remove('hidden');
+    }
+
+    updateParticipantCount();
+  }
+
+  // 참여자 제거
+  function removeParticipant(peerId) {
+    var container = document.getElementById('remote-' + peerId);
+    if (container) container.remove();
+
+    if (peerConnections[peerId]) {
+      peerConnections[peerId].close();
+      delete peerConnections[peerId];
+    }
+    delete remoteStreams[peerId];
+    delete participants[peerId];
+
+    updateParticipantCount();
+  }
+
+  function updateParticipantCount() {
+    var count = Object.keys(peerConnections).length + 1;
+    document.getElementById('participant-count').textContent = count;
+  }
+
+  // 마이크 토글
+  function toggleMic() {
+    if (!localStream) return;
+    isMuted = !isMuted;
+    localStream.getAudioTracks().forEach(function(track) {
+      track.enabled = !isMuted;
+    });
+    document.getElementById('mic-on').classList.toggle('hidden', isMuted);
+    document.getElementById('mic-off').classList.toggle('hidden', !isMuted);
+    document.getElementById('btn-mic').classList.toggle('bg-red-500', isMuted);
+    document.getElementById('local-mute-badge').classList.toggle('hidden', !isMuted);
+  }
+
+  // 카메라 토글
+  function toggleCamera() {
+    if (!localStream || !VIDEO_ENABLED) return;
+    isCameraOn = !isCameraOn;
+    localStream.getVideoTracks().forEach(function(track) {
+      track.enabled = isCameraOn;
+    });
+    document.getElementById('camera-on').classList.toggle('hidden', !isCameraOn);
+    document.getElementById('camera-off').classList.toggle('hidden', isCameraOn);
+    document.getElementById('btn-camera').classList.toggle('bg-red-500', !isCameraOn);
+    document.getElementById('local-audio-only').classList.toggle('hidden', isCameraOn);
+    document.getElementById('local-video').classList.toggle('hidden', !isCameraOn);
+  }
+
+  // 녹화
+  function toggleRecording() {
+    if (!isRecording) {
+      startRecording();
+    } else {
+      stopRecording();
+    }
+  }
+
+  function startRecording() {
+    try {
+      recordedChunks = [];
+      var tracksToRecord = [];
+
+      // 로컬 스트림 추가
+      if (localStream) {
+        localStream.getTracks().forEach(function(track) {
+          tracksToRecord.push(track);
+        });
+      }
+
+      var combinedStream = new MediaStream(tracksToRecord);
+      mediaRecorder = new MediaRecorder(combinedStream, { mimeType: 'video/webm' });
+
+      mediaRecorder.ondataavailable = function(e) {
+        if (e.data.size > 0) recordedChunks.push(e.data);
+      };
+
+      mediaRecorder.onstop = function() {
+        var blob = new Blob(recordedChunks, { type: 'video/webm' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'group_call_' + new Date().toISOString().slice(0,19).replace(/[:-]/g,'') + '.webm';
+        a.click();
+        URL.revokeObjectURL(url);
+      };
+
+      mediaRecorder.start(1000);
+      isRecording = true;
+      recordingStartTime = Date.now();
+
+      document.getElementById('record-icon').classList.add('hidden');
+      document.getElementById('stop-record-icon').classList.remove('hidden');
+      document.getElementById('btn-record').classList.add('bg-red-500');
+      document.getElementById('recording-indicator').classList.remove('hidden');
+
+      recordingInterval = setInterval(function() {
+        var elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
+        document.getElementById('recording-time').textContent =
+          Math.floor(elapsed/60).toString().padStart(2,'0') + ':' + (elapsed%60).toString().padStart(2,'0');
+      }, 1000);
+    } catch (err) {
+      console.error('[GroupVoice] Recording error:', err);
+    }
+  }
+
+  function stopRecording() {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      mediaRecorder.stop();
+    }
+    isRecording = false;
+    if (recordingInterval) clearInterval(recordingInterval);
+
+    document.getElementById('record-icon').classList.remove('hidden');
+    document.getElementById('stop-record-icon').classList.add('hidden');
+    document.getElementById('btn-record').classList.remove('bg-red-500');
+    document.getElementById('recording-indicator').classList.add('hidden');
+  }
+
+  // 리액션
+  function sendReaction(emoji) {
+    fetch('/group_voice/room/' + ROOM_CODE + '/reaction', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      body: JSON.stringify({ emoji: emoji })
+    });
+    showReaction(emoji);
+  }
+
+  function showReaction(emoji, fromUser) {
+    var container = document.getElementById('reaction-container');
+    var el = document.createElement('div');
+    el.className = 'absolute text-6xl';
+    el.style.left = (20 + Math.random() * 60) + '%';
+    el.style.bottom = '30%';
+    el.textContent = emoji;
+    container.appendChild(el);
+    setTimeout(function() {
+      el.style.transition = 'all 1s ease-out';
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(-100px)';
+    }, 300);
+    setTimeout(function() { el.remove(); }, 1300);
+  }
+
+  // 방 나가기
+  function leaveRoom() {
+    fetch('/group_voice/room/' + ROOM_CODE + '/leave', {
+      method: 'POST',
+      headers: { 'X-CSRF-Token': csrfToken }
+    }).then(function() {
+      window.location.href = '/group_voice';
+    });
+  }
+
+  // 코드 복사
+  function copyRoomCode() {
+    navigator.clipboard.writeText(ROOM_CODE).then(function() {
+      alert('방 코드가 복사되었습니다: ' + ROOM_CODE);
+    });
+  }
+
+  // 이벤트 리스너
+  document.getElementById('btn-mic').addEventListener('click', toggleMic);
+  document.getElementById('btn-record').addEventListener('click', toggleRecording);
+  if (VIDEO_ENABLED) {
+    document.getElementById('btn-camera').addEventListener('click', toggleCamera);
+  }
+
+  window.leaveRoom = leaveRoom;
+  window.copyRoomCode = copyRoomCode;
+  window.sendReaction = sendReaction;
+
+  // Pusher
+  var pusher = new Pusher(PUSHER_KEY, { cluster: PUSHER_CLUSTER });
+
+  var roomChannel = pusher.subscribe('private-group-voice-' + ROOM_CODE);
+  roomChannel.bind('participant-joined', function(data) {
+    if (data.user_id !== CURRENT_USER_ID) {
+      participants[data.user_id] = data;
+      createOffer(data.user_id, data.user_name);
+    }
+  });
+  roomChannel.bind('participant-left', function(data) {
+    removeParticipant(data.user_id);
+  });
+  roomChannel.bind('room-ended', function(data) {
+    alert(data.reason || '방이 종료되었습니다');
+    window.location.href = '/group_voice';
+  });
+  roomChannel.bind('reaction', function(data) {
+    if (data.user_id !== CURRENT_USER_ID) {
+      showReaction(data.emoji, data.user_name);
+    }
+  });
+
+  var userChannel = pusher.subscribe('private-group-voice-user-' + CURRENT_USER_ID);
+  userChannel.bind('webrtc-offer', function(data) {
+    handleOffer(data.sender_id, data.data.name || 'User', data.data.sdp);
+  });
+  userChannel.bind('webrtc-answer', function(data) {
+    handleAnswer(data.sender_id, data.data.sdp);
+  });
+  userChannel.bind('webrtc-ice-candidate', function(data) {
+    handleIceCandidate(data.sender_id, data.data);
+  });
+
+  // 정리
+  window.addEventListener('beforeunload', function() {
+    Object.keys(peerConnections).forEach(function(peerId) {
+      peerConnections[peerId].close();
+    });
+    if (localStream) {
+      localStream.getTracks().forEach(function(track) { track.stop(); });
+    }
+  });
+
+  // 초기화
+  initMedia();
+})();
+</script>

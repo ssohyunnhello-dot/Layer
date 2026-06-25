@@ -1,0 +1,443 @@
+<div class="min-h-[calc(100vh-140px)] bg-gray-950">
+  <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- 헤더 -->
+    <div class="mb-8">
+      <a href="<%= friends_path %>" class="text-gray-400 hover:text-white text-sm mb-4 inline-flex items-center">
+        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+        </svg>
+        친구 목록으로
+      </a>
+      <h1 class="text-3xl font-bold text-white mb-2 flex items-center">
+        <svg class="w-8 h-8 mr-3 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
+        </svg>
+        워키토키
+      </h1>
+      <p class="text-gray-400">버튼을 누르고 있는 동안 음성 메시지를 보내세요</p>
+    </div>
+
+    <!-- 친구 선택 -->
+    <div class="bg-gray-900 rounded-2xl p-6 mb-6 border border-gray-800">
+      <h2 class="text-lg font-bold text-white mb-4">대화 상대</h2>
+      <div id="friends-list" class="flex flex-wrap gap-3">
+        <% @friends.each do |friend| %>
+          <button onclick="selectFriend(<%= friend.id %>, '<%= j friend.name %>', '<%= j friend.avatar_url %>')"
+                  data-friend-id="<%= friend.id %>"
+                  class="friend-btn flex items-center space-x-3 px-4 py-3 bg-gray-800 hover:bg-gray-700 rounded-xl border border-gray-700 transition-all">
+            <img src="<%= friend.avatar_url %>" class="w-10 h-10 rounded-full border-2 <%= friend.avatar_border_color %>" alt="<%= friend.name %>">
+            <div class="text-left">
+              <p class="font-medium text-white"><%= friend.name %></p>
+              <p class="text-xs text-gray-400"><%= friend.status_display %></p>
+            </div>
+          </button>
+        <% end %>
+      </div>
+    </div>
+
+    <!-- 선택된 친구와의 워키토키 -->
+    <div id="walkie-talkie-panel" class="hidden">
+      <div class="bg-gray-900 rounded-2xl border border-gray-800 overflow-hidden">
+        <!-- 대화 상대 정보 -->
+        <div class="p-4 border-b border-gray-800 flex items-center justify-between bg-gray-900/50">
+          <div class="flex items-center space-x-3">
+            <img id="selected-friend-avatar" src="" class="w-12 h-12 rounded-full border-2 border-orange-500" alt="">
+            <div>
+              <h3 id="selected-friend-name" class="font-bold text-white"></h3>
+              <p class="text-sm text-gray-400">워키토키 모드</p>
+            </div>
+          </div>
+          <button onclick="closeWalkieTalkie()" class="p-2 hover:bg-gray-800 rounded-lg transition-colors">
+            <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- 메시지 목록 -->
+        <div id="messages-container" class="h-80 overflow-y-auto p-4 space-y-3">
+          <div class="text-center text-gray-500 py-8">
+            <svg class="w-12 h-12 mx-auto mb-3 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
+            </svg>
+            <p>아직 음성 메시지가 없습니다</p>
+            <p class="text-sm mt-1">아래 버튼을 눌러 음성 메시지를 보내보세요</p>
+          </div>
+        </div>
+
+        <!-- PTT 버튼 -->
+        <div class="p-6 border-t border-gray-800 bg-gray-900/50">
+          <div class="flex flex-col items-center">
+            <!-- 녹음 시간 -->
+            <div id="recording-time" class="text-2xl font-mono text-orange-400 mb-4 hidden">00:00</div>
+
+            <!-- PTT 버튼 -->
+            <button id="ptt-button"
+                    onmousedown="startRecording()"
+                    onmouseup="stopRecording()"
+                    onmouseleave="stopRecording()"
+                    ontouchstart="startRecording(); event.preventDefault();"
+                    ontouchend="stopRecording(); event.preventDefault();"
+                    class="w-32 h-32 rounded-full bg-gradient-to-br from-orange-500 to-red-500 hover:from-orange-400 hover:to-red-400 shadow-lg shadow-orange-500/30 flex items-center justify-center transition-all active:scale-95">
+              <svg id="mic-icon" class="w-16 h-16 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
+              </svg>
+            </button>
+
+            <p class="mt-4 text-gray-400 text-sm">버튼을 누르고 있는 동안 녹음됩니다</p>
+
+            <!-- 녹음 상태 표시 -->
+            <div id="recording-indicator" class="hidden mt-4 flex items-center space-x-2">
+              <span class="w-3 h-3 bg-red-500 rounded-full animate-pulse"></span>
+              <span class="text-red-400 font-medium">녹음 중...</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 기본 안내 -->
+    <div id="default-panel" class="bg-gray-900 rounded-2xl p-12 border border-gray-800 text-center">
+      <svg class="w-20 h-20 mx-auto mb-4 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
+      </svg>
+      <h3 class="text-xl font-bold text-white mb-2">친구를 선택하세요</h3>
+      <p class="text-gray-400">위에서 대화할 친구를 선택하면<br>워키토키를 시작할 수 있습니다</p>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  var csrfToken = document.querySelector('meta[name="csrf-token"]');
+  csrfToken = csrfToken ? csrfToken.getAttribute('content') : '';
+
+  var currentFriendId = null;
+  var currentFriendName = '';
+  var mediaRecorder = null;
+  var audioChunks = [];
+  var recordingStartTime = null;
+  var recordingTimer = null;
+  var isRecording = false;
+
+  // Pusher 연결
+  var pusherChannel = null;
+
+  window.selectFriend = function(friendId, name, avatarUrl) {
+    currentFriendId = friendId;
+    currentFriendName = name;
+
+    // UI 업데이트
+    document.getElementById('selected-friend-name').textContent = name;
+    document.getElementById('selected-friend-avatar').src = avatarUrl;
+    document.getElementById('walkie-talkie-panel').classList.remove('hidden');
+    document.getElementById('default-panel').classList.add('hidden');
+
+    // 선택 상태 표시
+    document.querySelectorAll('.friend-btn').forEach(function(btn) {
+      btn.classList.remove('border-orange-500', 'bg-orange-500/10');
+      btn.classList.add('border-gray-700');
+    });
+    var selectedBtn = document.querySelector('[data-friend-id="' + friendId + '"]');
+    if (selectedBtn) {
+      selectedBtn.classList.remove('border-gray-700');
+      selectedBtn.classList.add('border-orange-500', 'bg-orange-500/10');
+    }
+
+    // 메시지 로드
+    loadMessages();
+
+    // Pusher 채널 구독
+    subscribeToPusher();
+  };
+
+  window.closeWalkieTalkie = function() {
+    currentFriendId = null;
+    document.getElementById('walkie-talkie-panel').classList.add('hidden');
+    document.getElementById('default-panel').classList.remove('hidden');
+
+    document.querySelectorAll('.friend-btn').forEach(function(btn) {
+      btn.classList.remove('border-orange-500', 'bg-orange-500/10');
+      btn.classList.add('border-gray-700');
+    });
+
+    if (pusherChannel) {
+      pusherChannel.unbind_all();
+    }
+  };
+
+  function subscribeToPusher() {
+    if (typeof Pusher === 'undefined') return;
+
+    var pusher = new Pusher('<%= ENV['PUSHER_KEY'] || '' %>', {
+      cluster: '<%= ENV['PUSHER_CLUSTER'] || 'ap3' %>',
+      authEndpoint: '/pusher/auth'
+    });
+
+    pusherChannel = pusher.subscribe('private-voice-messages-<%= current_user.id %>');
+    pusherChannel.bind('new-voice-message', function(data) {
+      if (data.sender_id == currentFriendId) {
+        appendMessage(data, false);
+        playNotificationSound();
+      }
+    });
+  }
+
+  function loadMessages() {
+    fetch('/voice_messages/' + currentFriendId, {
+      headers: { 'Accept': 'application/json' }
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+      if (data.success) {
+        renderMessages(data.messages);
+      }
+    });
+  }
+
+  function renderMessages(messages) {
+    var container = document.getElementById('messages-container');
+
+    if (messages.length === 0) {
+      container.innerHTML = '<div class="text-center text-gray-500 py-8"><svg class="w-12 h-12 mx-auto mb-3 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/></svg><p>아직 음성 메시지가 없습니다</p><p class="text-sm mt-1">아래 버튼을 눌러 음성 메시지를 보내보세요</p></div>';
+      return;
+    }
+
+    container.innerHTML = '';
+    messages.reverse().forEach(function(msg) {
+      appendMessage(msg, msg.is_own);
+    });
+
+    container.scrollTop = container.scrollHeight;
+  }
+
+  function appendMessage(msg, isOwn) {
+    var container = document.getElementById('messages-container');
+
+    // 빈 메시지 안내 제거
+    var emptyNotice = container.querySelector('.text-center.text-gray-500');
+    if (emptyNotice) {
+      emptyNotice.remove();
+    }
+
+    var messageEl = document.createElement('div');
+    messageEl.className = 'flex items-start space-x-3 ' + (isOwn ? 'flex-row-reverse space-x-reverse' : '');
+
+    var time = new Date(msg.sent_at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+
+    messageEl.innerHTML = '\
+      <img src="' + msg.sender_avatar + '" class="w-10 h-10 rounded-full" alt="">\
+      <div class="' + (isOwn ? 'items-end' : 'items-start') + ' flex flex-col">\
+        <div class="flex items-center space-x-2 mb-1 ' + (isOwn ? 'flex-row-reverse space-x-reverse' : '') + '">\
+          <span class="font-medium text-white text-sm">' + msg.sender_name + '</span>\
+          <span class="text-xs text-gray-500">' + time + '</span>\
+        </div>\
+        <div class="bg-' + (isOwn ? 'orange-500/20 border-orange-500/30' : 'gray-800 border-gray-700') + ' border rounded-xl p-3">\
+          <div class="flex items-center space-x-3">\
+            <button onclick="playAudio(this, \'' + msg.audio_url + '\')" class="w-10 h-10 rounded-full bg-' + (isOwn ? 'orange-500' : 'gray-700') + ' flex items-center justify-center hover:opacity-80 transition-opacity">\
+              <svg class="w-5 h-5 text-white play-icon" fill="currentColor" viewBox="0 0 24 24">\
+                <path d="M8 5v14l11-7z"/>\
+              </svg>\
+              <svg class="w-5 h-5 text-white pause-icon hidden" fill="currentColor" viewBox="0 0 24 24">\
+                <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>\
+              </svg>\
+            </button>\
+            <div class="flex-1">\
+              <div class="h-1 bg-gray-700 rounded-full overflow-hidden">\
+                <div class="progress-bar h-full bg-' + (isOwn ? 'orange-500' : 'white') + ' rounded-full" style="width: 0%"></div>\
+              </div>\
+            </div>\
+            <span class="text-sm text-gray-400">' + msg.duration_formatted + '</span>\
+          </div>\
+        </div>\
+      </div>\
+    ';
+
+    container.appendChild(messageEl);
+    container.scrollTop = container.scrollHeight;
+
+    // 읽지 않은 메시지 읽음 처리
+    if (!isOwn && !msg.read_at) {
+      markAsRead(msg.id);
+    }
+  }
+
+  var currentAudio = null;
+
+  window.playAudio = function(button, audioUrl) {
+    var playIcon = button.querySelector('.play-icon');
+    var pauseIcon = button.querySelector('.pause-icon');
+    var progressBar = button.closest('.flex').querySelector('.progress-bar');
+
+    if (currentAudio && currentAudio.src.includes(audioUrl)) {
+      if (currentAudio.paused) {
+        currentAudio.play();
+        playIcon.classList.add('hidden');
+        pauseIcon.classList.remove('hidden');
+      } else {
+        currentAudio.pause();
+        playIcon.classList.remove('hidden');
+        pauseIcon.classList.add('hidden');
+      }
+      return;
+    }
+
+    if (currentAudio) {
+      currentAudio.pause();
+      document.querySelectorAll('.play-icon').forEach(function(el) { el.classList.remove('hidden'); });
+      document.querySelectorAll('.pause-icon').forEach(function(el) { el.classList.add('hidden'); });
+      document.querySelectorAll('.progress-bar').forEach(function(el) { el.style.width = '0%'; });
+    }
+
+    currentAudio = new Audio(audioUrl);
+    currentAudio.play();
+    playIcon.classList.add('hidden');
+    pauseIcon.classList.remove('hidden');
+
+    currentAudio.ontimeupdate = function() {
+      var percent = (currentAudio.currentTime / currentAudio.duration) * 100;
+      progressBar.style.width = percent + '%';
+    };
+
+    currentAudio.onended = function() {
+      playIcon.classList.remove('hidden');
+      pauseIcon.classList.add('hidden');
+      progressBar.style.width = '0%';
+    };
+  };
+
+  function markAsRead(messageId) {
+    fetch('/voice_messages/' + messageId + '/read', {
+      method: 'POST',
+      headers: { 'X-CSRF-Token': csrfToken }
+    });
+  }
+
+  window.startRecording = async function() {
+    if (isRecording || !currentFriendId) return;
+
+    try {
+      var stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaRecorder = new MediaRecorder(stream);
+      audioChunks = [];
+      isRecording = true;
+
+      mediaRecorder.ondataavailable = function(e) {
+        audioChunks.push(e.data);
+      };
+
+      mediaRecorder.onstop = function() {
+        stream.getTracks().forEach(function(track) { track.stop(); });
+      };
+
+      mediaRecorder.start();
+      recordingStartTime = Date.now();
+
+      // UI 업데이트
+      document.getElementById('ptt-button').classList.add('scale-110', 'shadow-orange-500/50');
+      document.getElementById('recording-indicator').classList.remove('hidden');
+      document.getElementById('recording-time').classList.remove('hidden');
+
+      // 타이머 시작
+      recordingTimer = setInterval(updateRecordingTime, 100);
+
+    } catch (err) {
+      console.error('마이크 접근 실패:', err);
+      alert('마이크 접근 권한이 필요합니다');
+    }
+  };
+
+  window.stopRecording = function() {
+    if (!isRecording || !mediaRecorder) return;
+
+    isRecording = false;
+    mediaRecorder.stop();
+    clearInterval(recordingTimer);
+
+    // UI 복원
+    document.getElementById('ptt-button').classList.remove('scale-110', 'shadow-orange-500/50');
+    document.getElementById('recording-indicator').classList.add('hidden');
+
+    var duration = Math.round((Date.now() - recordingStartTime) / 1000);
+
+    // 최소 1초 이상 녹음된 경우에만 전송
+    if (duration >= 1) {
+      setTimeout(function() {
+        var blob = new Blob(audioChunks, { type: 'audio/webm' });
+        sendVoiceMessage(blob, duration);
+      }, 100);
+    }
+
+    setTimeout(function() {
+      document.getElementById('recording-time').classList.add('hidden');
+      document.getElementById('recording-time').textContent = '00:00';
+    }, 500);
+  };
+
+  function updateRecordingTime() {
+    var elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
+    var minutes = Math.floor(elapsed / 60);
+    var seconds = elapsed % 60;
+    document.getElementById('recording-time').textContent =
+      String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
+  }
+
+  function sendVoiceMessage(blob, duration) {
+    var reader = new FileReader();
+    reader.onloadend = function() {
+      var base64Audio = reader.result;
+
+      // 먼저 오디오 업로드
+      fetch('/voice_messages/upload', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken
+        },
+        body: JSON.stringify({ audio_data: base64Audio })
+      })
+      .then(function(res) { return res.json(); })
+      .then(function(data) {
+        if (data.success) {
+          // 메시지 생성
+          return fetch('/voice_messages', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRF-Token': csrfToken
+            },
+            body: JSON.stringify({
+              receiver_id: currentFriendId,
+              audio_url: data.audio_url,
+              duration: duration
+            })
+          });
+        } else {
+          throw new Error(data.error || '업로드 실패');
+        }
+      })
+      .then(function(res) { return res.json(); })
+      .then(function(data) {
+        if (data.success) {
+          appendMessage(data.message, true);
+        } else {
+          alert(data.errors ? data.errors.join('\n') : '전송 실패');
+        }
+      })
+      .catch(function(err) {
+        console.error('음성 메시지 전송 실패:', err);
+        alert('음성 메시지 전송에 실패했습니다');
+      });
+    };
+    reader.readAsDataURL(blob);
+  }
+
+  function playNotificationSound() {
+    try {
+      var audio = new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2teleR8BA3WV4+ajfE4pErKqz9rDkWwcALOo0t3GkGkYALqr0+DHkWgXAL2s1OLIkGcWAL+t1ePJkGYVAMCt1uTKkGUVAMGu1uXLkGQUAMKv1+bMkGMUAMOw2OfNkGIUAMSx2OjOkGEUAMWy2enPkGAUAMap2urQkF8UAMes2+vRkF4UAMiu3OzSkF0UAMmv3e3TkFwUAMqw3u7UkFsUAMux3+/VkFoUAMyy4PDWkFkUAM2z4fHXkFgUAM604vLYkFcUAM+14/PZkFYUANC24/TakFUUANG35PXbkFQUANK45fbckFMUANO55vfdkFIUANS65/jek');
+      audio.volume = 0.3;
+      audio.play();
+    } catch (e) {}
+  }
+})();
+</script>

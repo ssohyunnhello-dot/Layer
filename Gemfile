@@ -64,3 +64,6 @@ gem "jsbundling-rails"
 
 # Pusher for real-time notifications
 gem "pusher"
+
+# Rate limiting and throttling
+gem "rack-attack"

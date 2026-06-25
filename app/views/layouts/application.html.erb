@@ -1,10 +1,12 @@
 <!DOCTYPE html>
 <html>
   <head>
-    <title><%= content_for(:title) || "Rails8full" %></title>
-    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title><%= content_for(:title) || "Layer" %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#09090b">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
     <% if current_user %>
@@ -16,153 +18,118 @@
 
     <%= yield :head %>
 
-    <%# Enable PWA manifest for installable apps (make sure to enable in config/routes.rb too!) %>
-    <%#= tag.link rel: "manifest", href: pwa_manifest_path(format: :json) %>
-
+    <link rel="manifest" href="/manifest.json">
     <link rel="icon" href="/icon.png" type="image/png">
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/icon.png">
 
-    <!-- Google Fonts: Nunito (둥근 영문) + Jua (귀여운 한글) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 
-    <%# Includes all stylesheet files in app/views/stylesheets %>
     <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
     <%= stylesheet_link_tag "tailwind", "data-turbo-track": "reload" %>
     <%= javascript_include_tag "application", "data-turbo-track": "reload", type: "module" %>
 
     <style>
-      /* 전역 폰트 설정 */
-      * {
-        font-family: 'Jua', 'Nunito', -apple-system, BlinkMacSystemFont, sans-serif;
-      }
-      body {
-        font-weight: 500;
-        letter-spacing: 0.02em;
-      }
-      h1, h2, h3, h4, h5, h6 {
-        font-weight: 700;
-      }
-      .font-medium {
-        font-weight: 600;
-      }
-      .font-bold {
-        font-weight: 700;
-      }
-      .font-semibold {
-        font-weight: 600;
-      }
-      /* 기본 텍스트 크기 약간 증가 */
-      .text-sm {
-        font-size: 0.9rem;
-      }
-      .text-xs {
-        font-size: 0.8rem;
-      }
+      * { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+      body { font-weight: 400; letter-spacing: -0.011em; line-height: 1.6; background: #09090b; color: #fafafa; }
+      h1, h2, h3 { letter-spacing: -0.03em; font-weight: 700; }
+      .text-muted { color: #71717a; }
+      .border-subtle { border-color: #27272a; }
+      .bg-surface { background: #18181b; }
+      .bg-surface-2 { background: #1f1f23; }
+      .accent { color: #a78bfa; }
+      .btn-primary { background: #fafafa; color: #09090b; font-weight: 600; transition: all 0.15s; }
+      .btn-primary:hover { background: #e4e4e7; }
+      .btn-ghost { color: #a1a1aa; transition: all 0.15s; }
+      .btn-ghost:hover { color: #fafafa; background: #27272a; }
+      .input-field { background: #18181b; border: 1px solid #27272a; color: #fafafa; transition: border-color 0.15s; }
+      .input-field::placeholder { color: #52525b; }
+      .input-field:focus { border-color: #a78bfa; outline: none; }
+      .card { background: #18181b; border: 1px solid #27272a; }
+      .card:hover { border-color: #3f3f46; }
+      .badge { font-size: 0.75rem; font-weight: 500; padding: 0.125rem 0.5rem; border-radius: 9999px; }
+      .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-      @keyframes slide-in {
-        from {
-          transform: translateX(100%);
-          opacity: 0;
-        }
-        to {
-          transform: translateX(0);
-          opacity: 1;
-        }
-      }
-      @keyframes slide-out {
-        from {
-          transform: translateX(0);
-          opacity: 1;
-        }
-        to {
-          transform: translateX(100%);
-          opacity: 0;
-        }
-      }
-      .animate-slide-in {
-        animation: slide-in 0.3s ease-out forwards;
-      }
-      .animate-slide-out {
-        animation: slide-out 0.3s ease-in forwards;
-      }
-      @keyframes pulse-slow {
-        0%, 100% {
-          opacity: 1;
-          box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.4);
-        }
-        50% {
-          opacity: 0.9;
-          box-shadow: 0 0 0 8px rgba(255, 255, 255, 0);
-        }
-      }
-      .animate-pulse-slow {
-        animation: pulse-slow 2s ease-in-out infinite;
-      }
+      @keyframes fade-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+      .animate-in { animation: fade-in 0.4s ease-out forwards; }
+      .delay-1 { animation-delay: 0.1s; opacity: 0; }
+      .delay-2 { animation-delay: 0.2s; opacity: 0; }
+      .delay-3 { animation-delay: 0.3s; opacity: 0; }
+      .delay-4 { animation-delay: 0.4s; opacity: 0; }
+
+      ::-webkit-scrollbar { width: 6px; }
+      ::-webkit-scrollbar-track { background: transparent; }
+      ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 3px; }
+      ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
     </style>
   </head>
 
-  <body class="min-h-screen flex flex-col" style="background-color: #000000;">
-    <%= render "shared/header" %>
+  <body class="min-h-screen flex flex-col <%= 'has-bottom-tabs' if logged_in? %>">
+    <%= render "shared/app_header" %>
+    <div class="hidden md:block">
+      <%= render "shared/header" %>
+    </div>
     <%= render "shared/flash" %>
-    <main class="flex-grow">
+    <main class="flex-grow" id="app-content">
       <%= yield %>
     </main>
+    <%= render "shared/bottom_tabs" %>
     <%= render "shared/footer" %>
 
     <% if logged_in? %>
-    <!-- 온라인 상태 하트비트 -->
+    <div id="global-call-modal" class="fixed inset-0 z-[100] hidden">
+      <div class="absolute inset-0 bg-black/80"></div>
+      <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-full max-w-sm px-4">
+        <div class="card rounded-2xl overflow-hidden">
+          <div class="p-8 text-center">
+            <div id="global-call-icon" class="w-20 h-20 bg-zinc-800 rounded-full mx-auto mb-4 flex items-center justify-center">
+              <svg class="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
+            </div>
+            <h3 id="global-call-title" class="text-xl font-bold text-white mb-1">알 수 없음</h3>
+            <p id="global-call-type" class="text-muted text-sm mb-4">음성 연결 요청</p>
+            <div id="global-call-timer" class="text-xs text-muted mb-6">30초 후 만료</div>
+            <div class="flex space-x-3">
+              <button id="global-call-reject" class="flex-1 py-3 bg-zinc-800 hover:bg-zinc-700 text-white font-semibold rounded-xl transition-colors">거절</button>
+              <button id="global-call-accept" class="flex-1 py-3 btn-primary rounded-xl">수락</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://js.pusher.com/8.2.0/pusher.min.js"></script>
     <script data-turbo-temporary>
     (function() {
-      var heartbeatInterval = null;
-      var HEARTBEAT_INTERVAL = 30000; // 30초
-
-      function sendHeartbeat() {
-        fetch('/heartbeat', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
-          },
-          credentials: 'same-origin'
-        }).catch(function() {});
+      var PUSHER_KEY = '<%= ENV.fetch("PUSHER_KEY", "") %>';
+      var PUSHER_CLUSTER = '<%= ENV.fetch("PUSHER_CLUSTER", "ap3") %>';
+      var CURRENT_USER_ID = <%= current_user.id %>;
+      var currentCallRequest = null, callTimerInterval = null;
+      if (window.globalCallPusher) { window.globalCallPusher.disconnect(); window.globalCallPusher = null; }
+      function showGlobalCallModal(data, type) {
+        if (window.location.pathname.includes('/voice/room') || window.location.pathname.includes('/video/room') || window.location.pathname.includes('/screen_share/room')) return;
+        currentCallRequest = { ...data, callType: type };
+        document.getElementById('global-call-title').textContent = data.caller_name || data.sharer_name;
+        document.getElementById('global-call-type').textContent = type === 'voice' ? '음성 연결 요청' : type === 'video' ? '화상 연결 요청' : '화면 공유 요청';
+        document.getElementById('global-call-modal').classList.remove('hidden');
+        var expiresAt = new Date(data.expires_at);
+        callTimerInterval = setInterval(function() { var r = Math.max(0, Math.ceil((expiresAt - new Date()) / 1000)); document.getElementById('global-call-timer').textContent = r + '초 후 만료'; if (r <= 0) hideGlobalCallModal(); }, 1000);
       }
-
-      function startHeartbeat() {
-        if (heartbeatInterval) return;
-        sendHeartbeat();
-        heartbeatInterval = setInterval(sendHeartbeat, HEARTBEAT_INTERVAL);
-      }
-
-      function stopHeartbeat() {
-        if (heartbeatInterval) {
-          clearInterval(heartbeatInterval);
-          heartbeatInterval = null;
-        }
-      }
-
-      // 페이지 가시성 변경 감지
-      document.addEventListener('visibilitychange', function() {
-        if (document.hidden) {
-          stopHeartbeat();
-        } else {
-          startHeartbeat();
-        }
-      });
-
-      // 페이지 떠날 때 오프라인 처리
-      window.addEventListener('beforeunload', function() {
-        navigator.sendBeacon('/heartbeat', JSON.stringify({ leaving: true }));
-      });
-
-      // 시작
-      if (!document.hidden) {
-        startHeartbeat();
-      }
+      function hideGlobalCallModal() { document.getElementById('global-call-modal').classList.add('hidden'); if (callTimerInterval) clearInterval(callTimerInterval); currentCallRequest = null; }
+      function acceptCall() { if (!currentCallRequest) return; var csrf = document.querySelector('meta[name="csrf-token"]')?.content||''; var t = currentCallRequest.callType; var url = t==='voice'?'/voice/respond':t==='video'?'/video/respond':'/screen_share/respond'; var redir = t==='voice'?'/voice/room/'+currentCallRequest.channel_name+'?caller='+currentCallRequest.caller_id:t==='video'?'/video/room/'+currentCallRequest.room_id+'?peer='+currentCallRequest.caller_id:'/screen_share/room/'+currentCallRequest.room_id+'?role=viewer&peer='+currentCallRequest.sharer_id; fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({request_id:currentCallRequest.request_id,accepted:true})}).then(r=>r.json()).then(d=>{hideGlobalCallModal();if(d.success)window.location.href=redir;}).catch(()=>hideGlobalCallModal()); }
+      function rejectCall() { if (!currentCallRequest) return; var csrf = document.querySelector('meta[name="csrf-token"]')?.content||''; var url = currentCallRequest.callType==='voice'?'/voice/respond':currentCallRequest.callType==='video'?'/video/respond':'/screen_share/respond'; fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({request_id:currentCallRequest.request_id,accepted:false})}).then(()=>hideGlobalCallModal()).catch(()=>hideGlobalCallModal()); }
+      document.getElementById('global-call-accept')?.addEventListener('click', acceptCall);
+      document.getElementById('global-call-reject')?.addEventListener('click', rejectCall);
+      if (PUSHER_KEY && typeof Pusher !== 'undefined') { window.globalCallPusher = new Pusher(PUSHER_KEY, { cluster: PUSHER_CLUSTER }); ['voice','video','screen'].forEach(function(t){ var ch = window.globalCallPusher.subscribe('private-'+(t==='screen'?'screen-share':t)+'-notifications-'+CURRENT_USER_ID); ch.bind('incoming-'+(t==='screen'?'screen-share':t==='video'?'video-call':'call'), function(d){ showGlobalCallModal(d, t); }); }); }
     })();
     </script>
+
+    <script data-turbo-temporary>
+    (function() { var h=null; function s(){fetch('/heartbeat',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name="csrf-token"]')?.content||''},credentials:'same-origin'}).catch(()=>{});} function start(){if(h)return;s();h=setInterval(s,30000);} function stop(){if(h){clearInterval(h);h=null;}} document.addEventListener('visibilitychange',()=>{document.hidden?stop():start();}); window.addEventListener('beforeunload',()=>{navigator.sendBeacon('/heartbeat',JSON.stringify({leaving:true}));}); if(!document.hidden)start(); })();
+    </script>
     <% end %>
+
+    <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/service-worker.js').catch(()=>{});}</script>
   </body>
 </html>

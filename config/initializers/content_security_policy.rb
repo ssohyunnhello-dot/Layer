@@ -1,25 +1,66 @@
-# Be sure to restart your server when you modify this file.
+# frozen_string_literal: true
 
-# Define an application-wide content security policy.
-# See the Securing Rails Applications Guide for more information:
-# https://guides.rubyonrails.org/security.html#content-security-policy-header
+# Content Security Policy (CSP) 설정
+# XSS 공격 방지를 위한 보안 헤더
 
-# Rails.application.configure do
-#   config.content_security_policy do |policy|
-#     policy.default_src :self, :https
-#     policy.font_src    :self, :https, :data
-#     policy.img_src     :self, :https, :data
-#     policy.object_src  :none
-#     policy.script_src  :self, :https
-#     policy.style_src   :self, :https
-#     # Specify URI for violation reports
-#     # policy.report_uri "/csp-violation-report-endpoint"
-#   end
-#
-#   # Generate session nonces for permitted importmap, inline scripts, and inline styles.
-#   config.content_security_policy_nonce_generator = ->(request) { request.session.id.to_s }
-#   config.content_security_policy_nonce_directives = %w(script-src style-src)
-#
-#   # Report violations without enforcing the policy.
-#   # config.content_security_policy_report_only = true
-# end
+Rails.application.configure do
+  config.content_security_policy do |policy|
+    # 기본 소스 정책
+    policy.default_src :self, :https
+
+    # 폰트 소스
+    policy.font_src :self, :https, :data
+
+    # 이미지 소스 (data: URI 허용 - SVG 아바타용)
+    policy.img_src :self, :https, :data, :blob
+
+    # 오브젝트 (Flash 등) 차단
+    policy.object_src :none
+
+    # 스크립트 소스
+    policy.script_src :self, :https, :unsafe_inline, :unsafe_eval,
+                      "https://*.pusher.com",
+                      "https://*.pusherapp.com"
+
+    # 스타일 소스
+    policy.style_src :self, :https, :unsafe_inline
+
+    # 연결 소스 (AJAX, WebSocket 등)
+    policy.connect_src :self, :https,
+                       "wss://*.pusher.com",
+                       "wss://*.pusherapp.com",
+                       "https://*.pusher.com",
+                       "https://*.pusherapp.com"
+
+    # 미디어 소스 (오디오, 비디오)
+    policy.media_src :self, :https, :blob
+
+    # 프레임 소스
+    policy.frame_src :self, :https
+
+    # Worker 소스 (Service Worker 등)
+    policy.worker_src :self, :blob
+
+    # 자식 소스
+    policy.child_src :self, :blob
+
+    # 폼 액션
+    policy.form_action :self
+
+    # 프레임 조상 (클릭재킹 방지)
+    policy.frame_ancestors :self
+
+    # Base URI
+    policy.base_uri :self
+
+    # CSP 위반 보고 (선택사항)
+    # policy.report_uri "/csp-violation-report"
+  end
+
+  # nonce를 사용한 인라인 스크립트/스타일 허용 (선택사항)
+  # config.content_security_policy_nonce_generator = ->(request) { request.session.id.to_s }
+  # config.content_security_policy_nonce_directives = %w[script-src style-src]
+
+  # 개발 환경에서는 report-only 모드 사용 (위반만 보고, 차단 안 함)
+  config.content_security_policy_report_only = Rails.env.development?
+end

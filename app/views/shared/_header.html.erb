@@ -1,310 +1,112 @@
-<!-- 왼쪽 사이드바 (모바일) -->
-<div id="sidebar-overlay" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden md:hidden" onclick="closeSidebar()"></div>
-<aside id="sidebar" class="fixed top-0 left-0 h-full w-72 bg-gray-900 border-r border-gray-800 z-50 transform -translate-x-full transition-transform duration-300 ease-in-out md:hidden">
-  <div class="flex items-center justify-between p-4 border-b border-gray-800">
-    <a href="<%= main_path %>" class="flex items-center space-x-3">
-      <div class="w-10 h-10 bg-white rounded-xl flex items-center justify-center">
-        <span class="text-lg font-black text-black">L</span>
-      </div>
+<!-- 모바일 사이드바 -->
+<div id="sidebar-overlay" class="fixed inset-0 bg-black/60 z-50 hidden md:hidden"></div>
+<aside id="sidebar" class="fixed top-0 left-0 h-full w-72 bg-surface z-50 transform -translate-x-full transition-transform duration-200 md:hidden border-r border-subtle">
+  <div class="flex items-center justify-between p-4 border-b border-subtle">
+    <a href="<%= main_path %>" class="flex items-center space-x-2">
       <span class="text-xl font-bold text-white">Layer</span>
     </a>
-    <button onclick="closeSidebar()" class="p-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg">
-      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-      </svg>
+    <button id="sidebar-close-btn" type="button" class="p-2 btn-ghost rounded-lg">
+      <svg class="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
     </button>
   </div>
-
-  <div class="p-4 space-y-2 overflow-y-auto h-[calc(100%-80px)]">
+  <div class="p-3 space-y-0.5 overflow-y-auto h-[calc(100%-65px)]">
     <% if logged_in? %>
-      <!-- 온라인 상태 표시 -->
-      <div class="flex items-center space-x-3 px-4 py-3 bg-gray-800 rounded-lg mb-4">
-        <div class="relative">
-          <div class="w-10 h-10 rounded-full overflow-hidden bg-gray-600">
-            <img src="<%= current_user.avatar_url %>" alt="<%= current_user.name %>" class="w-full h-full object-cover">
-          </div>
-          <span class="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-gray-800 rounded-full"></span>
+      <div class="flex items-center space-x-3 px-3 py-3 mb-3">
+        <div class="w-8 h-8 rounded-full overflow-hidden bg-zinc-800">
+          <img src="<%= current_user.avatar_url %>" alt="" class="w-full h-full object-cover">
         </div>
         <div>
-          <p class="text-white font-medium"><%= current_user.name %></p>
-          <p class="text-green-400 text-xs">온라인</p>
+          <p class="text-white text-sm font-medium"><%= current_user.name %></p>
+          <p class="text-emerald-400 text-xs">온라인</p>
         </div>
       </div>
     <% end %>
 
-    <a href="<%= friends_path %>" class="flex items-center space-x-3 px-4 py-3 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-all duration-200">
-      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
-      </svg>
-      <span class="font-medium">친구</span>
-      <% if logged_in? && current_user.pending_friend_request_count > 0 %>
-        <span class="ml-auto w-5 h-5 bg-white text-black text-xs font-bold rounded-full flex items-center justify-center"><%= current_user.pending_friend_request_count %></span>
-      <% end %>
-    </a>
-
-    <a href="<%= messages_path %>" class="flex items-center space-x-3 px-4 py-3 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-all duration-200">
-      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
-      </svg>
-      <span class="font-medium">메시지</span>
-      <% if logged_in? && current_user.unread_message_count > 0 %>
-        <span class="ml-auto w-5 h-5 bg-white text-black text-xs font-bold rounded-full flex items-center justify-center"><%= current_user.unread_message_count %></span>
-      <% end %>
-    </a>
-
-    <div class="border-t border-gray-700 my-3"></div>
-    <p class="px-4 text-xs text-gray-500 uppercase tracking-wider mb-2">통화</p>
-
-    <a href="<%= voice_path %>" class="flex items-center space-x-3 px-4 py-3 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-all duration-200">
-      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
-      </svg>
-      <span class="font-medium">음성연결</span>
-    </a>
-
-    <a href="<%= video_path %>" class="flex items-center space-x-3 px-4 py-3 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-all duration-200">
-      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
-      </svg>
-      <span class="font-medium">화상연결</span>
-    </a>
-
-    <a href="<%= screen_share_path %>" class="flex items-center space-x-3 px-4 py-3 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-all duration-200">
-      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
-      </svg>
-      <span class="font-medium">화면공유</span>
-    </a>
-
-    <a href="<%= group_screen_share_path %>" class="flex items-center space-x-3 px-4 py-3 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-all duration-200">
-      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
-      </svg>
-      <span class="font-medium">그룹 화면공유</span>
-    </a>
+    <% nav_items = [
+      { path: friends_path, icon: "M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z", label: "친구" },
+      { path: messages_path, icon: "M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z", label: "메시지" },
+      { path: voice_path, icon: "M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z", label: "음성연결" },
+      { path: video_path, icon: "M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z", label: "화상연결" },
+      { path: screen_share_path, icon: "M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z", label: "화면공유" },
+      { path: drawing_index_path, icon: "M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z", label: "그림방" },
+      { path: feedbacks_path, icon: "M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z", label: "피드백" }
+    ] %>
+    <% nav_items.each do |item| %>
+      <a href="<%= item[:path] %>" class="flex items-center space-x-3 px-3 py-2.5 rounded-lg btn-ghost text-sm">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="<%= item[:icon] %>"/></svg>
+        <span><%= item[:label] %></span>
+      </a>
+    <% end %>
 
     <% if logged_in? %>
-      <a href="<%= call_logs_path %>" class="flex items-center space-x-3 px-4 py-3 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-all duration-200">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
-        </svg>
-        <span class="font-medium">통화 기록</span>
+      <div class="border-t border-subtle my-3"></div>
+      <a href="<%= profile_path %>" class="flex items-center space-x-3 px-3 py-2.5 rounded-lg btn-ghost text-sm">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+        <span>프로필</span>
       </a>
-
-      <div class="border-t border-gray-700 my-3"></div>
-      <p class="px-4 text-xs text-gray-500 uppercase tracking-wider mb-2">설정</p>
-
-      <a href="<%= profile_path %>" class="flex items-center space-x-3 px-4 py-3 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-all duration-200">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
-        </svg>
-        <span class="font-medium">내 프로필</span>
+      <a href="<%= settings_path %>" class="flex items-center space-x-3 px-3 py-2.5 rounded-lg btn-ghost text-sm">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        <span>설정</span>
       </a>
-
-      <a href="<%= settings_path %>" class="flex items-center space-x-3 px-4 py-3 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-all duration-200">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-        </svg>
-        <span class="font-medium">설정</span>
-      </a>
-
-      <div class="mt-4">
-        <%= button_to logout_path, method: :delete, class: "w-full flex items-center justify-center space-x-2 px-4 py-3 text-red-400 hover:text-white hover:bg-red-600/20 rounded-lg transition-all duration-200", data: { turbo_confirm: "로그아웃 하시겠습니까?" } do %>
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
-          </svg>
-          <span class="font-medium">로그아웃</span>
+      <div class="mt-3">
+        <%= button_to logout_path, method: :delete, class: "w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm text-red-400 hover:bg-red-500/10 transition-colors", data: { turbo_confirm: "로그아웃 하시겠습니까?" } do %>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+          <span>로그아웃</span>
         <% end %>
       </div>
     <% end %>
   </div>
 </aside>
 
-<header class="bg-black backdrop-blur-xl border-b border-gray-800 sticky top-0 z-40">
-  <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="flex justify-between h-16">
+<!-- 데스크톱 헤더 -->
+<header class="bg-surface border-b border-subtle sticky top-0 z-40">
+  <nav class="max-w-6xl mx-auto px-6">
+    <div class="flex justify-between h-14">
       <div class="flex items-center space-x-3">
-        <!-- 햄버거 버튼 (왼쪽) -->
-        <button type="button" onclick="openSidebar()" class="md:hidden p-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-all duration-200">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
-          </svg>
+        <button id="hamburger-btn" type="button" class="md:hidden p-2 btn-ghost rounded-lg">
+          <svg class="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
-
-        <a href="<%= main_path %>" class="flex items-center space-x-3 group">
-          <!-- Layer 로고 -->
-          <div class="w-10 h-10 bg-white rounded-xl flex items-center justify-center shadow-lg group-hover:scale-105 transition-all duration-300">
-            <span class="text-lg font-black text-black">L</span>
-          </div>
-          <span class="text-xl font-bold text-white hidden sm:block">Layer</span>
-        </a>
+        <a href="<%= main_path %>" class="text-lg font-bold text-white tracking-tight">Layer</a>
       </div>
 
-      <!-- 메인 메뉴 -->
       <div class="hidden md:flex items-center space-x-1">
-        <a href="<%= friends_path %>" class="relative flex items-center space-x-2 px-4 py-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-all duration-200 group">
-          <svg class="w-5 h-5 text-gray-500 group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
-          </svg>
-          <span class="font-medium">친구</span>
-          <% if logged_in? && current_user.pending_friend_request_count > 0 %>
-            <span class="absolute -top-1 -right-1 w-5 h-5 bg-white text-black text-xs font-bold rounded-full flex items-center justify-center"><%= current_user.pending_friend_request_count %></span>
-          <% end %>
+        <a href="<%= friends_path %>" class="relative px-3 py-1.5 rounded-lg btn-ghost text-sm">친구
+          <% if logged_in? && current_user.pending_friend_request_count > 0 %><span class="absolute -top-1 -right-1 w-4 h-4 bg-violet-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center"><%= current_user.pending_friend_request_count %></span><% end %>
         </a>
-        <a href="<%= messages_path %>" class="relative flex items-center space-x-2 px-4 py-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-all duration-200 group">
-          <svg class="w-5 h-5 text-gray-500 group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
-          </svg>
-          <span class="font-medium">메시지</span>
-          <% if logged_in? && current_user.unread_message_count > 0 %>
-            <span class="absolute -top-1 -right-1 w-5 h-5 bg-white text-black text-xs font-bold rounded-full flex items-center justify-center"><%= current_user.unread_message_count %></span>
-          <% end %>
+        <a href="<%= messages_path %>" class="relative px-3 py-1.5 rounded-lg btn-ghost text-sm">메시지
+          <% if logged_in? && current_user.unread_message_count > 0 %><span class="absolute -top-1 -right-1 w-4 h-4 bg-violet-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center"><%= current_user.unread_message_count %></span><% end %>
         </a>
-        <a href="<%= voice_path %>" class="flex items-center space-x-2 px-4 py-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-all duration-200 group">
-          <svg class="w-5 h-5 text-gray-500 group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
-          </svg>
-          <span class="font-medium">음성연결</span>
-        </a>
-        <a href="<%= video_path %>" class="flex items-center space-x-2 px-4 py-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-all duration-200 group">
-          <svg class="w-5 h-5 text-gray-500 group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
-          </svg>
-          <span class="font-medium">화상연결</span>
-        </a>
-        <a href="<%= screen_share_path %>" class="flex items-center space-x-2 px-4 py-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-all duration-200 group">
-          <svg class="w-5 h-5 text-gray-500 group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
-          </svg>
-          <span class="font-medium">화면공유</span>
-        </a>
+        <a href="<%= voice_path %>" class="px-3 py-1.5 rounded-lg btn-ghost text-sm">음성</a>
+        <a href="<%= video_path %>" class="px-3 py-1.5 rounded-lg btn-ghost text-sm">화상</a>
+        <a href="<%= screen_share_path %>" class="px-3 py-1.5 rounded-lg btn-ghost text-sm">화면공유</a>
+        <a href="<%= drawing_index_path %>" class="px-3 py-1.5 rounded-lg btn-ghost text-sm">그림방</a>
+        <a href="<%= feedbacks_path %>" class="px-3 py-1.5 rounded-lg btn-ghost text-sm">피드백</a>
       </div>
-      <div class="flex items-center space-x-3">
-        <% if logged_in? %>
-          <!-- 알림 벨 버튼 -->
-          <div class="relative" id="notification-dropdown-container">
-            <button type="button" id="notification-bell-btn" class="relative p-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-all duration-200">
-              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-              </svg>
-              <!-- 알림 배지 -->
-              <span id="header-notification-badge" class="hidden absolute -top-1 -right-1 w-5 h-5 bg-white text-black text-xs font-bold rounded-full flex items-center justify-center animate-pulse">0</span>
-            </button>
 
-            <!-- 알림 드롭다운 패널 -->
-            <div id="notification-dropdown" class="hidden absolute right-0 mt-2 w-80 bg-gray-900 rounded-2xl shadow-2xl border border-gray-700 overflow-hidden z-50">
-              <div class="bg-white px-4 py-3">
-                <h3 class="text-black font-bold flex items-center">
-                  <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-                  </svg>
-                  알림
-                </h3>
-              </div>
-              <div id="header-notification-list" class="max-h-96 overflow-y-auto bg-gray-900">
-                <!-- 알림이 없을 때 -->
-                <div id="header-no-notifications" class="text-center py-8 px-4">
-                  <svg class="w-12 h-12 text-gray-600 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/>
-                  </svg>
-                  <p class="text-gray-500 text-sm">새로운 알림이 없습니다</p>
-                </div>
-                <!-- 알림 목록이 여기에 동적으로 추가됩니다 -->
-              </div>
-              <div class="border-t border-gray-700 px-4 py-3 bg-gray-800">
-                <a href="<%= voice_path %>" class="block text-center text-sm text-white hover:text-gray-300 font-medium">
-                  음성 채널로 이동
-                </a>
-              </div>
-            </div>
-          </div>
-        <% end %>
-
+      <div class="flex items-center space-x-2">
         <% if logged_in? %>
-          <div class="flex items-center space-x-3">
-            <a href="<%= settings_path %>" class="p-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-all duration-200" title="설정">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-              </svg>
-            </a>
-            <a href="<%= profile_path %>" class="flex items-center space-x-2 px-3 py-1.5 bg-gray-800 hover:bg-gray-700 rounded-full transition-all duration-200">
-              <div class="w-7 h-7 rounded-full overflow-hidden bg-gray-400 border-2 <%= current_user.avatar_border_color %>">
-                <img src="<%= current_user.avatar_url %>" alt="<%= current_user.name %>" class="w-full h-full object-cover grayscale">
-              </div>
-              <span class="text-sm font-medium text-black"><%= current_user.name %></span>
-            </a>
-            <%= button_to logout_path, method: :delete, class: "px-4 py-2 text-sm font-medium text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-all duration-200", data: { turbo_confirm: "로그아웃 하시겠습니까?" } do %>
-              <span class="flex items-center space-x-1">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
-                </svg>
-                <span>로그아웃</span>
-              </span>
-            <% end %>
-          </div>
-        <% else %>
-          <a href="<%= login_path %>" class="px-5 py-2.5 text-sm font-medium text-black bg-white rounded-xl hover:bg-gray-200 transform hover:scale-105 transition-all duration-300">
-            로그인
+          <a href="<%= settings_path %>" class="p-2 btn-ghost rounded-lg" title="설정">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
           </a>
+          <a href="<%= profile_path %>" class="flex items-center space-x-2 px-2 py-1 rounded-lg btn-ghost">
+            <div class="w-6 h-6 rounded-full overflow-hidden bg-zinc-800"><img src="<%= current_user.avatar_url %>" alt="" class="w-full h-full object-cover"></div>
+            <span class="text-sm"><%= current_user.name %></span>
+          </a>
+          <%= button_to logout_path, method: :delete, class: "p-2 btn-ghost rounded-lg text-zinc-500 hover:text-red-400", data: { turbo_confirm: "로그아웃 하시겠습니까?" } do %>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+          <% end %>
+        <% else %>
+          <a href="<%= login_path %>" class="px-4 py-1.5 btn-primary rounded-lg text-sm">로그인</a>
         <% end %>
       </div>
     </div>
   </nav>
-
 </header>
 
 <script>
-  // 사이드바 열기
-  function openSidebar() {
-    const sidebar = document.getElementById('sidebar');
-    const overlay = document.getElementById('sidebar-overlay');
-    if (sidebar && overlay) {
-      sidebar.classList.remove('-translate-x-full');
-      overlay.classList.remove('hidden');
-      document.body.style.overflow = 'hidden';
-    }
-  }
-
-  // 사이드바 닫기
-  function closeSidebar() {
-    const sidebar = document.getElementById('sidebar');
-    const overlay = document.getElementById('sidebar-overlay');
-    if (sidebar && overlay) {
-      sidebar.classList.add('-translate-x-full');
-      overlay.classList.add('hidden');
-      document.body.style.overflow = '';
-    }
-  }
-
-  function initHeaderEvents() {
-    // 알림 드롭다운 토글
-    const notificationBellBtn = document.getElementById('notification-bell-btn');
-    const notificationDropdown = document.getElementById('notification-dropdown');
-
-    if (notificationBellBtn && notificationDropdown && !notificationBellBtn.dataset.initialized) {
-      notificationBellBtn.dataset.initialized = 'true';
-      notificationBellBtn.addEventListener('click', function(e) {
-        e.stopPropagation();
-        notificationDropdown.classList.toggle('hidden');
-      });
-    }
-  }
-
-  // 외부 클릭 시 드롭다운 닫기 (한 번만 등록)
-  if (!window.headerClickListenerAdded) {
-    window.headerClickListenerAdded = true;
-    document.addEventListener('click', function(e) {
-      const container = document.getElementById('notification-dropdown-container');
-      const notificationDropdown = document.getElementById('notification-dropdown');
-      if (container && notificationDropdown && !container.contains(e.target)) {
-        notificationDropdown.classList.add('hidden');
-      }
-    });
-  }
-
-  // 초기 로드 및 Turbo 네비게이션 모두 지원
-  document.addEventListener('DOMContentLoaded', initHeaderEvents);
-  document.addEventListener('turbo:load', initHeaderEvents);
+  function openSidebar(){var s=document.getElementById('sidebar'),o=document.getElementById('sidebar-overlay');if(s&&o){s.classList.remove('-translate-x-full');o.classList.remove('hidden');document.body.style.overflow='hidden';}}
+  function closeSidebar(){var s=document.getElementById('sidebar'),o=document.getElementById('sidebar-overlay');if(s&&o){s.classList.add('-translate-x-full');o.classList.add('hidden');document.body.style.overflow='';}}
+  window.openSidebar=openSidebar;window.closeSidebar=closeSidebar;
+  function init(){['sidebar-close-btn','sidebar-overlay'].forEach(id=>{var e=document.getElementById(id);if(e&&!e.dataset.init){e.dataset.init='1';e.addEventListener('click',closeSidebar);e.addEventListener('touchend',e=>{e.preventDefault();closeSidebar();},{passive:false});}});var h=document.getElementById('hamburger-btn');if(h&&!h.dataset.init){h.dataset.init='1';h.addEventListener('click',openSidebar);h.addEventListener('touchend',e=>{e.preventDefault();openSidebar();},{passive:false});}}
+  document.addEventListener('DOMContentLoaded',init);document.addEventListener('turbo:load',init);
 </script>

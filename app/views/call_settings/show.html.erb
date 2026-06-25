@@ -1,0 +1,497 @@
+<div class="min-h-[calc(100vh-140px)] bg-gray-950">
+  <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- 헤더 -->
+    <div class="mb-8">
+      <h1 class="text-3xl font-bold text-white mb-2">통화 설정</h1>
+      <p class="text-gray-400">음성/영상 통화의 품질과 기능을 설정합니다</p>
+    </div>
+
+    <div class="space-y-6">
+      <!-- 오디오 설정 -->
+      <div class="bg-gray-900 rounded-2xl p-6 border border-gray-800">
+        <h2 class="text-lg font-bold text-white mb-4 flex items-center">
+          <svg class="w-5 h-5 mr-2 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
+          </svg>
+          오디오 설정
+        </h2>
+
+        <!-- 입력 장치 -->
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm text-gray-400 mb-2">입력 장치 (마이크)</label>
+            <select id="input-device" class="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-emerald-500">
+              <option value="">기본 마이크</option>
+            </select>
+          </div>
+
+          <!-- 입력 볼륨 -->
+          <div>
+            <div class="flex justify-between mb-2">
+              <label class="text-sm text-gray-400">입력 볼륨</label>
+              <span id="input-volume-value" class="text-sm text-white"><%= @settings.input_volume %>%</span>
+            </div>
+            <input type="range" id="input-volume" min="0" max="200" value="<%= @settings.input_volume %>"
+                   class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-emerald-500">
+            <canvas id="input-level" class="w-full h-2 mt-2 rounded-full"></canvas>
+          </div>
+
+          <!-- 출력 장치 -->
+          <div>
+            <label class="block text-sm text-gray-400 mb-2">출력 장치 (스피커)</label>
+            <select id="output-device" class="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-emerald-500">
+              <option value="">기본 스피커</option>
+            </select>
+          </div>
+
+          <!-- 출력 볼륨 -->
+          <div>
+            <div class="flex justify-between mb-2">
+              <label class="text-sm text-gray-400">출력 볼륨</label>
+              <span id="output-volume-value" class="text-sm text-white"><%= @settings.output_volume %>%</span>
+            </div>
+            <input type="range" id="output-volume" min="0" max="200" value="<%= @settings.output_volume %>"
+                   class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-emerald-500">
+          </div>
+        </div>
+      </div>
+
+      <!-- 노이즈 캔슬링 -->
+      <div class="bg-gray-900 rounded-2xl p-6 border border-gray-800">
+        <h2 class="text-lg font-bold text-white mb-4 flex items-center">
+          <svg class="w-5 h-5 mr-2 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+          </svg>
+          노이즈 캔슬링
+        </h2>
+
+        <div class="space-y-4">
+          <label class="flex items-center justify-between cursor-pointer">
+            <div>
+              <span class="text-white font-medium">노이즈 캔슬링 활성화</span>
+              <p class="text-sm text-gray-500">배경 잡음을 자동으로 제거합니다</p>
+            </div>
+            <input type="checkbox" id="noise-cancellation" <%= @settings.noise_cancellation ? 'checked' : '' %>
+                   class="w-5 h-5 text-emerald-500 bg-gray-700 border-gray-600 rounded focus:ring-emerald-500">
+          </label>
+
+          <div id="noise-level-container" class="<%= @settings.noise_cancellation ? '' : 'opacity-50' %>">
+            <label class="block text-sm text-gray-400 mb-2">노이즈 캔슬링 강도</label>
+            <div class="flex space-x-2">
+              <% [1, 2, 3].each do |level| %>
+                <button data-level="<%= level %>"
+                        class="noise-level-btn flex-1 py-2 rounded-lg transition-colors <%= @settings.noise_cancellation_level == level ? 'bg-emerald-500 text-white' : 'bg-gray-800 text-gray-400 hover:bg-gray-700' %>">
+                  <%= ['약함', '보통', '강함'][level - 1] %>
+                </button>
+              <% end %>
+            </div>
+          </div>
+
+          <label class="flex items-center justify-between cursor-pointer">
+            <div>
+              <span class="text-white font-medium">에코 제거</span>
+              <p class="text-sm text-gray-500">스피커에서 나오는 소리가 마이크로 들어가는 것을 방지</p>
+            </div>
+            <input type="checkbox" id="echo-cancellation" <%= @settings.echo_cancellation ? 'checked' : '' %>
+                   class="w-5 h-5 text-emerald-500 bg-gray-700 border-gray-600 rounded focus:ring-emerald-500">
+          </label>
+
+          <label class="flex items-center justify-between cursor-pointer">
+            <div>
+              <span class="text-white font-medium">자동 게인 컨트롤</span>
+              <p class="text-sm text-gray-500">입력 볼륨을 자동으로 조절</p>
+            </div>
+            <input type="checkbox" id="auto-gain-control" <%= @settings.auto_gain_control ? 'checked' : '' %>
+                   class="w-5 h-5 text-emerald-500 bg-gray-700 border-gray-600 rounded focus:ring-emerald-500">
+          </label>
+        </div>
+      </div>
+
+      <!-- 음성 감지 (VAD) -->
+      <div class="bg-gray-900 rounded-2xl p-6 border border-gray-800">
+        <h2 class="text-lg font-bold text-white mb-4 flex items-center">
+          <svg class="w-5 h-5 mr-2 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
+          </svg>
+          음성 감지
+        </h2>
+
+        <div class="space-y-4">
+          <label class="flex items-center justify-between cursor-pointer">
+            <div>
+              <span class="text-white font-medium">음성 감지 활성화 (VAD)</span>
+              <p class="text-sm text-gray-500">말할 때만 마이크가 활성화됩니다</p>
+            </div>
+            <input type="checkbox" id="vad-enabled" <%= @settings.vad_enabled ? 'checked' : '' %>
+                   class="w-5 h-5 text-emerald-500 bg-gray-700 border-gray-600 rounded focus:ring-emerald-500">
+          </label>
+
+          <div id="vad-threshold-container" class="<%= @settings.vad_enabled ? '' : 'opacity-50' %>">
+            <div class="flex justify-between mb-2">
+              <label class="text-sm text-gray-400">음성 감지 임계값</label>
+              <span id="vad-threshold-value" class="text-sm text-white"><%= @settings.vad_threshold %> dB</span>
+            </div>
+            <input type="range" id="vad-threshold" min="-100" max="0" value="<%= @settings.vad_threshold %>"
+                   class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-yellow-500">
+            <p class="text-xs text-gray-500 mt-1">낮을수록 작은 소리도 감지합니다</p>
+          </div>
+
+          <label class="flex items-center justify-between cursor-pointer">
+            <div>
+              <span class="text-white font-medium">푸시투토크 (PTT)</span>
+              <p class="text-sm text-gray-500">버튼을 누르고 있는 동안에만 말할 수 있습니다</p>
+            </div>
+            <input type="checkbox" id="push-to-talk" <%= @settings.push_to_talk ? 'checked' : '' %>
+                   class="w-5 h-5 text-emerald-500 bg-gray-700 border-gray-600 rounded focus:ring-emerald-500">
+          </label>
+
+          <div id="ptt-key-container" class="<%= @settings.push_to_talk ? '' : 'hidden' %>">
+            <label class="block text-sm text-gray-400 mb-2">PTT 키</label>
+            <button id="ptt-key-btn" class="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white hover:bg-gray-700 transition-colors">
+              <span id="ptt-key-display"><%= @settings.ptt_key %></span>
+              <span class="text-gray-500 text-sm ml-2">(클릭해서 변경)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 비디오 설정 -->
+      <div class="bg-gray-900 rounded-2xl p-6 border border-gray-800">
+        <h2 class="text-lg font-bold text-white mb-4 flex items-center">
+          <svg class="w-5 h-5 mr-2 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+          </svg>
+          비디오 설정
+        </h2>
+
+        <div class="space-y-4">
+          <!-- 비디오 장치 -->
+          <div>
+            <label class="block text-sm text-gray-400 mb-2">카메라</label>
+            <select id="video-device" class="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-emerald-500">
+              <option value="">기본 카메라</option>
+            </select>
+          </div>
+
+          <!-- 화질 설정 -->
+          <div>
+            <label class="block text-sm text-gray-400 mb-2">화질</label>
+            <select id="video-quality" class="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-emerald-500">
+              <option value="auto" <%= @settings.video_quality == 'auto' ? 'selected' : '' %>>자동 (권장)</option>
+              <option value="1080p" <%= @settings.video_quality == '1080p' ? 'selected' : '' %>>1080p (Full HD)</option>
+              <option value="720p" <%= @settings.video_quality == '720p' ? 'selected' : '' %>>720p (HD)</option>
+              <option value="480p" <%= @settings.video_quality == '480p' ? 'selected' : '' %>>480p (SD)</option>
+              <option value="360p" <%= @settings.video_quality == '360p' ? 'selected' : '' %>>360p (저화질)</option>
+            </select>
+          </div>
+
+          <label class="flex items-center justify-between cursor-pointer">
+            <div>
+              <span class="text-white font-medium">하드웨어 가속</span>
+              <p class="text-sm text-gray-500">GPU를 사용하여 비디오 인코딩 가속</p>
+            </div>
+            <input type="checkbox" id="hardware-acceleration" <%= @settings.hardware_acceleration ? 'checked' : '' %>
+                   class="w-5 h-5 text-emerald-500 bg-gray-700 border-gray-600 rounded focus:ring-emerald-500">
+          </label>
+
+          <!-- 카메라 미리보기 -->
+          <div>
+            <label class="block text-sm text-gray-400 mb-2">미리보기</label>
+            <div class="relative aspect-video bg-gray-800 rounded-xl overflow-hidden">
+              <video id="camera-preview" autoplay playsinline muted class="w-full h-full object-cover"></video>
+              <div id="preview-placeholder" class="absolute inset-0 flex items-center justify-center">
+                <button id="start-preview" class="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-white rounded-lg transition-colors">
+                  미리보기 시작
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 가상 배경 -->
+      <div class="bg-gray-900 rounded-2xl p-6 border border-gray-800">
+        <h2 class="text-lg font-bold text-white mb-4 flex items-center">
+          <svg class="w-5 h-5 mr-2 text-pink-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+          </svg>
+          가상 배경
+        </h2>
+
+        <div class="space-y-4">
+          <label class="flex items-center justify-between cursor-pointer">
+            <div>
+              <span class="text-white font-medium">가상 배경 사용</span>
+              <p class="text-sm text-gray-500">배경을 블러 처리하거나 이미지로 교체</p>
+            </div>
+            <input type="checkbox" id="virtual-background-enabled" <%= @settings.virtual_background_enabled ? 'checked' : '' %>
+                   class="w-5 h-5 text-emerald-500 bg-gray-700 border-gray-600 rounded focus:ring-emerald-500">
+          </label>
+
+          <div id="virtual-background-options" class="<%= @settings.virtual_background_enabled ? '' : 'opacity-50 pointer-events-none' %>">
+            <!-- 배경 타입 선택 -->
+            <div class="grid grid-cols-3 gap-3 mb-4">
+              <button data-type="none" class="vbg-type-btn p-4 rounded-xl border-2 transition-all <%= @settings.virtual_background_type == 'none' ? 'border-emerald-500 bg-emerald-500/10' : 'border-gray-700 hover:border-gray-600' %>">
+                <div class="w-full aspect-video bg-gray-800 rounded-lg mb-2 flex items-center justify-center">
+                  <svg class="w-8 h-8 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                  </svg>
+                </div>
+                <span class="text-sm text-white">없음</span>
+              </button>
+              <button data-type="blur" class="vbg-type-btn p-4 rounded-xl border-2 transition-all <%= @settings.virtual_background_type == 'blur' ? 'border-emerald-500 bg-emerald-500/10' : 'border-gray-700 hover:border-gray-600' %>">
+                <div class="w-full aspect-video bg-gradient-to-br from-gray-700 to-gray-800 rounded-lg mb-2 flex items-center justify-center blur-sm">
+                  <div class="w-8 h-8 bg-white/50 rounded-full"></div>
+                </div>
+                <span class="text-sm text-white">블러</span>
+              </button>
+              <button data-type="image" class="vbg-type-btn p-4 rounded-xl border-2 transition-all <%= @settings.virtual_background_type == 'image' ? 'border-emerald-500 bg-emerald-500/10' : 'border-gray-700 hover:border-gray-600' %>">
+                <div class="w-full aspect-video bg-gradient-to-br from-blue-500 to-purple-500 rounded-lg mb-2"></div>
+                <span class="text-sm text-white">이미지</span>
+              </button>
+            </div>
+
+            <!-- 블러 강도 -->
+            <div id="blur-strength-container" class="<%= @settings.virtual_background_type == 'blur' ? '' : 'hidden' %>">
+              <div class="flex justify-between mb-2">
+                <label class="text-sm text-gray-400">블러 강도</label>
+                <span id="blur-strength-value" class="text-sm text-white"><%= @settings.blur_strength %></span>
+              </div>
+              <input type="range" id="blur-strength" min="1" max="20" value="<%= @settings.blur_strength %>"
+                     class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-pink-500">
+            </div>
+
+            <!-- 배경 이미지 업로드 -->
+            <div id="background-image-container" class="<%= @settings.virtual_background_type == 'image' ? '' : 'hidden' %>">
+              <label class="block text-sm text-gray-400 mb-2">배경 이미지</label>
+              <div class="grid grid-cols-4 gap-2">
+                <!-- 기본 배경들 -->
+                <button class="bg-img-btn aspect-video rounded-lg bg-gradient-to-br from-blue-500 to-purple-500 border-2 border-transparent hover:border-emerald-500"></button>
+                <button class="bg-img-btn aspect-video rounded-lg bg-gradient-to-br from-green-500 to-teal-500 border-2 border-transparent hover:border-emerald-500"></button>
+                <button class="bg-img-btn aspect-video rounded-lg bg-gradient-to-br from-orange-500 to-red-500 border-2 border-transparent hover:border-emerald-500"></button>
+                <label class="aspect-video rounded-lg bg-gray-800 border-2 border-dashed border-gray-700 hover:border-emerald-500 cursor-pointer flex items-center justify-center">
+                  <svg class="w-6 h-6 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
+                  </svg>
+                  <input type="file" id="custom-background" accept="image/*" class="hidden">
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- E2E 암호화 -->
+      <div class="bg-gray-900 rounded-2xl p-6 border border-gray-800">
+        <h2 class="text-lg font-bold text-white mb-4 flex items-center">
+          <svg class="w-5 h-5 mr-2 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+          </svg>
+          보안
+        </h2>
+
+        <div class="space-y-4">
+          <label class="flex items-center justify-between cursor-pointer">
+            <div>
+              <span class="text-white font-medium">종단간 암호화 (E2EE)</span>
+              <p class="text-sm text-gray-500">통화 내용이 완전히 암호화됩니다</p>
+              <p class="text-xs text-yellow-500 mt-1">일부 브라우저에서만 지원됩니다</p>
+            </div>
+            <input type="checkbox" id="e2ee-enabled" <%= @settings.e2ee_enabled ? 'checked' : '' %>
+                   class="w-5 h-5 text-emerald-500 bg-gray-700 border-gray-600 rounded focus:ring-emerald-500">
+          </label>
+        </div>
+      </div>
+
+      <!-- 저장 버튼 -->
+      <div class="flex justify-end">
+        <button id="save-settings" class="px-6 py-3 bg-emerald-500 hover:bg-emerald-400 text-white font-bold rounded-xl transition-colors">
+          설정 저장
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  var csrfToken = document.querySelector('meta[name="csrf-token"]');
+  csrfToken = csrfToken ? csrfToken.getAttribute('content') : '';
+
+  // 장치 목록 가져오기
+  async function loadDevices() {
+    try {
+      await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+      var devices = await navigator.mediaDevices.enumerateDevices();
+
+      var inputSelect = document.getElementById('input-device');
+      var outputSelect = document.getElementById('output-device');
+      var videoSelect = document.getElementById('video-device');
+
+      devices.forEach(function(device) {
+        var option = document.createElement('option');
+        option.value = device.deviceId;
+        option.textContent = device.label || (device.kind + ' ' + (device.deviceId.substring(0, 8)));
+
+        if (device.kind === 'audioinput') {
+          inputSelect.appendChild(option.cloneNode(true));
+        } else if (device.kind === 'audiooutput') {
+          outputSelect.appendChild(option.cloneNode(true));
+        } else if (device.kind === 'videoinput') {
+          videoSelect.appendChild(option.cloneNode(true));
+        }
+      });
+    } catch (err) {
+      console.error('장치 접근 실패:', err);
+    }
+  }
+
+  loadDevices();
+
+  // 설정 변경 함수
+  function updateSetting(key, value) {
+    fetch('/call_settings/single', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      body: JSON.stringify({ key: key, value: value })
+    });
+  }
+
+  // 볼륨 슬라이더
+  document.getElementById('input-volume').addEventListener('input', function(e) {
+    document.getElementById('input-volume-value').textContent = e.target.value + '%';
+    updateSetting('input_volume', parseInt(e.target.value));
+  });
+
+  document.getElementById('output-volume').addEventListener('input', function(e) {
+    document.getElementById('output-volume-value').textContent = e.target.value + '%';
+    updateSetting('output_volume', parseInt(e.target.value));
+  });
+
+  // 체크박스들
+  ['noise-cancellation', 'echo-cancellation', 'auto-gain-control', 'vad-enabled', 'push-to-talk', 'hardware-acceleration', 'virtual-background-enabled', 'e2ee-enabled'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('change', function(e) {
+        var key = id.replace(/-/g, '_');
+        updateSetting(key, e.target.checked);
+
+        // UI 업데이트
+        if (id === 'noise-cancellation') {
+          document.getElementById('noise-level-container').classList.toggle('opacity-50', !e.target.checked);
+        }
+        if (id === 'vad-enabled') {
+          document.getElementById('vad-threshold-container').classList.toggle('opacity-50', !e.target.checked);
+        }
+        if (id === 'push-to-talk') {
+          document.getElementById('ptt-key-container').classList.toggle('hidden', !e.target.checked);
+        }
+        if (id === 'virtual-background-enabled') {
+          document.getElementById('virtual-background-options').classList.toggle('opacity-50', !e.target.checked);
+          document.getElementById('virtual-background-options').classList.toggle('pointer-events-none', !e.target.checked);
+        }
+      });
+    }
+  });
+
+  // 노이즈 캔슬링 레벨
+  document.querySelectorAll('.noise-level-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var level = parseInt(this.dataset.level);
+      updateSetting('noise_cancellation_level', level);
+
+      document.querySelectorAll('.noise-level-btn').forEach(function(b) {
+        b.classList.remove('bg-emerald-500', 'text-white');
+        b.classList.add('bg-gray-800', 'text-gray-400');
+      });
+      this.classList.remove('bg-gray-800', 'text-gray-400');
+      this.classList.add('bg-emerald-500', 'text-white');
+    });
+  });
+
+  // VAD 임계값
+  document.getElementById('vad-threshold').addEventListener('input', function(e) {
+    document.getElementById('vad-threshold-value').textContent = e.target.value + ' dB';
+    updateSetting('vad_threshold', parseInt(e.target.value));
+  });
+
+  // 블러 강도
+  document.getElementById('blur-strength').addEventListener('input', function(e) {
+    document.getElementById('blur-strength-value').textContent = e.target.value;
+    updateSetting('blur_strength', parseInt(e.target.value));
+  });
+
+  // 비디오 화질
+  document.getElementById('video-quality').addEventListener('change', function(e) {
+    updateSetting('video_quality', e.target.value);
+  });
+
+  // 가상 배경 타입
+  document.querySelectorAll('.vbg-type-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var type = this.dataset.type;
+      updateSetting('virtual_background_type', type);
+
+      document.querySelectorAll('.vbg-type-btn').forEach(function(b) {
+        b.classList.remove('border-emerald-500', 'bg-emerald-500/10');
+        b.classList.add('border-gray-700');
+      });
+      this.classList.remove('border-gray-700');
+      this.classList.add('border-emerald-500', 'bg-emerald-500/10');
+
+      document.getElementById('blur-strength-container').classList.toggle('hidden', type !== 'blur');
+      document.getElementById('background-image-container').classList.toggle('hidden', type !== 'image');
+    });
+  });
+
+  // PTT 키 설정
+  document.getElementById('ptt-key-btn').addEventListener('click', function() {
+    var display = document.getElementById('ptt-key-display');
+    display.textContent = '아무 키나 누르세요...';
+
+    var handler = function(e) {
+      e.preventDefault();
+      var key = e.code || e.key;
+      display.textContent = key;
+      updateSetting('ptt_key', key);
+      document.removeEventListener('keydown', handler);
+    };
+    document.addEventListener('keydown', handler);
+  });
+
+  // 카메라 미리보기
+  document.getElementById('start-preview').addEventListener('click', async function() {
+    try {
+      var stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      var video = document.getElementById('camera-preview');
+      video.srcObject = stream;
+      document.getElementById('preview-placeholder').classList.add('hidden');
+    } catch (err) {
+      alert('카메라 접근에 실패했습니다');
+    }
+  });
+
+  // 배경 이미지 업로드
+  document.getElementById('custom-background').addEventListener('change', function(e) {
+    var file = e.target.files[0];
+    if (!file) return;
+
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      fetch('/call_settings/background', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+        body: JSON.stringify({ image: e.target.result })
+      })
+      .then(function(res) { return res.json(); })
+      .then(function(data) {
+        if (data.success) {
+          alert('배경 이미지가 업로드되었습니다');
+        }
+      });
+    };
+    reader.readAsDataURL(file);
+  });
+})();
+</script>

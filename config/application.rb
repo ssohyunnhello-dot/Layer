@@ -28,6 +28,10 @@ module Rails8full
     # Common ones are `templates`, `generators`, or `middleware`, for example.
     config.autoload_lib(ignore: %w[assets tasks])
 
+    # CSRF 심층방어: 세션/쿠키에 SameSite=Lax 명시 적용.
+    # (production 의 force_ssl=true 와 함께 Secure 속성도 자동 부여됨)
+    config.action_dispatch.cookies_same_site_protection = :lax
+
     # Configuration for the application, engines, and railties goes here.
     #
     # These settings can be overridden in specific environments using the files

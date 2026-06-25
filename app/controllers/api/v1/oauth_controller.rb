@@ -101,12 +101,24 @@ module Api
 
         app = ApiApplication.find_by(client_id: client_id)
 
-        unless app && app.client_secret == client_secret
+        unless app && secret_matches?(app.client_secret, client_secret)
           render json: { error: 'invalid_client' }, status: :unauthorized
           return nil
         end
 
         app
+      end
+
+      # 타이밍 공격 방지를 위한 상수시간 비교.
+      # secure_compare 는 길이가 다르면 예외를 던지므로,
+      # 양쪽을 SHA256 으로 고정 길이 해시한 뒤 비교한다.
+      def secret_matches?(expected, given)
+        return false if expected.blank? || given.blank?
+
+        ActiveSupport::SecurityUtils.secure_compare(
+          Digest::SHA256.hexdigest(expected.to_s),
+          Digest::SHA256.hexdigest(given.to_s)
+        )
       end
     end
   end

@@ -16,7 +16,11 @@ Rails.application.configure do
   config.action_controller.perform_caching = true
 
   # Cache assets for far-future expiry since they are all digest stamped.
-  config.public_file_server.headers = { "cache-control" => "public, max-age=#{1.year.to_i}" }
+  # nosniff: 업로드/정적 파일의 MIME 스니핑을 막아 위장 파일을 통한 저장형 XSS 를 방지한다.
+  config.public_file_server.headers = {
+    "cache-control" => "public, max-age=#{1.year.to_i}",
+    "x-content-type-options" => "nosniff"
+  }
 
   # Enable serving of images, stylesheets, and JavaScripts from an asset server.
   # config.asset_host = "http://assets.example.com"
@@ -80,15 +84,14 @@ Rails.application.configure do
   # Only use :id for inspections in production.
   config.active_record.attributes_for_inspect = [ :id ]
 
-  # Enable DNS rebinding protection and other `Host` header attacks.
-  # config.hosts = [
-  #   "example.com",     # Allow requests from example.com
-  #   /.*\.example\.com/ # Allow requests from subdomains like `www.example.com`
-  # ]
-  #
-  # Skip DNS rebinding protection for the default health check endpoint.
-  # config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
+  # DNS 리바인딩 및 Host 헤더 공격 방어 (Host Authorization).
+  # 허용 호스트는 RAILS_ALLOWED_HOSTS(콤마 구분) 환경변수로 지정한다.
+  # 예: RAILS_ALLOWED_HOSTS="layer.com,www.layer.com,.layer.com"
+  #   - 앞에 점(.)이 붙은 값은 해당 도메인과 모든 서브도메인을 허용한다.
+  # 설정이 없으면 Rails 기본 보호가 그대로 유지되어 알 수 없는 Host 를 차단한다.
+  allowed_hosts = ENV.fetch("RAILS_ALLOWED_HOSTS", "").split(",").map(&:strip).reject(&:blank?)
+  config.hosts.concat(allowed_hosts) if allowed_hosts.any?
 
-  # Allow all hosts
-  config.hosts.clear
+  # 헬스체크 엔드포인트는 Host 검사에서 제외 (로드밸런서/모니터링 IP 접근 허용).
+  config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
 end

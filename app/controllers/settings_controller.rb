@@ -62,9 +62,9 @@ class SettingsController < ApplicationController
       return render json: { success: false, error: "현재 비밀번호가 일치하지 않습니다" }, status: :unauthorized
     end
 
-    # 새 비밀번호 확인
-    if new_password.blank? || new_password.length < 6
-      return render json: { success: false, error: "새 비밀번호는 6자 이상이어야 합니다" }, status: :unprocessable_entity
+    # 새 비밀번호 확인 (모델 정책과 동일하게 최소 길이 통일)
+    if new_password.blank? || new_password.length < User::PASSWORD_MIN_LENGTH
+      return render json: { success: false, error: "새 비밀번호는 #{User::PASSWORD_MIN_LENGTH}자 이상이어야 하며 영문과 숫자를 포함해야 합니다" }, status: :unprocessable_entity
     end
 
     if new_password != new_password_confirmation

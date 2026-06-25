@@ -18,7 +18,12 @@ Rails.application.configure do
     policy.object_src :none
 
     # 스크립트 소스
-    policy.script_src :self, :https, :unsafe_inline, :unsafe_eval,
+    # 보안 강화:
+    #   - :https 와일드카드 제거 → 임의의 https 출처에서 스크립트 로딩 차단(self + Pusher 만 허용)
+    #   - :unsafe_eval 제거 → eval / new Function 기반 코드 실행 차단
+    #   - :unsafe_inline 은 현재 뷰에 인라인 이벤트 핸들러(onclick 등 222개)가 남아 있어 유지.
+    #     ※ 후속 작업으로 인라인 핸들러를 addEventListener 로 옮긴 뒤 제거하고 nonce 로 전환할 것.
+    policy.script_src :self, :unsafe_inline,
                       "https://*.pusher.com",
                       "https://*.pusherapp.com"
 

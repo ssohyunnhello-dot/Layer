@@ -19,6 +19,8 @@ module Admin
       end
 
       @user.update(admin: !@user.admin?)
+      log_admin_action("user.toggle_admin", target: @user,
+                       details: { email: @user.email, admin: @user.admin? })
       render json: { success: true, admin: @user.admin? }
     end
 
@@ -32,9 +34,11 @@ module Admin
 
       if @user.locked?
         @user.update(locked_at: nil, failed_login_attempts: 0)
+        log_admin_action("user.unlock", target: @user, details: { email: @user.email })
         render json: { success: true, locked: false }
       else
         @user.update(locked_at: Time.current)
+        log_admin_action("user.lock", target: @user, details: { email: @user.email })
         render json: { success: true, locked: true }
       end
     end
@@ -47,7 +51,11 @@ module Admin
         return render json: { success: false, error: "자신의 계정은 삭제할 수 없습니다" }, status: :forbidden
       end
 
+      # 삭제 전에 식별 정보를 캡처해 감사 로그에 남긴다 (하드 삭제라 이후 복원 불가).
+      snapshot = { id: @user.id, email: @user.email, name: @user.name, nickname: @user.nickname }
+
       if @user.destroy
+        log_admin_action("user.destroy", target: @user, details: snapshot)
         render json: { success: true }
       else
         render json: { success: false, error: "삭제에 실패했습니다" }, status: :unprocessable_entity

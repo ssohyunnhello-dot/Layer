@@ -30,6 +30,12 @@ module Admin
         return render json: { success: false, error: "파일 크기가 너무 큽니다 (최대 10MB)" }, status: :bad_request
       end
 
+      # 내용 기반 검증: 디코딩된 바이트가 실제 이미지인지 확인 (위장 파일 차단)
+      decoded = Base64.decode64(image_data)
+      unless image_content_valid?(decoded, extension)
+        return render json: { success: false, error: "이미지 내용이 확장자와 일치하지 않습니다" }, status: :bad_request
+      end
+
       # Generate safe unique filename (no user input in filename)
       filename = "clipboard_#{Time.current.strftime('%Y%m%d_%H%M%S')}_#{SecureRandom.hex(8)}.#{extension}"
       filepath = UPLOAD_DIR.join(filename)
@@ -43,7 +49,7 @@ module Admin
         FileUtils.mkdir_p(UPLOAD_DIR) unless Dir.exist?(UPLOAD_DIR)
 
         File.open(filepath, "wb") do |file|
-          file.write(Base64.decode64(image_data))
+          file.write(decoded)
         end
 
         render json: {
@@ -75,6 +81,12 @@ module Admin
         return render json: { success: false, error: "허용되지 않는 파일 형식입니다" }, status: :bad_request
       end
 
+      # 내용 기반 검증: 이미지 확장자라면 실제 바이트가 이미지인지 확인 (위장 파일 차단)
+      content = uploaded_file.read
+      unless image_content_valid?(content, extension)
+        return render json: { success: false, error: "파일 내용이 확장자와 일치하지 않습니다" }, status: :bad_request
+      end
+
       # Generate safe unique filename (no user input in filename to prevent path traversal)
       filename = "file_#{Time.current.strftime('%Y%m%d_%H%M%S')}_#{SecureRandom.hex(8)}.#{extension}"
       filepath = UPLOAD_DIR.join(filename)
@@ -88,7 +100,7 @@ module Admin
         FileUtils.mkdir_p(UPLOAD_DIR) unless Dir.exist?(UPLOAD_DIR)
 
         File.open(filepath, "wb") do |file|
-          file.write(uploaded_file.read)
+          file.write(content)
         end
 
         render json: {
@@ -111,6 +123,18 @@ module Admin
 
       extension = match[1].downcase
       ALLOWED_IMAGE_EXTENSIONS.include?(extension) ? extension : nil
+    end
+
+    # 내용 기반 이미지 검증.
+    # 이미지 확장자인 경우에만, 실제 바이트의 MIME 이 image/* 인지 확인한다.
+    # (HTML/스크립트를 .png 등으로 위장해 올리는 저장형 XSS 차단)
+    # 비이미지(pdf/doc/xls 등)는 매직바이트 판별이 불안정하므로 확장자+nosniff 헤더로 방어한다.
+    def image_content_valid?(binary, extension)
+      return true unless ALLOWED_IMAGE_EXTENSIONS.include?(extension.to_s.downcase)
+      return false if binary.blank?
+
+      mime = Marcel::MimeType.for(StringIO.new(binary))
+      mime.to_s.start_with?("image/")
     end
 
     # 파일명에서 확장자만 안전하게 추출

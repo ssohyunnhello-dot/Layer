@@ -4,6 +4,9 @@ import "@hotwired/turbo-rails"
 import { Application } from "@hotwired/stimulus"
 import "./channels/voice_notification_channel"
 import "./channels/webrtc_manager"
+import "./channels/push_notification_manager"
+import "./drawing/index"
+import "./app_transitions"
 
 // Start Stimulus application
 const application = Application.start()

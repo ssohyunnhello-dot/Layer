@@ -1,190 +1,74 @@
-<div class="min-h-screen relative overflow-hidden bg-black" data-controller="modal">
-  <div class="relative z-10 flex items-center justify-center min-h-screen px-4 py-12">
-    <!-- 로그인 카드 -->
-    <div class="w-full max-w-md">
-      <!-- 카드 -->
-      <div class="bg-gray-900 rounded-3xl border border-gray-800 p-8 md:p-10">
-        <!-- Layer 로고 -->
-        <div class="text-center mb-10">
-          <div class="inline-flex items-center justify-center w-20 h-20 bg-white rounded-2xl mb-5 transform hover:scale-105 transition-transform duration-300">
-            <span class="text-3xl font-black text-black tracking-tight">L</span>
-          </div>
-          <h1 class="text-4xl font-bold text-white mb-2 tracking-tight">Layer</h1>
-          <p class="text-gray-500 text-sm font-light">신소현layer앱에 오신 것을 환영합니다</p>
-        </div>
-
-        <% if flash[:alert] %>
-          <div class="mb-6 p-4 bg-gray-800 border border-gray-700 text-gray-300 rounded-xl text-sm flex items-center space-x-2">
-            <svg class="w-5 h-5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-              <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
-            </svg>
-            <span><%= flash[:alert] %></span>
-          </div>
-        <% end %>
-
-        <% if flash[:notice] %>
-          <div class="mb-6 p-4 bg-white border border-gray-200 text-black rounded-xl text-sm flex items-center space-x-2">
-            <svg class="w-5 h-5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-              <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
-            </svg>
-            <span><%= flash[:notice] %></span>
-          </div>
-        <% end %>
-
-        <%= form_with url: login_path, method: :post, class: "space-y-6" do |f| %>
-          <div class="space-y-2">
-            <label for="email" class="block text-sm font-medium text-gray-400 ml-1">이메일</label>
-            <div class="relative group">
-              <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                <svg class="w-5 h-5 text-gray-500 group-focus-within:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207"/>
-                </svg>
-              </div>
-              <input type="email" name="email" id="email" required autocomplete="email"
-                     class="w-full pl-12 pr-4 py-4 bg-gray-800 border border-gray-700 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-white/50 focus:border-white transition-all duration-300"
-                     placeholder="example@email.com">
-            </div>
-          </div>
-
-          <div class="space-y-2">
-            <label for="password" class="block text-sm font-medium text-gray-400 ml-1">비밀번호</label>
-            <div class="relative group">
-              <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                <svg class="w-5 h-5 text-gray-500 group-focus-within:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
-                </svg>
-              </div>
-              <input type="password" name="password" id="password" required autocomplete="current-password"
-                     class="w-full pl-12 pr-4 py-4 bg-gray-800 border border-gray-700 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-white/50 focus:border-white transition-all duration-300"
-                     placeholder="••••••••">
-            </div>
-          </div>
-
-          <div class="flex items-center justify-between text-sm">
-            <label class="flex items-center cursor-pointer group">
-              <input type="checkbox" name="remember_me" class="w-4 h-4 bg-gray-800 border-gray-700 rounded text-white focus:ring-white/50 focus:ring-offset-0">
-              <span class="ml-2 text-gray-500 group-hover:text-gray-300 transition-colors">로그인 상태 유지</span>
-            </label>
-            <a href="#" class="text-white hover:text-gray-300 transition-colors font-medium">비밀번호 찾기</a>
-          </div>
-
-          <button type="submit"
-                  class="w-full py-4 bg-white text-black font-semibold rounded-xl hover:bg-gray-200 transform hover:scale-[1.02] transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-white/50">
-            로그인
-          </button>
-        <% end %>
-
-        <div class="mt-8 pt-6 border-t border-gray-800 text-center">
-          <p class="text-gray-500 text-sm">계정이 없으신가요?
-            <button type="button" data-action="click->modal#open" class="text-white hover:text-gray-300 font-semibold ml-1 transition-colors">
-              회원가입
-            </button>
-          </p>
-        </div>
-      </div>
-
-      <!-- 하단 장식 텍스트 -->
-      <p class="text-center text-gray-600 text-xs mt-8">
-        &copy; 2024 Layer. Crafted with care.
-      </p>
+<div class="min-h-screen flex items-center justify-center px-4 py-12" data-controller="modal">
+  <div class="w-full max-w-sm">
+    <div class="text-center mb-10 animate-in">
+      <h1 class="text-3xl font-bold text-white mb-2 tracking-tight">Layer</h1>
+      <p class="text-muted text-sm">함께 그리는 즐거움</p>
     </div>
+
+    <div class="card rounded-xl p-6 animate-in delay-1">
+      <% if flash[:alert] %>
+        <div class="mb-4 p-3 bg-red-500/10 border border-red-500/20 text-red-400 rounded-lg text-sm"><%= flash[:alert] %></div>
+      <% end %>
+      <% if flash[:notice] %>
+        <div class="mb-4 p-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-lg text-sm"><%= flash[:notice] %></div>
+      <% end %>
+
+      <%= form_with url: login_path, method: :post, class: "space-y-4", data: { turbo: false } do |f| %>
+        <div>
+          <label for="email" class="block text-xs font-medium text-muted mb-1.5">이메일</label>
+          <input type="email" name="email" id="email" required autocomplete="email" class="w-full px-3 py-2.5 input-field rounded-lg text-sm" placeholder="example@email.com">
+        </div>
+        <div>
+          <label for="password" class="block text-xs font-medium text-muted mb-1.5">비밀번호</label>
+          <input type="password" name="password" id="password" required autocomplete="current-password" class="w-full px-3 py-2.5 input-field rounded-lg text-sm" placeholder="••••••••">
+        </div>
+        <button type="submit" class="w-full py-2.5 btn-primary rounded-lg text-sm mt-2">로그인</button>
+      <% end %>
+
+      <div class="mt-5 pt-4 border-t border-subtle text-center">
+        <p class="text-muted text-sm">계정이 없으신가요?
+          <button type="button" data-action="click->modal#open" class="text-white font-medium ml-1 hover:underline">회원가입</button>
+        </p>
+      </div>
+    </div>
+
+    <p class="text-center text-zinc-700 text-xs mt-6">&copy; <%= Time.current.year %> Layer</p>
   </div>
 
   <!-- 회원가입 모달 -->
   <div data-modal-target="container" class="hidden fixed inset-0 z-50 overflow-y-auto">
     <div class="flex items-center justify-center min-h-screen px-4 py-8">
-      <!-- 오버레이 -->
-      <div data-action="click->modal#close" class="fixed inset-0 bg-black/80 backdrop-blur-sm transition-opacity"></div>
-
-      <!-- 모달 컨텐츠 -->
-      <div class="relative w-full max-w-md transform transition-all">
-        <div class="bg-gray-900 rounded-3xl border border-gray-800 p-8">
-          <button type="button" data-action="click->modal#close" class="absolute top-5 right-5 text-gray-500 hover:text-white transition-colors">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-            </svg>
-          </button>
-
-          <div class="text-center mb-8">
-            <div class="inline-flex items-center justify-center w-16 h-16 bg-white rounded-2xl mb-4">
-              <span class="text-2xl font-black text-black">L</span>
-            </div>
-            <h2 class="text-2xl font-bold text-white mb-1">회원가입</h2>
-            <p class="text-gray-500 text-sm">Layer와 함께 시작하세요</p>
+      <div data-action="click->modal#close" class="fixed inset-0 bg-black/70"></div>
+      <div class="relative w-full max-w-sm">
+        <div class="card rounded-xl p-6">
+          <div class="flex justify-between items-center mb-5">
+            <h2 class="text-lg font-bold text-white">회원가입</h2>
+            <button type="button" data-action="click->modal#close" class="p-1 btn-ghost rounded-lg"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button>
           </div>
-
-          <div id="signup-errors" class="hidden mb-4 p-3 bg-gray-800 border border-gray-700 text-gray-300 rounded-xl text-sm"></div>
-
-          <%= form_with url: signup_path, method: :post, id: "signup-form", data: { turbo: false }, class: "space-y-5" do |f| %>
-            <div class="space-y-1">
-              <label for="signup_name" class="block text-sm font-medium text-gray-400 ml-1">이름</label>
-              <div class="relative group">
-                <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                  <svg class="w-5 h-5 text-gray-500 group-focus-within:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
-                  </svg>
-                </div>
-                <input type="text" name="user[name]" id="signup_name" required minlength="2"
-                       class="w-full pl-12 pr-4 py-3.5 bg-gray-800 border border-gray-700 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-white/50 focus:border-white transition-all duration-300"
-                       placeholder="홍길동">
-              </div>
+          <div id="signup-errors" class="hidden mb-4 p-3 bg-red-500/10 border border-red-500/20 text-red-400 rounded-lg text-sm"></div>
+          <%= form_with url: signup_path, method: :post, id: "signup-form", data: { turbo: false }, class: "space-y-3" do |f| %>
+            <div>
+              <label class="block text-xs font-medium text-muted mb-1.5">이름</label>
+              <input type="text" name="user[name]" required minlength="2" class="w-full px-3 py-2.5 input-field rounded-lg text-sm" placeholder="홍길동">
             </div>
-
-            <div class="space-y-1">
-              <label for="signup_email" class="block text-sm font-medium text-gray-400 ml-1">이메일</label>
-              <div class="relative group">
-                <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                  <svg class="w-5 h-5 text-gray-500 group-focus-within:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207"/>
-                  </svg>
-                </div>
-                <input type="email" name="user[email]" id="signup_email" required
-                       class="w-full pl-12 pr-4 py-3.5 bg-gray-800 border border-gray-700 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-white/50 focus:border-white transition-all duration-300"
-                       placeholder="example@email.com">
-              </div>
+            <div>
+              <label class="block text-xs font-medium text-muted mb-1.5">닉네임</label>
+              <input type="text" name="user[nickname]" required minlength="2" maxlength="30" class="w-full px-3 py-2.5 input-field rounded-lg text-sm" placeholder="cool_user123">
             </div>
-
-            <div class="space-y-1">
-              <label for="signup_password" class="block text-sm font-medium text-gray-400 ml-1">비밀번호</label>
-              <div class="relative group">
-                <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                  <svg class="w-5 h-5 text-gray-500 group-focus-within:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
-                  </svg>
-                </div>
-                <input type="password" name="user[password]" id="signup_password" required minlength="6"
-                       class="w-full pl-12 pr-4 py-3.5 bg-gray-800 border border-gray-700 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-white/50 focus:border-white transition-all duration-300"
-                       placeholder="6자 이상 입력">
-              </div>
+            <div>
+              <label class="block text-xs font-medium text-muted mb-1.5">이메일</label>
+              <input type="email" name="user[email]" required class="w-full px-3 py-2.5 input-field rounded-lg text-sm" placeholder="example@email.com">
             </div>
-
-            <div class="space-y-1">
-              <label for="signup_password_confirmation" class="block text-sm font-medium text-gray-400 ml-1">비밀번호 확인</label>
-              <div class="relative group">
-                <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                  <svg class="w-5 h-5 text-gray-500 group-focus-within:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
-                  </svg>
-                </div>
-                <input type="password" name="user[password_confirmation]" id="signup_password_confirmation" required
-                       class="w-full pl-12 pr-4 py-3.5 bg-gray-800 border border-gray-700 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-white/50 focus:border-white transition-all duration-300"
-                       placeholder="비밀번호 재입력">
-              </div>
+            <div>
+              <label class="block text-xs font-medium text-muted mb-1.5">비밀번호</label>
+              <input type="password" name="user[password]" required minlength="8" class="w-full px-3 py-2.5 input-field rounded-lg text-sm" placeholder="8자 이상 (영문+숫자)">
             </div>
-
-            <button type="submit"
-                    class="w-full py-4 bg-white text-black font-semibold rounded-xl hover:bg-gray-200 transform hover:scale-[1.02] transition-all duration-300 mt-6">
-              가입하기
-            </button>
+            <div>
+              <label class="block text-xs font-medium text-muted mb-1.5">비밀번호 확인</label>
+              <input type="password" name="user[password_confirmation]" required class="w-full px-3 py-2.5 input-field rounded-lg text-sm" placeholder="비밀번호 재입력">
+            </div>
+            <button type="submit" class="w-full py-2.5 btn-primary rounded-lg text-sm mt-1">가입하기</button>
           <% end %>
-
-          <div class="mt-6 text-center">
-            <p class="text-gray-500 text-sm">이미 계정이 있으신가요?
-              <button type="button" data-action="click->modal#close" class="text-white hover:text-gray-300 font-semibold ml-1 transition-colors">
-                로그인
-              </button>
-            </p>
-          </div>
         </div>
       </div>
     </div>

@@ -93,15 +93,50 @@
         </svg>
       </button>
 
+      <!-- 녹화 -->
+      <button id="btn-record" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="녹화">
+        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="10" stroke-width="2"/>
+          <circle cx="12" cy="12" r="3" fill="currentColor"/>
+        </svg>
+      </button>
+
       <!-- 전체 화면 -->
       <button id="btn-fullscreen" class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="전체 화면">
         <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
         </svg>
       </button>
+
+      <!-- 리액션 -->
+      <div class="relative group">
+        <button class="p-4 bg-gray-700 hover:bg-gray-600 rounded-full transition-all duration-200" title="리액션">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+        </button>
+        <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 hidden group-hover:flex bg-gray-800 rounded-xl p-2 space-x-1">
+          <button onclick="sendScreenReaction('👍')" class="text-2xl hover:scale-125 transition-transform p-1">👍</button>
+          <button onclick="sendScreenReaction('❤️')" class="text-2xl hover:scale-125 transition-transform p-1">❤️</button>
+          <button onclick="sendScreenReaction('😂')" class="text-2xl hover:scale-125 transition-transform p-1">😂</button>
+          <button onclick="sendScreenReaction('👏')" class="text-2xl hover:scale-125 transition-transform p-1">👏</button>
+          <button onclick="sendScreenReaction('🎉')" class="text-2xl hover:scale-125 transition-transform p-1">🎉</button>
+          <button onclick="sendScreenReaction('🔥')" class="text-2xl hover:scale-125 transition-transform p-1">🔥</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
+
+<!-- 녹화 표시 -->
+<div id="recording-indicator" class="fixed top-20 left-1/2 transform -translate-x-1/2 bg-red-500 text-white px-4 py-2 rounded-full hidden items-center space-x-2 z-50">
+  <span class="w-3 h-3 bg-white rounded-full animate-pulse"></span>
+  <span id="recording-time">00:00</span>
+  <span>녹화 중</span>
+</div>
+
+<!-- 리액션 컨테이너 -->
+<div id="reaction-container" class="fixed bottom-32 left-1/2 transform -translate-x-1/2 pointer-events-none z-50"></div>
 
 <script src="https://js.pusher.com/8.2.0/pusher.min.js"></script>
 <script>
@@ -115,20 +150,28 @@
 
   var localScreenStream = null;
   var localAudioStream = null;
-  var isMicOn = true;
+  var isMicOn = false;
   var isSharing = false;
+  var isRecording = false;
+  var mediaRecorder = null;
+  var recordedChunks = [];
+  var recordingStartTime = null;
   var roomStartTime = Date.now();
   var durationInterval = null;
   var participantsSidebarOpen = false;
 
   // 참여자별 WebRTC 연결 관리
-  var peerConnections = {}; // userId -> RTCPeerConnection
-  var remoteStreams = {}; // userId -> MediaStream
+  var screenConnections = {}; // userId -> RTCPeerConnection (화면용)
+  var audioConnections = {}; // userId -> RTCPeerConnection (음성용)
+  var remoteStreams = {}; // userId -> MediaStream (화면)
+  var remoteAudioStreams = {}; // userId -> MediaStream (음성)
 
   var iceServers = {
     iceServers: [
       { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'stun:stun1.l.google.com:19302' }
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+      { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' }
     ]
   };
 
@@ -373,23 +416,129 @@
   async function toggleMic() {
     if (!localAudioStream) {
       try {
-        localAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        localAudioStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true
+          }
+        });
         isMicOn = true;
+
+        // 기존 참여자들에게 음성 연결
+        participants.forEach(function(p) {
+          if (p.id !== CURRENT_USER_ID) {
+            createAudioOffer(p.id);
+          }
+        });
+
+        showToast('마이크 연결됨', 'success');
       } catch (err) {
         showToast('마이크 접근에 실패했습니다', 'error');
         return;
       }
+    } else {
+      isMicOn = !isMicOn;
+      localAudioStream.getAudioTracks().forEach(function(track) {
+        track.enabled = isMicOn;
+      });
+      showToast(isMicOn ? '마이크 켜짐' : '마이크 꺼짐', 'info');
     }
-
-    isMicOn = !isMicOn;
-    localAudioStream.getAudioTracks().forEach(function(track) {
-      track.enabled = isMicOn;
-    });
 
     document.getElementById('mic-on-icon').classList.toggle('hidden', !isMicOn);
     document.getElementById('mic-off-icon').classList.toggle('hidden', isMicOn);
     document.getElementById('btn-mic').classList.toggle('bg-red-500', !isMicOn);
     document.getElementById('btn-mic').classList.toggle('bg-gray-700', isMicOn);
+  }
+
+  // 음성용 WebRTC 연결 생성
+  function createAudioPeerConnection(targetUserId) {
+    var pc = new RTCPeerConnection(iceServers);
+
+    if (localAudioStream) {
+      localAudioStream.getTracks().forEach(function(track) {
+        pc.addTrack(track, localAudioStream);
+      });
+    }
+
+    pc.onicecandidate = function(event) {
+      if (event.candidate) {
+        sendSignal(targetUserId, 'audio-ice-candidate', event.candidate);
+      }
+    };
+
+    pc.ontrack = function(event) {
+      console.log('[Audio] Track received from:', targetUserId);
+      remoteAudioStreams[targetUserId] = event.streams[0];
+
+      // 오디오 요소 생성
+      var existingAudio = document.getElementById('remote-audio-' + targetUserId);
+      if (existingAudio) existingAudio.remove();
+
+      var audio = document.createElement('audio');
+      audio.id = 'remote-audio-' + targetUserId;
+      audio.autoplay = true;
+      audio.srcObject = event.streams[0];
+      document.body.appendChild(audio);
+    };
+
+    pc.onconnectionstatechange = function() {
+      if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
+        var audio = document.getElementById('remote-audio-' + targetUserId);
+        if (audio) audio.remove();
+        delete remoteAudioStreams[targetUserId];
+      }
+    };
+
+    audioConnections[targetUserId] = pc;
+    return pc;
+  }
+
+  async function createAudioOffer(targetUserId) {
+    var pc = createAudioPeerConnection(targetUserId);
+    try {
+      var offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      sendSignal(targetUserId, 'audio-offer', offer);
+      console.log('[Audio] Offer sent to:', targetUserId);
+    } catch (err) {
+      console.error('[Audio] Create offer error:', err);
+    }
+  }
+
+  async function handleAudioOffer(senderId, offer) {
+    var pc = createAudioPeerConnection(senderId);
+    try {
+      await pc.setRemoteDescription(new RTCSessionDescription(offer));
+      var answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      sendSignal(senderId, 'audio-answer', answer);
+      console.log('[Audio] Answer sent to:', senderId);
+    } catch (err) {
+      console.error('[Audio] Handle offer error:', err);
+    }
+  }
+
+  async function handleAudioAnswer(senderId, answer) {
+    var pc = audioConnections[senderId];
+    if (pc) {
+      try {
+        await pc.setRemoteDescription(new RTCSessionDescription(answer));
+      } catch (err) {
+        console.error('[Audio] Handle answer error:', err);
+      }
+    }
+  }
+
+  async function handleAudioIceCandidate(senderId, candidate) {
+    var pc = audioConnections[senderId];
+    if (pc && pc.remoteDescription) {
+      try {
+        await pc.addIceCandidate(new RTCIceCandidate(candidate));
+      } catch (err) {
+        console.error('[Audio] Add ICE candidate error:', err);
+      }
+    }
   }
 
   // 방 나가기
@@ -410,9 +559,14 @@
     if (localAudioStream) {
       localAudioStream.getTracks().forEach(function(track) { track.stop(); });
     }
-    Object.keys(peerConnections).forEach(function(userId) {
-      if (peerConnections[userId]) {
-        peerConnections[userId].close();
+    Object.keys(screenConnections).forEach(function(userId) {
+      if (screenConnections[userId]) {
+        screenConnections[userId].close();
+      }
+    });
+    Object.keys(audioConnections).forEach(function(userId) {
+      if (audioConnections[userId]) {
+        audioConnections[userId].close();
       }
     });
     if (durationInterval) {
@@ -495,19 +649,158 @@
   }
   durationInterval = setInterval(updateDuration, 1000);
 
+  // 녹화 기능
+  var recordingInterval = null;
+
+  function toggleRecording() {
+    if (!isRecording) {
+      startRecording();
+    } else {
+      stopRecording();
+    }
+  }
+
+  function startRecording() {
+    // 화면과 오디오를 합쳐서 녹화
+    var streams = [];
+
+    if (localScreenStream) {
+      streams.push(localScreenStream);
+    }
+
+    Object.keys(remoteStreams).forEach(function(userId) {
+      if (remoteStreams[userId]) {
+        streams.push(remoteStreams[userId]);
+      }
+    });
+
+    if (streams.length === 0) {
+      showToast('녹화할 화면이 없습니다', 'error');
+      return;
+    }
+
+    // 첫 번째 스트림 사용 (내 화면 우선)
+    var streamToRecord = streams[0];
+
+    // 오디오 믹싱
+    var audioContext = new AudioContext();
+    var destination = audioContext.createMediaStreamDestination();
+
+    if (localAudioStream) {
+      var mySource = audioContext.createMediaStreamSource(localAudioStream);
+      mySource.connect(destination);
+    }
+
+    Object.keys(remoteAudioStreams).forEach(function(userId) {
+      if (remoteAudioStreams[userId]) {
+        var remoteSource = audioContext.createMediaStreamSource(remoteAudioStreams[userId]);
+        remoteSource.connect(destination);
+      }
+    });
+
+    // 비디오 + 오디오 결합
+    var combinedStream = new MediaStream();
+    streamToRecord.getVideoTracks().forEach(function(track) {
+      combinedStream.addTrack(track);
+    });
+    destination.stream.getAudioTracks().forEach(function(track) {
+      combinedStream.addTrack(track);
+    });
+
+    recordedChunks = [];
+    try {
+      mediaRecorder = new MediaRecorder(combinedStream, { mimeType: 'video/webm;codecs=vp9,opus' });
+    } catch (e) {
+      mediaRecorder = new MediaRecorder(combinedStream);
+    }
+
+    mediaRecorder.ondataavailable = function(event) {
+      if (event.data.size > 0) {
+        recordedChunks.push(event.data);
+      }
+    };
+
+    mediaRecorder.onstop = function() {
+      var blob = new Blob(recordedChunks, { type: 'video/webm' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'screen-recording-' + new Date().toISOString().slice(0,19).replace(/:/g,'-') + '.webm';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('녹화가 저장되었습니다', 'success');
+    };
+
+    mediaRecorder.start();
+    isRecording = true;
+    recordingStartTime = Date.now();
+
+    document.getElementById('btn-record').classList.add('bg-red-500');
+    document.getElementById('btn-record').classList.remove('bg-gray-700');
+    document.getElementById('recording-indicator').classList.remove('hidden');
+    document.getElementById('recording-indicator').classList.add('flex');
+
+    recordingInterval = setInterval(updateRecordingTime, 1000);
+    showToast('녹화 시작', 'info');
+  }
+
+  function stopRecording() {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      mediaRecorder.stop();
+    }
+
+    isRecording = false;
+    clearInterval(recordingInterval);
+
+    document.getElementById('btn-record').classList.remove('bg-red-500');
+    document.getElementById('btn-record').classList.add('bg-gray-700');
+    document.getElementById('recording-indicator').classList.add('hidden');
+    document.getElementById('recording-indicator').classList.remove('flex');
+  }
+
+  function updateRecordingTime() {
+    var elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
+    var minutes = Math.floor(elapsed / 60).toString().padStart(2, '0');
+    var seconds = (elapsed % 60).toString().padStart(2, '0');
+    document.getElementById('recording-time').textContent = minutes + ':' + seconds;
+  }
+
+  // 리액션 기능
+  function sendScreenReaction(emoji) {
+    fetch('/group_screen_share/room/' + ROOM_CODE + '/reaction', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
+      body: JSON.stringify({ emoji: emoji })
+    });
+    showFloatingReaction(emoji);
+  }
+
+  function showFloatingReaction(emoji) {
+    var container = document.getElementById('reaction-container');
+    var reaction = document.createElement('div');
+    reaction.className = 'text-5xl';
+    reaction.style.cssText = 'position: absolute; left: ' + (Math.random() * 200 - 100) + 'px; animation: floatUp 2s ease-out forwards;';
+    reaction.textContent = emoji;
+    container.appendChild(reaction);
+    setTimeout(function() { reaction.remove(); }, 2000);
+  }
+
   // 이벤트 리스너
   document.getElementById('btn-share-screen').addEventListener('click', toggleScreenShare);
   document.getElementById('btn-mic').addEventListener('click', toggleMic);
   document.getElementById('btn-participants').addEventListener('click', toggleParticipantsSidebar);
   document.getElementById('btn-leave-room').addEventListener('click', leaveRoom);
   document.getElementById('btn-fullscreen').addEventListener('click', toggleFullscreen);
+  document.getElementById('btn-record').addEventListener('click', toggleRecording);
+
+  window.sendScreenReaction = sendScreenReaction;
 
   // Pusher 초기화
   if (PUSHER_KEY && typeof Pusher !== 'undefined') {
     var pusher = new Pusher(PUSHER_KEY, { cluster: PUSHER_CLUSTER });
 
     // 방 채널 구독
-    var roomChannel = pusher.subscribe('group-screen-share-' + ROOM_CODE);
+    var roomChannel = pusher.subscribe('private-group-screen-share-' + ROOM_CODE);
 
     roomChannel.bind('participant-joined', function(data) {
       if (data.user_id !== CURRENT_USER_ID) {
@@ -527,6 +820,13 @@
           setTimeout(function() {
             createOfferTo(data.user_id);
           }, 500);
+        }
+
+        // 내가 마이크 켜져 있으면 새 참여자에게 음성 연결
+        if (localAudioStream && isMicOn) {
+          setTimeout(function() {
+            createAudioOffer(data.user_id);
+          }, 600);
         }
       }
     });
@@ -568,7 +868,7 @@
     });
 
     // 개인 채널 구독 (WebRTC 시그널링)
-    var userChannel = pusher.subscribe('group-screen-share-user-' + CURRENT_USER_ID);
+    var userChannel = pusher.subscribe('private-group-screen-share-user-' + CURRENT_USER_ID);
 
     userChannel.bind('webrtc-offer', function(data) {
       if (data.room_code === ROOM_CODE) {
@@ -589,6 +889,27 @@
         handleIceCandidate(data.sender_id, data.data);
       }
     });
+
+    // 음성 관련 이벤트
+    userChannel.bind('webrtc-audio-offer', function(data) {
+      if (data.room_code === ROOM_CODE) {
+        console.log('[Audio] Received offer from:', data.sender_id);
+        handleAudioOffer(data.sender_id, data.data);
+      }
+    });
+
+    userChannel.bind('webrtc-audio-answer', function(data) {
+      if (data.room_code === ROOM_CODE) {
+        console.log('[Audio] Received answer from:', data.sender_id);
+        handleAudioAnswer(data.sender_id, data.data);
+      }
+    });
+
+    userChannel.bind('webrtc-audio-ice-candidate', function(data) {
+      if (data.room_code === ROOM_CODE) {
+        handleAudioIceCandidate(data.sender_id, data.data);
+      }
+    });
   }
 
   // 페이지 종료 시 정리
@@ -601,8 +922,25 @@
     cleanup();
   });
 
+  // 리액션 이벤트 바인딩
+  if (PUSHER_KEY && typeof Pusher !== 'undefined') {
+    var reactionChannel = pusher.subscribe('group-screen-share-' + ROOM_CODE);
+    reactionChannel.bind('reaction', function(data) {
+      if (data.user_id !== CURRENT_USER_ID) {
+        showFloatingReaction(data.emoji);
+      }
+    });
+  }
+
   // 초기화
   updateGridLayout();
   updateParticipantsList();
 })();
 </script>
+
+<style>
+@keyframes floatUp {
+  0% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-100px); }
+}
+</style>

@@ -5611,7 +5611,7 @@ var FormSubmission = class _FormSubmission {
   }
   // The submission process
   async start() {
-    const { initialized, requesting } = FormSubmissionState;
+    const { initialized: initialized2, requesting } = FormSubmissionState;
     const confirmationMessage = getAttribute("data-turbo-confirm", this.submitter, this.formElement);
     if (typeof confirmationMessage === "string") {
       const confirmMethod = typeof config.forms.confirm === "function" ? config.forms.confirm : _FormSubmission.confirmMethod;
@@ -5620,7 +5620,7 @@ var FormSubmission = class _FormSubmission {
         return;
       }
     }
-    if (this.state == initialized) {
+    if (this.state == initialized2) {
       this.state = requesting;
       return this.fetchRequest.perform();
     }
@@ -12668,6 +12668,7 @@ var VoiceNotificationManager = class {
     this.notificationContainer = null;
     this.currentNotification = null;
     this.countdownInterval = null;
+    this.ringtoneInterval = null;
     this.userId = null;
   }
   connect() {
@@ -12687,9 +12688,15 @@ var VoiceNotificationManager = class {
     }
     console.log("[VoiceNotification] Connecting to Pusher...");
     this.pusher = new import_pusher_js.default(pusherKey, {
-      cluster: pusherCluster
+      cluster: pusherCluster,
+      authEndpoint: "/pusher/auth",
+      auth: {
+        headers: {
+          "X-CSRF-Token": this.getCSRFToken()
+        }
+      }
     });
-    this.channel = this.pusher.subscribe(`voice-notifications-${this.userId}`);
+    this.channel = this.pusher.subscribe(`private-voice-notifications-${this.userId}`);
     this.channel.bind("pusher:subscription_succeeded", () => {
       console.log("[VoiceNotification] Connected successfully!");
     });
@@ -12729,7 +12736,7 @@ var VoiceNotificationManager = class {
   disconnect() {
     if (this.channel) {
       this.channel.unbind_all();
-      this.pusher?.unsubscribe(`voice-notifications-${this.userId}`);
+      this.pusher?.unsubscribe(`private-voice-notifications-${this.userId}`);
     }
     if (this.pusher) {
       this.pusher.disconnect();
@@ -12891,21 +12898,67 @@ var VoiceNotificationManager = class {
       this.currentNotification.remove();
       this.currentNotification = null;
     }
+    this.stopNotificationSound();
   }
   playNotificationSound() {
+    this.stopNotificationSound();
     try {
       const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-      const oscillator = audioContext.createOscillator();
-      const gainNode = audioContext.createGain();
-      oscillator.connect(gainNode);
-      gainNode.connect(audioContext.destination);
-      oscillator.frequency.setValueAtTime(880, audioContext.currentTime);
-      oscillator.frequency.setValueAtTime(1100, audioContext.currentTime + 0.1);
-      gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
-      gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
-      oscillator.start(audioContext.currentTime);
-      oscillator.stop(audioContext.currentTime + 0.5);
+      const playRing = () => {
+        const osc1 = audioContext.createOscillator();
+        const gain1 = audioContext.createGain();
+        osc1.connect(gain1);
+        gain1.connect(audioContext.destination);
+        osc1.frequency.value = 880;
+        osc1.type = "sine";
+        gain1.gain.setValueAtTime(0.3, audioContext.currentTime);
+        gain1.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+        osc1.start(audioContext.currentTime);
+        osc1.stop(audioContext.currentTime + 0.3);
+        setTimeout(() => {
+          const osc2 = audioContext.createOscillator();
+          const gain2 = audioContext.createGain();
+          osc2.connect(gain2);
+          gain2.connect(audioContext.destination);
+          osc2.frequency.value = 1100;
+          osc2.type = "sine";
+          gain2.gain.setValueAtTime(0.3, audioContext.currentTime);
+          gain2.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+          osc2.start(audioContext.currentTime);
+          osc2.stop(audioContext.currentTime + 0.3);
+        }, 200);
+        setTimeout(() => {
+          const osc3 = audioContext.createOscillator();
+          const gain3 = audioContext.createGain();
+          osc3.connect(gain3);
+          gain3.connect(audioContext.destination);
+          osc3.frequency.value = 880;
+          osc3.type = "sine";
+          gain3.gain.setValueAtTime(0.3, audioContext.currentTime);
+          gain3.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+          osc3.start(audioContext.currentTime);
+          osc3.stop(audioContext.currentTime + 0.3);
+        }, 400);
+      };
+      playRing();
+      let repeatCount = 0;
+      const maxRepeats = 15;
+      this.ringtoneInterval = window.setInterval(() => {
+        repeatCount++;
+        if (repeatCount >= maxRepeats) {
+          this.stopNotificationSound();
+          return;
+        }
+        playRing();
+      }, 2e3);
     } catch (e) {
+      console.error("[VoiceNotification] Failed to play sound:", e);
+    }
+  }
+  stopNotificationSound() {
+    if (this.ringtoneInterval) {
+      clearInterval(this.ringtoneInterval);
+      this.ringtoneInterval = null;
     }
   }
   getCSRFToken() {
@@ -12962,12 +13015,33 @@ var WebRTCManager = class {
     this.onStateChange = null;
     this.connectionState = "idle";
     this.remotePeerName = "";
-    // Google STUN servers for development
+    this.reconnectAttempts = 0;
+    this.maxReconnectAttempts = 3;
+    this.pendingCandidates = [];
+    // ICE servers with STUN and TURN for reliable connectivity
     this.config = {
       iceServers: [
         { urls: "stun:stun.l.google.com:19302" },
         { urls: "stun:stun1.l.google.com:19302" },
-        { urls: "stun:stun2.l.google.com:19302" }
+        { urls: "stun:stun2.l.google.com:19302" },
+        { urls: "stun:stun3.l.google.com:19302" },
+        { urls: "stun:stun4.l.google.com:19302" },
+        // 무료 TURN 서버 (OpenRelay)
+        {
+          urls: "turn:openrelay.metered.ca:80",
+          username: "openrelayproject",
+          credential: "openrelayproject"
+        },
+        {
+          urls: "turn:openrelay.metered.ca:443",
+          username: "openrelayproject",
+          credential: "openrelayproject"
+        },
+        {
+          urls: "turn:openrelay.metered.ca:443?transport=tcp",
+          username: "openrelayproject",
+          credential: "openrelayproject"
+        }
       ]
     };
   }
@@ -13013,22 +13087,57 @@ var WebRTCManager = class {
       console.error("[WebRTC] Failed to send signal:", error2);
     }
   }
-  // Get local audio stream
+  // Get voice settings from localStorage
+  getVoiceSettings() {
+    try {
+      const settings = localStorage.getItem("voiceSettings");
+      return settings ? JSON.parse(settings) : {};
+    } catch {
+      return {};
+    }
+  }
+  // Get local audio stream with high quality settings from user preferences
   async getLocalStream() {
     if (this.localStream) {
       return this.localStream;
     }
+    const settings = this.getVoiceSettings();
     try {
       this.localStream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
+        audio: {
+          echoCancellation: settings.echoCancellation !== false,
+          noiseSuppression: settings.noiseSuppression !== false,
+          autoGainControl: settings.autoGainControl !== false,
+          sampleRate: 48e3,
+          sampleSize: 16,
+          channelCount: 1
+        },
         video: false
       });
-      console.log("[WebRTC] Got local audio stream");
+      console.log("[WebRTC] Got local audio stream with settings:", settings);
       return this.localStream;
     } catch (error2) {
       console.error("[WebRTC] Failed to get local stream:", error2);
       throw new Error("\uB9C8\uC774\uD06C \uC811\uADFC \uAD8C\uD55C\uC774 \uD544\uC694\uD569\uB2C8\uB2E4");
     }
+  }
+  // Check if PTT mode is enabled
+  isPTTEnabled() {
+    const settings = this.getVoiceSettings();
+    return settings.ptt === true;
+  }
+  // Optimize audio codec for better quality
+  preferOpusCodec(description) {
+    if (!description.sdp) return description;
+    let sdp = description.sdp;
+    sdp = sdp.replace(
+      /a=fmtp:111 /g,
+      "a=fmtp:111 maxaveragebitrate=128000;stereo=0;sprop-stereo=0;useinbandfec=1;"
+    );
+    return {
+      type: description.type,
+      sdp
+    };
   }
   // Create and configure peer connection
   createPeerConnection() {
@@ -13057,6 +13166,22 @@ var WebRTCManager = class {
     };
     pc.oniceconnectionstatechange = () => {
       console.log("[WebRTC] ICE connection state:", pc.iceConnectionState);
+      if (pc.iceConnectionState === "failed") {
+        console.log("[WebRTC] ICE connection failed, attempting restart");
+        this.handleIceFailure();
+      } else if (pc.iceConnectionState === "disconnected") {
+        setTimeout(() => {
+          if (pc.iceConnectionState === "disconnected") {
+            console.log("[WebRTC] ICE still disconnected, attempting restart");
+            this.handleIceFailure();
+          }
+        }, 3e3);
+      } else if (pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed") {
+        this.reconnectAttempts = 0;
+      }
+    };
+    pc.onicegatheringstatechange = () => {
+      console.log("[WebRTC] ICE gathering state:", pc.iceGatheringState);
     };
     pc.ontrack = (event) => {
       console.log("[WebRTC] Received remote track");
@@ -13078,11 +13203,12 @@ var WebRTCManager = class {
         this.peerConnection.addTrack(track, stream);
       });
       const offer = await this.peerConnection.createOffer();
-      await this.peerConnection.setLocalDescription(offer);
-      console.log("[WebRTC] Sending offer");
+      const optimizedOffer = this.preferOpusCodec(offer);
+      await this.peerConnection.setLocalDescription(optimizedOffer);
+      console.log("[WebRTC] Sending offer with optimized audio");
       await this.sendSignal(targetUserId, "offer", {
-        type: offer.type,
-        sdp: offer.sdp
+        type: optimizedOffer.type,
+        sdp: optimizedOffer.sdp
       });
     } catch (error2) {
       console.error("[WebRTC] Failed to start call:", error2);
@@ -13107,12 +13233,14 @@ var WebRTCManager = class {
         sdp: offerData.sdp
       };
       await this.peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
+      await this.processPendingCandidates();
       const answer = await this.peerConnection.createAnswer();
-      await this.peerConnection.setLocalDescription(answer);
-      console.log("[WebRTC] Sending answer");
+      const optimizedAnswer = this.preferOpusCodec(answer);
+      await this.peerConnection.setLocalDescription(optimizedAnswer);
+      console.log("[WebRTC] Sending answer with optimized audio");
       await this.sendSignal(callerId, "answer", {
-        type: answer.type,
-        sdp: answer.sdp
+        type: optimizedAnswer.type,
+        sdp: optimizedAnswer.sdp
       });
     } catch (error2) {
       console.error("[WebRTC] Failed to handle offer:", error2);
@@ -13133,6 +13261,7 @@ var WebRTCManager = class {
         sdp: answerData.sdp
       };
       await this.peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
+      await this.processPendingCandidates();
     } catch (error2) {
       console.error("[WebRTC] Failed to handle answer:", error2);
     }
@@ -13140,8 +13269,9 @@ var WebRTCManager = class {
   // Handle incoming ICE candidate
   async handleIceCandidate(candidateData) {
     console.log("[WebRTC] Handling ICE candidate");
-    if (!this.peerConnection) {
-      console.error("[WebRTC] No peer connection");
+    if (!this.peerConnection || !this.peerConnection.remoteDescription) {
+      console.log("[WebRTC] Buffering ICE candidate until remote description is set");
+      this.pendingCandidates.push(candidateData);
       return;
     }
     try {
@@ -13149,6 +13279,21 @@ var WebRTCManager = class {
     } catch (error2) {
       console.error("[WebRTC] Failed to add ICE candidate:", error2);
     }
+  }
+  // Process buffered ICE candidates
+  async processPendingCandidates() {
+    if (!this.peerConnection || !this.peerConnection.remoteDescription) {
+      return;
+    }
+    console.log(`[WebRTC] Processing ${this.pendingCandidates.length} buffered candidates`);
+    for (const candidate of this.pendingCandidates) {
+      try {
+        await this.peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+      } catch (error2) {
+        console.error("[WebRTC] Failed to add buffered ICE candidate:", error2);
+      }
+    }
+    this.pendingCandidates = [];
   }
   // Play remote audio
   playRemoteAudio() {
@@ -13164,6 +13309,32 @@ var WebRTCManager = class {
       const speakerVolume = document.getElementById("speaker-volume");
       if (speakerVolume) {
         audioElement.volume = parseInt(speakerVolume.value) / 100;
+      }
+    }
+  }
+  // Handle ICE failure with reconnection attempt
+  async handleIceFailure() {
+    if (this.reconnectAttempts >= this.maxReconnectAttempts) {
+      console.log("[WebRTC] Max reconnect attempts reached, ending call");
+      this.cleanup();
+      return;
+    }
+    this.reconnectAttempts++;
+    console.log(`[WebRTC] Reconnection attempt ${this.reconnectAttempts}/${this.maxReconnectAttempts}`);
+    if (this.peerConnection) {
+      try {
+        const offer = await this.peerConnection.createOffer({ iceRestart: true });
+        const optimizedOffer = this.preferOpusCodec(offer);
+        await this.peerConnection.setLocalDescription(optimizedOffer);
+        if (this.targetUserId) {
+          await this.sendSignal(this.targetUserId, "offer", {
+            type: optimizedOffer.type,
+            sdp: optimizedOffer.sdp,
+            iceRestart: true
+          });
+        }
+      } catch (error2) {
+        console.error("[WebRTC] ICE restart failed:", error2);
       }
     }
   }
@@ -13196,6 +13367,8 @@ var WebRTCManager = class {
     }
     this.targetUserId = null;
     this.remoteStream = null;
+    this.pendingCandidates = [];
+    this.reconnectAttempts = 0;
     this.updateState("idle");
   }
   // Mute/unmute local audio
@@ -13221,6 +13394,5505 @@ var WebRTCManager = class {
 };
 var webRTCManager = new WebRTCManager();
 window.webRTCManager = webRTCManager;
+
+// app/javascript/channels/push_notification_manager.ts
+var PushNotificationManager = class {
+  constructor() {
+    this.swRegistration = null;
+    this.isSubscribed = false;
+  }
+  async init() {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+      console.log("[PushNotification] Push messaging is not supported");
+      return;
+    }
+    try {
+      this.swRegistration = await navigator.serviceWorker.register("/service-worker.js");
+      console.log("[PushNotification] Service Worker registered:", this.swRegistration);
+      const subscription = await this.swRegistration.pushManager.getSubscription();
+      this.isSubscribed = subscription !== null;
+      if (this.isSubscribed) {
+        console.log("[PushNotification] Already subscribed to push notifications");
+      }
+    } catch (error2) {
+      console.error("[PushNotification] Service Worker registration failed:", error2);
+    }
+  }
+  async requestPermission() {
+    if (!("Notification" in window)) {
+      console.log("[PushNotification] Notifications not supported");
+      return false;
+    }
+    const permission = await Notification.requestPermission();
+    if (permission === "granted") {
+      console.log("[PushNotification] Permission granted");
+      return true;
+    } else {
+      console.log("[PushNotification] Permission denied");
+      return false;
+    }
+  }
+  async subscribe() {
+    if (!this.swRegistration) {
+      console.log("[PushNotification] Service Worker not registered");
+      return null;
+    }
+    const hasPermission = await this.requestPermission();
+    if (!hasPermission) {
+      return null;
+    }
+    try {
+      const response = await fetch("/push/vapid_public_key");
+      const { public_key } = await response.json();
+      if (!public_key) {
+        console.log("[PushNotification] No VAPID key available");
+        return null;
+      }
+      const applicationServerKey = this.urlBase64ToUint8Array(public_key);
+      const subscription = await this.swRegistration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey
+      });
+      console.log("[PushNotification] Subscribed:", subscription);
+      await this.sendSubscriptionToServer(subscription);
+      this.isSubscribed = true;
+      return subscription;
+    } catch (error2) {
+      console.error("[PushNotification] Failed to subscribe:", error2);
+      return null;
+    }
+  }
+  async unsubscribe() {
+    if (!this.swRegistration) {
+      return false;
+    }
+    try {
+      const subscription = await this.swRegistration.pushManager.getSubscription();
+      if (subscription) {
+        await this.removeSubscriptionFromServer(subscription);
+        await subscription.unsubscribe();
+        console.log("[PushNotification] Unsubscribed");
+      }
+      this.isSubscribed = false;
+      return true;
+    } catch (error2) {
+      console.error("[PushNotification] Failed to unsubscribe:", error2);
+      return false;
+    }
+  }
+  async sendSubscriptionToServer(subscription) {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+    await fetch("/push/subscribe", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": csrfToken
+      },
+      body: JSON.stringify({
+        subscription: subscription.toJSON()
+      })
+    });
+  }
+  async removeSubscriptionFromServer(subscription) {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+    await fetch("/push/unsubscribe", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": csrfToken
+      },
+      body: JSON.stringify({
+        endpoint: subscription.endpoint
+      })
+    });
+  }
+  urlBase64ToUint8Array(base64String) {
+    const padding = "=".repeat((4 - base64String.length % 4) % 4);
+    const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) {
+      outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+  }
+  getIsSubscribed() {
+    return this.isSubscribed;
+  }
+  // Show a local notification (for testing)
+  async showLocalNotification(title, options = {}) {
+    if (!this.swRegistration) {
+      return;
+    }
+    const defaultOptions2 = {
+      icon: "/favicon.ico",
+      badge: "/favicon.ico",
+      vibrate: [200, 100, 200],
+      requireInteraction: true,
+      ...options
+    };
+    await this.swRegistration.showNotification(title, defaultOptions2);
+  }
+};
+var pushNotificationManager = new PushNotificationManager();
+function initPushNotifications() {
+  const userMeta = document.querySelector('meta[name="current-user-id"]');
+  if (userMeta) {
+    pushNotificationManager.init();
+  }
+}
+window.pushNotificationManager = pushNotificationManager;
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initPushNotifications);
+} else {
+  initPushNotifications();
+}
+document.addEventListener("turbo:load", initPushNotifications);
+
+// app/javascript/drawing/transform.ts
+var TransformManager = class {
+  constructor() {
+    this.transform = { offsetX: 0, offsetY: 0, scale: 1 };
+    this.minScale = 0.1;
+    this.maxScale = 20;
+    this.isPanning = false;
+    this.lastPanPoint = { x: 0, y: 0 };
+    this.onChangeCallback = null;
+    // Pinch zoom state
+    this.initialPinchDistance = 0;
+    this.initialPinchScale = 1;
+  }
+  getTransform() {
+    return { ...this.transform };
+  }
+  setTransform(t) {
+    this.transform = { ...t };
+    this.notifyChange();
+  }
+  onChange(cb) {
+    this.onChangeCallback = cb;
+  }
+  notifyChange() {
+    if (this.onChangeCallback) this.onChangeCallback();
+  }
+  screenToCanvas(screenX, screenY) {
+    return {
+      x: (screenX - this.transform.offsetX) / this.transform.scale,
+      y: (screenY - this.transform.offsetY) / this.transform.scale
+    };
+  }
+  canvasToScreen(canvasX, canvasY) {
+    return {
+      x: canvasX * this.transform.scale + this.transform.offsetX,
+      y: canvasY * this.transform.scale + this.transform.offsetY
+    };
+  }
+  zoom(delta, centerX, centerY) {
+    const factor = delta > 0 ? 0.9 : 1.1;
+    const newScale = Math.max(this.minScale, Math.min(this.maxScale, this.transform.scale * factor));
+    const scaleRatio = newScale / this.transform.scale;
+    this.transform.offsetX = centerX - (centerX - this.transform.offsetX) * scaleRatio;
+    this.transform.offsetY = centerY - (centerY - this.transform.offsetY) * scaleRatio;
+    this.transform.scale = newScale;
+    this.notifyChange();
+  }
+  zoomTo(scale, centerX, centerY) {
+    const newScale = Math.max(this.minScale, Math.min(this.maxScale, scale));
+    const scaleRatio = newScale / this.transform.scale;
+    this.transform.offsetX = centerX - (centerX - this.transform.offsetX) * scaleRatio;
+    this.transform.offsetY = centerY - (centerY - this.transform.offsetY) * scaleRatio;
+    this.transform.scale = newScale;
+    this.notifyChange();
+  }
+  startPan(screenX, screenY) {
+    this.isPanning = true;
+    this.lastPanPoint = { x: screenX, y: screenY };
+  }
+  movePan(screenX, screenY) {
+    if (!this.isPanning) return;
+    this.transform.offsetX += screenX - this.lastPanPoint.x;
+    this.transform.offsetY += screenY - this.lastPanPoint.y;
+    this.lastPanPoint = { x: screenX, y: screenY };
+    this.notifyChange();
+  }
+  endPan() {
+    this.isPanning = false;
+  }
+  getIsPanning() {
+    return this.isPanning;
+  }
+  startPinch(touch1, touch2) {
+    this.initialPinchDistance = Math.hypot(touch2.x - touch1.x, touch2.y - touch1.y);
+    this.initialPinchScale = this.transform.scale;
+  }
+  movePinch(touch1, touch2) {
+    const distance = Math.hypot(touch2.x - touch1.x, touch2.y - touch1.y);
+    const centerX = (touch1.x + touch2.x) / 2;
+    const centerY = (touch1.y + touch2.y) / 2;
+    const newScale = this.initialPinchScale * (distance / this.initialPinchDistance);
+    this.zoomTo(newScale, centerX, centerY);
+  }
+  resetView(canvasWidth, canvasHeight) {
+    this.transform = { offsetX: 0, offsetY: 0, scale: 1 };
+    this.notifyChange();
+  }
+  fitToScreen(contentWidth, contentHeight, viewWidth, viewHeight) {
+    const scaleX = viewWidth / contentWidth;
+    const scaleY = viewHeight / contentHeight;
+    const scale = Math.min(scaleX, scaleY, 1);
+    this.transform.scale = scale;
+    this.transform.offsetX = (viewWidth - contentWidth * scale) / 2;
+    this.transform.offsetY = (viewHeight - contentHeight * scale) / 2;
+    this.notifyChange();
+  }
+  getScalePercent() {
+    return Math.round(this.transform.scale * 100);
+  }
+};
+
+// app/javascript/drawing/layer_manager.ts
+var LayerManager = class {
+  constructor(width, height) {
+    this.layers = [];
+    this.activeLayerId = "";
+    this.onChangeCallback = null;
+    this.canvasWidth = width;
+    this.canvasHeight = height;
+    this.addLayer("Background");
+  }
+  onChange(cb) {
+    this.onChangeCallback = cb;
+  }
+  notifyChange() {
+    if (this.onChangeCallback) this.onChangeCallback();
+  }
+  generateId() {
+    return "layer_" + Date.now() + "_" + Math.random().toString(36).substr(2, 9);
+  }
+  getLayers() {
+    return [...this.layers];
+  }
+  getActiveLayer() {
+    return this.layers.find((l) => l.id === this.activeLayerId) || null;
+  }
+  getActiveLayerId() {
+    return this.activeLayerId;
+  }
+  setActiveLayer(id) {
+    if (this.layers.some((l) => l.id === id)) {
+      this.activeLayerId = id;
+      this.notifyChange();
+    }
+  }
+  getLayerById(id) {
+    return this.layers.find((l) => l.id === id) || null;
+  }
+  addLayer(name) {
+    const id = this.generateId();
+    const canvas = new OffscreenCanvas(this.canvasWidth, this.canvasHeight);
+    const layer = {
+      id,
+      name: name || `Layer ${this.layers.length + 1}`,
+      canvas,
+      opacity: 1,
+      blendMode: "source-over",
+      visible: true,
+      locked: false
+    };
+    this.layers.push(layer);
+    this.activeLayerId = id;
+    this.notifyChange();
+    return layer;
+  }
+  removeLayer(id) {
+    if (this.layers.length <= 1) return false;
+    const index = this.layers.findIndex((l) => l.id === id);
+    if (index === -1) return false;
+    this.layers.splice(index, 1);
+    if (this.activeLayerId === id) {
+      this.activeLayerId = this.layers[Math.min(index, this.layers.length - 1)].id;
+    }
+    this.notifyChange();
+    return true;
+  }
+  duplicateLayer(id) {
+    const source = this.layers.find((l) => l.id === id);
+    if (!source) return null;
+    const newCanvas = new OffscreenCanvas(this.canvasWidth, this.canvasHeight);
+    const ctx = newCanvas.getContext("2d");
+    ctx.drawImage(source.canvas, 0, 0);
+    const newLayer = {
+      id: this.generateId(),
+      name: source.name + " (copy)",
+      canvas: newCanvas,
+      opacity: source.opacity,
+      blendMode: source.blendMode,
+      visible: true,
+      locked: false
+    };
+    const index = this.layers.findIndex((l) => l.id === id);
+    this.layers.splice(index + 1, 0, newLayer);
+    this.activeLayerId = newLayer.id;
+    this.notifyChange();
+    return newLayer;
+  }
+  moveLayer(id, direction) {
+    const index = this.layers.findIndex((l) => l.id === id);
+    if (index === -1) return false;
+    const newIndex = direction === "up" ? index + 1 : index - 1;
+    if (newIndex < 0 || newIndex >= this.layers.length) return false;
+    const temp = this.layers[index];
+    this.layers[index] = this.layers[newIndex];
+    this.layers[newIndex] = temp;
+    this.notifyChange();
+    return true;
+  }
+  setLayerOpacity(id, opacity) {
+    const layer = this.layers.find((l) => l.id === id);
+    if (layer) {
+      layer.opacity = Math.max(0, Math.min(1, opacity));
+      this.notifyChange();
+    }
+  }
+  setLayerBlendMode(id, mode) {
+    const layer = this.layers.find((l) => l.id === id);
+    if (layer) {
+      layer.blendMode = mode;
+      this.notifyChange();
+    }
+  }
+  setLayerVisibility(id, visible) {
+    const layer = this.layers.find((l) => l.id === id);
+    if (layer) {
+      layer.visible = visible;
+      this.notifyChange();
+    }
+  }
+  setLayerLocked(id, locked) {
+    const layer = this.layers.find((l) => l.id === id);
+    if (layer) {
+      layer.locked = locked;
+      this.notifyChange();
+    }
+  }
+  renameLayer(id, name) {
+    const layer = this.layers.find((l) => l.id === id);
+    if (layer) {
+      layer.name = name;
+      this.notifyChange();
+    }
+  }
+  clearLayer(id) {
+    const layer = this.layers.find((l) => l.id === id);
+    if (layer) {
+      const ctx = layer.canvas.getContext("2d");
+      ctx.clearRect(0, 0, this.canvasWidth, this.canvasHeight);
+      this.notifyChange();
+    }
+  }
+  getLayerSnapshot(id) {
+    const layer = this.layers.find((l) => l.id === id);
+    if (!layer) return null;
+    const ctx = layer.canvas.getContext("2d");
+    return ctx.getImageData(0, 0, this.canvasWidth, this.canvasHeight);
+  }
+  restoreLayerSnapshot(id, imageData) {
+    const layer = this.layers.find((l) => l.id === id);
+    if (!layer) return;
+    const ctx = layer.canvas.getContext("2d");
+    ctx.putImageData(imageData, 0, 0);
+    this.notifyChange();
+  }
+  mergeDown(id) {
+    const index = this.layers.findIndex((l) => l.id === id);
+    if (index <= 0) return false;
+    const upper = this.layers[index];
+    const lower = this.layers[index - 1];
+    const ctx = lower.canvas.getContext("2d");
+    ctx.globalAlpha = upper.opacity;
+    ctx.globalCompositeOperation = upper.blendMode;
+    ctx.drawImage(upper.canvas, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+    this.layers.splice(index, 1);
+    this.activeLayerId = lower.id;
+    this.notifyChange();
+    return true;
+  }
+};
+
+// app/javascript/drawing/canvas_engine.ts
+var CanvasEngine = class {
+  constructor(displayCanvas, layerManager, transformManager, width = 2048, height = 2048) {
+    this.animFrameId = null;
+    this.needsRender = true;
+    this.activeStroke = null;
+    this.activeStrokeOpacity = 1;
+    this.activeStrokeLayerId = null;
+    this.brushCursorPos = null;
+    this.brushCursorSize = 12;
+    this.brushCursorHardness = 0.8;
+    this.brushCursorVisible = false;
+    this.remoteOverlay = null;
+    this.displayCanvas = displayCanvas;
+    this.displayCtx = displayCanvas.getContext("2d");
+    this.layerManager = layerManager;
+    this.transformManager = transformManager;
+    this.canvasWidth = width;
+    this.canvasHeight = height;
+    this.transformManager.onChange(() => this.requestRender());
+    this.startRenderLoop();
+  }
+  getCanvasSize() {
+    return { width: this.canvasWidth, height: this.canvasHeight };
+  }
+  requestRender() {
+    this.needsRender = true;
+  }
+  startRenderLoop() {
+    const loop = () => {
+      if (this.needsRender) {
+        this.render();
+        this.needsRender = false;
+      }
+      this.animFrameId = requestAnimationFrame(loop);
+    };
+    this.animFrameId = requestAnimationFrame(loop);
+  }
+  render() {
+    const ctx = this.displayCtx;
+    const dw = this.displayCanvas.width;
+    const dh = this.displayCanvas.height;
+    const transform = this.transformManager.getTransform();
+    ctx.clearRect(0, 0, dw, dh);
+    this.drawCheckerboard(ctx, transform);
+    ctx.save();
+    ctx.translate(transform.offsetX, transform.offsetY);
+    ctx.scale(transform.scale, transform.scale);
+    ctx.strokeStyle = "#555";
+    ctx.lineWidth = 1 / transform.scale;
+    ctx.strokeRect(0, 0, this.canvasWidth, this.canvasHeight);
+    const layers = this.layerManager.getLayers();
+    const activeLayerId = this.activeStrokeLayerId || this.layerManager.getActiveLayerId();
+    for (const layer of layers) {
+      if (!layer.visible || layer.opacity === 0) continue;
+      ctx.globalAlpha = layer.opacity;
+      ctx.globalCompositeOperation = layer.blendMode;
+      ctx.drawImage(layer.canvas, 0, 0);
+      if (this.activeStroke && layer.id === activeLayerId) {
+        ctx.globalAlpha = this.activeStrokeOpacity;
+        ctx.globalCompositeOperation = "source-over";
+        ctx.drawImage(this.activeStroke, 0, 0);
+      }
+    }
+    if (this.remoteOverlay) {
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "source-over";
+      ctx.drawImage(this.remoteOverlay, 0, 0);
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.restore();
+    if (this.brushCursorVisible && this.brushCursorPos) {
+      const screenPos = this.transformManager.canvasToScreen(this.brushCursorPos.x, this.brushCursorPos.y);
+      const screenRadius = this.brushCursorSize / 2 * transform.scale;
+      this.drawBrushCursor(ctx, screenPos.x, screenPos.y, screenRadius, this.brushCursorHardness);
+    }
+  }
+  drawCheckerboard(ctx, transform) {
+    const size = 16;
+    const startScreen = this.transformManager.canvasToScreen(0, 0);
+    const endScreen = this.transformManager.canvasToScreen(this.canvasWidth, this.canvasHeight);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(
+      Math.max(0, startScreen.x),
+      Math.max(0, startScreen.y),
+      Math.min(this.displayCanvas.width, endScreen.x) - Math.max(0, startScreen.x),
+      Math.min(this.displayCanvas.height, endScreen.y) - Math.max(0, startScreen.y)
+    );
+    ctx.clip();
+    const scaledSize = size * transform.scale;
+    const startX = Math.floor(Math.max(0, startScreen.x) / scaledSize) * scaledSize;
+    const startY = Math.floor(Math.max(0, startScreen.y) / scaledSize) * scaledSize;
+    for (let y = startY; y < Math.min(this.displayCanvas.height, endScreen.y); y += scaledSize) {
+      for (let x = startX; x < Math.min(this.displayCanvas.width, endScreen.x); x += scaledSize) {
+        const col = Math.floor((x - startScreen.x) / scaledSize);
+        const row = Math.floor((y - startScreen.y) / scaledSize);
+        ctx.fillStyle = (col + row) % 2 === 0 ? "#ffffff" : "#e0e0e0";
+        ctx.fillRect(x, y, scaledSize, scaledSize);
+      }
+    }
+    ctx.restore();
+  }
+  setActiveStroke(canvas, opacity = 1, layerId = null) {
+    this.activeStroke = canvas;
+    this.activeStrokeOpacity = opacity;
+    this.activeStrokeLayerId = layerId;
+    this.requestRender();
+  }
+  setBrushCursor(x, y, size, hardness) {
+    this.brushCursorPos = { x, y };
+    this.brushCursorSize = size;
+    this.brushCursorHardness = hardness;
+    this.brushCursorVisible = true;
+    this.requestRender();
+  }
+  hideBrushCursor() {
+    this.brushCursorVisible = false;
+    this.requestRender();
+  }
+  setRemoteOverlay(canvas) {
+    this.remoteOverlay = canvas;
+    this.requestRender();
+  }
+  drawBrushCursor(ctx, x, y, radius, hardness) {
+    if (radius < 1) return;
+    ctx.save();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.5)";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    if (hardness < 0.9 && radius > 5) {
+      const innerRadius = radius * hardness;
+      ctx.setLineDash([]);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.3)";
+      ctx.lineWidth = 0.5;
+      ctx.beginPath();
+      ctx.arc(x, y, innerRadius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+    ctx.beginPath();
+    ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  resizeDisplay(width, height) {
+    this.displayCanvas.width = width;
+    this.displayCanvas.height = height;
+    this.requestRender();
+  }
+  getCompositeImage() {
+    const canvas = document.createElement("canvas");
+    canvas.width = this.canvasWidth;
+    canvas.height = this.canvasHeight;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, this.canvasWidth, this.canvasHeight);
+    const layers = this.layerManager.getLayers();
+    for (const layer of layers) {
+      if (!layer.visible || layer.opacity === 0) continue;
+      ctx.globalAlpha = layer.opacity;
+      ctx.globalCompositeOperation = layer.blendMode;
+      ctx.drawImage(layer.canvas, 0, 0);
+    }
+    return canvas;
+  }
+  destroy() {
+    if (this.animFrameId !== null) {
+      cancelAnimationFrame(this.animFrameId);
+    }
+  }
+};
+
+// app/javascript/drawing/brush_engine.ts
+var BrushEngine = class {
+  constructor() {
+    this.strokeCanvas = null;
+    this.strokeCtx = null;
+    this.lastDabPos = null;
+    this.currentPreset = "default";
+    this.strokePoints = [];
+    this.textureManager = null;
+    this.customBrushBitmap = null;
+    this.dabCanvas = new OffscreenCanvas(256, 256);
+    this.dabCtx = this.dabCanvas.getContext("2d");
+    this.noiseBuffer = new Float32Array(256 * 256);
+    for (let i = 0; i < this.noiseBuffer.length; i++) {
+      this.noiseBuffer[i] = Math.random();
+    }
+  }
+  setTextureManager(manager) {
+    this.textureManager = manager;
+  }
+  async setCustomBrush(dataURL) {
+    if (this.customBrushBitmap) {
+      this.customBrushBitmap.close();
+      this.customBrushBitmap = null;
+    }
+    if (!dataURL) return;
+    const response = await fetch(dataURL);
+    const blob = await response.blob();
+    this.customBrushBitmap = await createImageBitmap(blob);
+  }
+  getCustomBrushBitmap() {
+    return this.customBrushBitmap;
+  }
+  setPreset(preset) {
+    this.currentPreset = preset;
+  }
+  getPreset() {
+    return this.currentPreset;
+  }
+  getStrokePoints() {
+    return this.strokePoints;
+  }
+  beginStroke(canvasWidth, canvasHeight) {
+    this.strokeCanvas = new OffscreenCanvas(canvasWidth, canvasHeight);
+    this.strokeCtx = this.strokeCanvas.getContext("2d");
+    this.lastDabPos = null;
+    this.strokePoints = [];
+  }
+  addPoint(point, brush, color) {
+    if (!this.strokeCtx) return;
+    this.strokePoints.push({ x: point.x, y: point.y, pressure: point.pressure });
+    const pressureSize = this.mapPressure(point.pressure, 0.3, 1) * brush.size;
+    const pressureOpacity = this.mapPressure(point.pressure, 0.1, 1) * brush.flow;
+    if (!this.lastDabPos) {
+      this.renderDab(point.x, point.y, pressureSize, pressureOpacity, brush, color, point);
+      this.lastDabPos = { x: point.x, y: point.y };
+      return;
+    }
+    const dx = point.x - this.lastDabPos.x;
+    const dy = point.y - this.lastDabPos.y;
+    const distance = Math.hypot(dx, dy);
+    const spacing = Math.max(1, pressureSize * brush.spacing);
+    if (distance < spacing) return;
+    const steps = Math.ceil(distance / spacing);
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      const x = this.lastDabPos.x + dx * t;
+      const y = this.lastDabPos.y + dy * t;
+      const jitterX = (Math.random() - 0.5) * brush.jitter * pressureSize;
+      const jitterY = (Math.random() - 0.5) * brush.jitter * pressureSize;
+      const sizeJitter = 1 + (Math.random() - 0.5) * brush.jitter * 0.5;
+      const dabSize = pressureSize * sizeJitter;
+      this.renderDab(x + jitterX, y + jitterY, dabSize, pressureOpacity, brush, color, point);
+    }
+    this.lastDabPos = { x: point.x, y: point.y };
+  }
+  endStroke(targetCtx, opacity, compositeOp) {
+    if (!this.strokeCanvas) return;
+    targetCtx.save();
+    targetCtx.globalAlpha = opacity;
+    targetCtx.globalCompositeOperation = compositeOp;
+    targetCtx.drawImage(this.strokeCanvas, 0, 0);
+    targetCtx.restore();
+    this.strokeCanvas = null;
+    this.strokeCtx = null;
+    this.lastDabPos = null;
+  }
+  getStrokeCanvas() {
+    return this.strokeCanvas;
+  }
+  renderDab(x, y, size, opacity, brush, color, point) {
+    if (!this.strokeCtx) return;
+    const radius = size / 2;
+    if (radius < 0.5) return;
+    if (this.customBrushBitmap && brush.customBrushImage) {
+      this.renderCustomDab(x, y, size, opacity, brush, color);
+      return;
+    }
+    const needsTexture = brush.textureType && brush.textureType !== "none" && brush.textureStrength > 0 && this.textureManager;
+    if (needsTexture) {
+      const dabSize = Math.ceil(size + 4);
+      if (this.dabCanvas.width < dabSize || this.dabCanvas.height < dabSize) {
+        this.dabCanvas = new OffscreenCanvas(dabSize, dabSize);
+        this.dabCtx = this.dabCanvas.getContext("2d");
+      }
+      this.dabCtx.clearRect(0, 0, dabSize, dabSize);
+      const localCenter = dabSize / 2;
+      this.renderDabShape(this.dabCtx, localCenter, localCenter, radius, opacity, brush, color, point);
+      this.applyTexture(this.dabCtx, dabSize, dabSize, brush, x, y);
+      this.strokeCtx.drawImage(this.dabCanvas, 0, 0, dabSize, dabSize, x - dabSize / 2, y - dabSize / 2, dabSize, dabSize);
+    } else {
+      this.renderDabShape(this.strokeCtx, x, y, radius, opacity, brush, color, point);
+    }
+  }
+  renderDabShape(ctx, x, y, radius, opacity, brush, color, point) {
+    switch (this.currentPreset) {
+      case "watercolor":
+        this.renderWatercolorDab(ctx, x, y, radius, opacity, brush, color);
+        break;
+      case "calligraphy":
+        this.renderCalligraphyDab(ctx, x, y, radius, opacity, brush, color, point);
+        break;
+      case "crayon":
+        this.renderCrayonDab(ctx, x, y, radius, opacity, brush, color);
+        break;
+      default:
+        this.renderDefaultDab(ctx, x, y, radius, opacity, brush, color);
+        break;
+    }
+  }
+  renderCustomDab(x, y, size, opacity, _brush, color) {
+    if (!this.strokeCtx || !this.customBrushBitmap) return;
+    const dabSize = Math.ceil(size + 4);
+    if (this.dabCanvas.width < dabSize || this.dabCanvas.height < dabSize) {
+      this.dabCanvas = new OffscreenCanvas(dabSize, dabSize);
+      this.dabCtx = this.dabCanvas.getContext("2d");
+    }
+    this.dabCtx.clearRect(0, 0, dabSize, dabSize);
+    this.dabCtx.drawImage(this.customBrushBitmap, 0, 0, dabSize, dabSize);
+    this.dabCtx.globalCompositeOperation = "source-in";
+    this.dabCtx.fillStyle = color;
+    this.dabCtx.globalAlpha = opacity;
+    this.dabCtx.fillRect(0, 0, dabSize, dabSize);
+    this.dabCtx.globalCompositeOperation = "source-over";
+    this.dabCtx.globalAlpha = 1;
+    this.strokeCtx.drawImage(this.dabCanvas, 0, 0, dabSize, dabSize, x - dabSize / 2, y - dabSize / 2, dabSize, dabSize);
+  }
+  applyTexture(ctx, width, height, brush, worldX, worldY) {
+    if (!this.textureManager || !brush.textureType || brush.textureType === "none") return;
+    const texture = this.textureManager.getTexture(brush.textureType);
+    if (!texture) return;
+    const strength = brush.textureStrength;
+    const tempCanvas = new OffscreenCanvas(width, height);
+    const tempCtx = tempCanvas.getContext("2d");
+    const texW = texture.width;
+    const texH = texture.height;
+    const offsetX = (worldX % texW + texW) % texW;
+    const offsetY = (worldY % texH + texH) % texH;
+    for (let ty = -1; ty <= 1; ty++) {
+      for (let tx = -1; tx <= 1; tx++) {
+        tempCtx.drawImage(texture, tx * texW - offsetX, ty * texH - offsetY);
+      }
+    }
+    if (strength < 1) {
+      const origData = ctx.getImageData(0, 0, width, height);
+      const texData = tempCtx.getImageData(0, 0, width, height);
+      for (let i = 0; i < origData.data.length; i += 4) {
+        const texLum = texData.data[i] / 255;
+        const alphaFactor = 1 - strength * (1 - texLum);
+        origData.data[i + 3] = Math.round(origData.data[i + 3] * alphaFactor);
+      }
+      ctx.putImageData(origData, 0, 0);
+    } else {
+      const origData = ctx.getImageData(0, 0, width, height);
+      const texData = tempCtx.getImageData(0, 0, width, height);
+      for (let i = 0; i < origData.data.length; i += 4) {
+        const texLum = texData.data[i] / 255;
+        origData.data[i + 3] = Math.round(origData.data[i + 3] * texLum);
+      }
+      ctx.putImageData(origData, 0, 0);
+    }
+  }
+  renderDefaultDab(ctx, x, y, radius, opacity, brush, color) {
+    ctx.save();
+    if (brush.hardness >= 0.95) {
+      ctx.globalAlpha = opacity;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      const innerRadius = brush.hardness;
+      gradient.addColorStop(0, color);
+      gradient.addColorStop(innerRadius, color);
+      gradient.addColorStop(1, this.colorWithAlpha(color, 0));
+      ctx.globalAlpha = opacity;
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  renderWatercolorDab(ctx, x, y, radius, opacity, _brush, color) {
+    ctx.save();
+    const wobbleRadius = radius * (0.85 + Math.random() * 0.3);
+    const gradient = ctx.createRadialGradient(x, y, 0, x, y, wobbleRadius);
+    const baseOpacity = opacity * (0.3 + Math.random() * 0.4);
+    gradient.addColorStop(0, this.colorWithAlpha(color, 0.6));
+    gradient.addColorStop(0.4, this.colorWithAlpha(color, 0.4));
+    gradient.addColorStop(0.7, this.colorWithAlpha(color, 0.2));
+    gradient.addColorStop(1, this.colorWithAlpha(color, 0));
+    ctx.globalAlpha = baseOpacity;
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    const segments = 12;
+    for (let i = 0; i <= segments; i++) {
+      const angle = i / segments * Math.PI * 2;
+      const noiseIdx = Math.floor((x + y + i * 37) % 256);
+      const noise = this.noiseBuffer[noiseIdx * 256 % this.noiseBuffer.length];
+      const r = wobbleRadius * (0.9 + noise * 0.2);
+      const px = x + Math.cos(angle) * r;
+      const py = y + Math.sin(angle) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  renderCalligraphyDab(ctx, x, y, radius, opacity, _brush, color, point) {
+    ctx.save();
+    const tiltX = point?.tiltX || 0;
+    const tiltY = point?.tiltY || 0;
+    const angle = Math.atan2(tiltY, tiltX || 1);
+    const tiltMagnitude = Math.min(1, Math.hypot(tiltX, tiltY) / 45);
+    const scaleX = 1;
+    const scaleY = 0.3 + (1 - tiltMagnitude) * 0.7;
+    ctx.globalAlpha = opacity;
+    ctx.fillStyle = color;
+    ctx.translate(x, y);
+    ctx.rotate(angle + Math.PI / 4);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, radius * scaleX, radius * scaleY, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  renderCrayonDab(ctx, x, y, radius, opacity, _brush, color) {
+    ctx.save();
+    ctx.globalAlpha = opacity * 0.8;
+    const dotCount = Math.max(5, Math.floor(radius * radius * 0.3));
+    ctx.fillStyle = color;
+    for (let i = 0; i < dotCount; i++) {
+      const noiseIdx = Math.floor((x * 7 + y * 13 + i * 31) % this.noiseBuffer.length);
+      const n1 = this.noiseBuffer[noiseIdx];
+      const n2 = this.noiseBuffer[(noiseIdx + 1) % this.noiseBuffer.length];
+      const angle = n1 * Math.PI * 2;
+      const dist = n2 * radius;
+      const px = x + Math.cos(angle) * dist;
+      const py = y + Math.sin(angle) * dist;
+      if (this.noiseBuffer[(noiseIdx + 2) % this.noiseBuffer.length] > 0.6) continue;
+      const dotRadius = 0.5 + n1 * 1.5;
+      ctx.beginPath();
+      ctx.arc(px, py, dotRadius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  mapPressure(pressure, min, max) {
+    return min + (max - min) * Math.max(0, Math.min(1, pressure));
+  }
+  colorWithAlpha(color, alpha) {
+    if (color.startsWith("#")) {
+      const r = parseInt(color.slice(1, 3), 16);
+      const g = parseInt(color.slice(3, 5), 16);
+      const b = parseInt(color.slice(5, 7), 16);
+      return `rgba(${r},${g},${b},${alpha})`;
+    }
+    return color;
+  }
+  // Create eraser-style rendering
+  renderEraserDab(ctx, x, y, size, pressure, hardness) {
+    const radius = size / 2 * this.mapPressure(pressure, 0.3, 1);
+    if (radius < 0.5) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.globalAlpha = this.mapPressure(pressure, 0.1, 1);
+    if (hardness >= 0.95) {
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      gradient.addColorStop(0, "rgba(0,0,0,1)");
+      gradient.addColorStop(hardness, "rgba(0,0,0,1)");
+      gradient.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+};
+
+// app/javascript/drawing/stabilizer.ts
+var Stabilizer = class {
+  constructor() {
+    this.level = 2;
+    this.queue = [];
+    this.queueSizes = {
+      0: 1,
+      1: 3,
+      2: 6,
+      3: 12
+    };
+  }
+  setLevel(level) {
+    this.level = level;
+    this.queue = [];
+  }
+  getLevel() {
+    return this.level;
+  }
+  reset() {
+    this.queue = [];
+  }
+  process(point) {
+    if (this.level === 0) return point;
+    this.queue.push(point);
+    const maxSize = this.queueSizes[this.level];
+    if (this.queue.length > maxSize) {
+      this.queue.shift();
+    }
+    if (this.queue.length < 2) return point;
+    const smoothed = this.movingAverage();
+    if (this.queue.length >= 4 && this.level >= 2) {
+      return this.catmullRomInterpolate(smoothed);
+    }
+    return smoothed;
+  }
+  movingAverage() {
+    const len = this.queue.length;
+    let totalWeight = 0;
+    let x = 0, y = 0, pressure = 0;
+    for (let i = 0; i < len; i++) {
+      const weight = (i + 1) / len;
+      x += this.queue[i].x * weight;
+      y += this.queue[i].y * weight;
+      pressure += this.queue[i].pressure * weight;
+      totalWeight += weight;
+    }
+    const last = this.queue[len - 1];
+    return {
+      x: x / totalWeight,
+      y: y / totalWeight,
+      pressure: pressure / totalWeight,
+      tiltX: last.tiltX,
+      tiltY: last.tiltY,
+      timestamp: last.timestamp
+    };
+  }
+  catmullRomInterpolate(current) {
+    const len = this.queue.length;
+    if (len < 4) return current;
+    const p0 = this.queue[len - 4];
+    const p1 = this.queue[len - 3];
+    const p2 = this.queue[len - 2];
+    const p3 = this.queue[len - 1];
+    const t = 0.5;
+    const t2 = t * t;
+    const t3 = t2 * t;
+    const x = 0.5 * (2 * p1.x + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3);
+    const y = 0.5 * (2 * p1.y + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3);
+    const blend = this.level === 3 ? 0.7 : 0.4;
+    return {
+      x: current.x * (1 - blend) + x * blend,
+      y: current.y * (1 - blend) + y * blend,
+      pressure: current.pressure,
+      tiltX: current.tiltX,
+      tiltY: current.tiltY,
+      timestamp: current.timestamp
+    };
+  }
+};
+
+// app/javascript/drawing/history_manager.ts
+var HistoryManager = class {
+  constructor() {
+    this.undoStack = [];
+    this.redoStack = [];
+    this.maxSize = 100;
+    this.onChangeCallback = null;
+  }
+  onChange(cb) {
+    this.onChangeCallback = cb;
+  }
+  notifyChange() {
+    if (this.onChangeCallback) this.onChangeCallback();
+  }
+  push(command) {
+    this.undoStack.push(command);
+    this.redoStack = [];
+    if (this.undoStack.length > this.maxSize) {
+      this.undoStack.shift();
+    }
+    this.notifyChange();
+  }
+  undo() {
+    const command = this.undoStack.pop();
+    if (!command) return false;
+    command.undo();
+    this.redoStack.push(command);
+    this.notifyChange();
+    return true;
+  }
+  redo() {
+    const command = this.redoStack.pop();
+    if (!command) return false;
+    command.redo();
+    this.undoStack.push(command);
+    this.notifyChange();
+    return true;
+  }
+  canUndo() {
+    return this.undoStack.length > 0;
+  }
+  canRedo() {
+    return this.redoStack.length > 0;
+  }
+  getUndoCount() {
+    return this.undoStack.length;
+  }
+  getRedoCount() {
+    return this.redoStack.length;
+  }
+  clear() {
+    this.undoStack = [];
+    this.redoStack = [];
+    this.notifyChange();
+  }
+};
+
+// app/javascript/drawing/symmetry.ts
+var SymmetryEngine = class {
+  constructor() {
+    this.mode = "none";
+  }
+  setMode(mode) {
+    this.mode = mode;
+  }
+  getMode() {
+    return this.mode;
+  }
+  transform(point, canvasWidth, canvasHeight) {
+    if (this.mode === "none") return [point];
+    const centerX = canvasWidth / 2;
+    const centerY = canvasHeight / 2;
+    const relX = point.x - centerX;
+    const relY = point.y - centerY;
+    switch (this.mode) {
+      case "2-axis":
+        return this.axis2(point, relX, relY, centerX, centerY);
+      case "4-axis":
+        return this.axis4(point, relX, relY, centerX, centerY);
+      case "6-axis":
+        return this.axisN(point, relX, relY, centerX, centerY, 6);
+      case "8-axis":
+        return this.axisN(point, relX, relY, centerX, centerY, 8);
+      case "radial":
+        return this.axisN(point, relX, relY, centerX, centerY, 12);
+      default:
+        return [point];
+    }
+  }
+  axis2(point, relX, relY, cx, cy) {
+    return [
+      point,
+      { ...point, x: cx - relX, y: point.y }
+      // Horizontal mirror
+    ];
+  }
+  axis4(point, relX, relY, cx, cy) {
+    return [
+      point,
+      { ...point, x: cx - relX, y: point.y },
+      // Horizontal mirror
+      { ...point, x: point.x, y: cy - relY },
+      // Vertical mirror
+      { ...point, x: cx - relX, y: cy - relY }
+      // Both axes mirror
+    ];
+  }
+  axisN(point, relX, relY, cx, cy, n) {
+    const points = [];
+    const angleStep = Math.PI * 2 / n;
+    const baseAngle = Math.atan2(relY, relX);
+    const dist = Math.hypot(relX, relY);
+    for (let i = 0; i < n; i++) {
+      const angle = baseAngle + angleStep * i;
+      points.push({
+        ...point,
+        x: cx + Math.cos(angle) * dist,
+        y: cy + Math.sin(angle) * dist
+      });
+    }
+    return points;
+  }
+};
+
+// app/javascript/drawing/shape_detector.ts
+var ShapeDetector = class {
+  constructor() {
+    this.enabled = true;
+    this.confidenceThreshold = 0.7;
+  }
+  setEnabled(enabled) {
+    this.enabled = enabled;
+  }
+  isEnabled() {
+    return this.enabled;
+  }
+  detect(points) {
+    if (!this.enabled || points.length < 5) return null;
+    const candidates = [];
+    const lineResult = this.detectLine(points);
+    if (lineResult) candidates.push(lineResult);
+    const circleResult = this.detectCircle(points);
+    if (circleResult) candidates.push(circleResult);
+    const rectResult = this.detectRectangle(points);
+    if (rectResult) candidates.push(rectResult);
+    const triResult = this.detectTriangle(points);
+    if (triResult) candidates.push(triResult);
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => b.confidence - a.confidence);
+    return candidates[0].confidence >= this.confidenceThreshold ? candidates[0] : null;
+  }
+  detectLine(points) {
+    const first = points[0];
+    const last = points[points.length - 1];
+    const lineLen = Math.hypot(last.x - first.x, last.y - first.y);
+    if (lineLen < 20) return null;
+    let totalDeviation = 0;
+    for (const p of points) {
+      const d = this.pointToLineDistance(p, first, last);
+      totalDeviation += d;
+    }
+    const avgDeviation = totalDeviation / points.length;
+    const confidence = Math.max(0, 1 - avgDeviation / (lineLen * 0.1));
+    if (confidence < this.confidenceThreshold) return null;
+    return {
+      type: "line",
+      points: [{ x: first.x, y: first.y }, { x: last.x, y: last.y }],
+      confidence
+    };
+  }
+  detectCircle(points) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const p of points) {
+      minX = Math.min(minX, p.x);
+      minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x);
+      maxY = Math.max(maxY, p.y);
+    }
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    const avgRadius = points.reduce((sum, p) => sum + Math.hypot(p.x - cx, p.y - cy), 0) / points.length;
+    if (avgRadius < 10) return null;
+    const first = points[0];
+    const last = points[points.length - 1];
+    const closedness = Math.hypot(last.x - first.x, last.y - first.y) / avgRadius;
+    if (closedness > 0.5) return null;
+    let totalDeviation = 0;
+    for (const p of points) {
+      const dist = Math.hypot(p.x - cx, p.y - cy);
+      totalDeviation += Math.abs(dist - avgRadius);
+    }
+    const avgDeviation = totalDeviation / points.length;
+    const confidence = Math.max(0, 1 - avgDeviation / (avgRadius * 0.15));
+    if (confidence < this.confidenceThreshold) return null;
+    const width = maxX - minX;
+    const height = maxY - minY;
+    const aspectRatio = Math.min(width, height) / Math.max(width, height);
+    if (aspectRatio < 0.7) return null;
+    return {
+      type: "circle",
+      points: [{ x: cx, y: cy }, { x: cx + avgRadius, y: cy }],
+      confidence: confidence * aspectRatio
+    };
+  }
+  detectRectangle(points) {
+    const first = points[0];
+    const last = points[points.length - 1];
+    const totalLen = this.pathLength(points);
+    const closedness = Math.hypot(last.x - first.x, last.y - first.y) / totalLen;
+    if (closedness > 0.15) return null;
+    const corners = this.findCorners(points);
+    if (corners.length < 4 || corners.length > 6) return null;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const p of points) {
+      minX = Math.min(minX, p.x);
+      minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x);
+      maxY = Math.max(maxY, p.y);
+    }
+    const width = maxX - minX;
+    const height = maxY - minY;
+    if (width < 15 || height < 15) return null;
+    let totalDeviation = 0;
+    for (const p of points) {
+      const dLeft = Math.abs(p.x - minX);
+      const dRight = Math.abs(p.x - maxX);
+      const dTop = Math.abs(p.y - minY);
+      const dBottom = Math.abs(p.y - maxY);
+      const minDist = Math.min(dLeft, dRight, dTop, dBottom);
+      totalDeviation += minDist;
+    }
+    const avgDeviation = totalDeviation / points.length;
+    const confidence = Math.max(0, 1 - avgDeviation / (Math.min(width, height) * 0.2));
+    if (confidence < this.confidenceThreshold) return null;
+    return {
+      type: "rectangle",
+      points: [
+        { x: minX, y: minY },
+        { x: maxX, y: minY },
+        { x: maxX, y: maxY },
+        { x: minX, y: maxY }
+      ],
+      confidence
+    };
+  }
+  detectTriangle(points) {
+    const first = points[0];
+    const last = points[points.length - 1];
+    const totalLen = this.pathLength(points);
+    const closedness = Math.hypot(last.x - first.x, last.y - first.y) / totalLen;
+    if (closedness > 0.15) return null;
+    const corners = this.findCorners(points);
+    if (corners.length < 3 || corners.length > 4) return null;
+    const triPoints = corners.slice(0, 3).map((i) => ({ x: points[i].x, y: points[i].y }));
+    const area = Math.abs(
+      (triPoints[1].x - triPoints[0].x) * (triPoints[2].y - triPoints[0].y) - (triPoints[2].x - triPoints[0].x) * (triPoints[1].y - triPoints[0].y)
+    ) / 2;
+    if (area < 200) return null;
+    return {
+      type: "triangle",
+      points: triPoints,
+      confidence: 0.75
+    };
+  }
+  findCorners(points) {
+    const corners = [0];
+    const windowSize = Math.max(5, Math.floor(points.length / 10));
+    for (let i = windowSize; i < points.length - windowSize; i++) {
+      const prev = points[i - windowSize];
+      const curr = points[i];
+      const next = points[i + windowSize];
+      const angle = this.angleBetween(prev, curr, next);
+      if (angle < Math.PI * 0.65) {
+        if (corners.length === 0 || i - corners[corners.length - 1] > windowSize) {
+          corners.push(i);
+        }
+      }
+    }
+    corners.push(points.length - 1);
+    return corners;
+  }
+  angleBetween(a, b, c) {
+    const ba = { x: a.x - b.x, y: a.y - b.y };
+    const bc = { x: c.x - b.x, y: c.y - b.y };
+    const dot = ba.x * bc.x + ba.y * bc.y;
+    const magBA = Math.hypot(ba.x, ba.y);
+    const magBC = Math.hypot(bc.x, bc.y);
+    if (magBA === 0 || magBC === 0) return Math.PI;
+    return Math.acos(Math.max(-1, Math.min(1, dot / (magBA * magBC))));
+  }
+  pointToLineDistance(p, a, b) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq === 0) return Math.hypot(p.x - a.x, p.y - a.y);
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq));
+    return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+  }
+  pathLength(points) {
+    let len = 0;
+    for (let i = 1; i < points.length; i++) {
+      len += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+    }
+    return len;
+  }
+};
+
+// app/javascript/drawing/selection.ts
+var SelectionManager = class {
+  constructor() {
+    this.selection = null;
+    this.mode = "rectangle";
+    this.isSelecting = false;
+    this.isDragging = false;
+    this.isResizing = false;
+    this.startPoint = null;
+    this.dragOffset = { x: 0, y: 0 };
+    this.selectionCanvas = null;
+    this.onChangeCallback = null;
+  }
+  setMode(mode) {
+    this.mode = mode;
+  }
+  getMode() {
+    return this.mode;
+  }
+  getSelection() {
+    return this.selection ? { ...this.selection } : null;
+  }
+  onChange(cb) {
+    this.onChangeCallback = cb;
+  }
+  notifyChange() {
+    if (this.onChangeCallback) this.onChangeCallback();
+  }
+  startSelection(point) {
+    if (this.selection && this.isPointInSelection(point.x, point.y)) {
+      this.isDragging = true;
+      this.dragOffset = {
+        x: point.x - this.selection.x,
+        y: point.y - this.selection.y
+      };
+      return;
+    }
+    this.isSelecting = true;
+    this.startPoint = { x: point.x, y: point.y };
+    this.selection = { x: point.x, y: point.y, width: 0, height: 0, rotation: 0 };
+  }
+  updateSelection(point) {
+    if (this.isDragging && this.selection) {
+      this.selection.x = point.x - this.dragOffset.x;
+      this.selection.y = point.y - this.dragOffset.y;
+      this.notifyChange();
+      return;
+    }
+    if (!this.isSelecting || !this.startPoint) return;
+    this.selection = {
+      x: Math.min(this.startPoint.x, point.x),
+      y: Math.min(this.startPoint.y, point.y),
+      width: Math.abs(point.x - this.startPoint.x),
+      height: Math.abs(point.y - this.startPoint.y),
+      rotation: 0
+    };
+    this.notifyChange();
+  }
+  endSelection() {
+    this.isSelecting = false;
+    this.isDragging = false;
+    this.startPoint = null;
+    if (this.selection && (this.selection.width < 3 || this.selection.height < 3)) {
+      this.selection = null;
+    }
+    this.notifyChange();
+  }
+  clearSelection() {
+    this.selection = null;
+    this.selectionCanvas = null;
+    this.notifyChange();
+  }
+  cutSelection(layerManager, historyManager) {
+    if (!this.selection) return;
+    const layer = layerManager.getActiveLayer();
+    if (!layer) return;
+    const snapshot = layerManager.getLayerSnapshot(layer.id);
+    const ctx = layer.canvas.getContext("2d");
+    const { x, y, width, height } = this.selection;
+    this.selectionCanvas = new OffscreenCanvas(width, height);
+    const selCtx = this.selectionCanvas.getContext("2d");
+    selCtx.drawImage(layer.canvas, x, y, width, height, 0, 0, width, height);
+    ctx.clearRect(x, y, width, height);
+    const layerId = layer.id;
+    const newSnapshot = layerManager.getLayerSnapshot(layerId);
+    historyManager.push({
+      type: "cut",
+      undo: () => layerManager.restoreLayerSnapshot(layerId, snapshot),
+      redo: () => layerManager.restoreLayerSnapshot(layerId, newSnapshot)
+    });
+    this.notifyChange();
+  }
+  pasteSelection(layerManager, canvasEngine, historyManager) {
+    if (!this.selectionCanvas || !this.selection) return;
+    const layer = layerManager.getActiveLayer();
+    if (!layer) return;
+    const snapshot = layerManager.getLayerSnapshot(layer.id);
+    const ctx = layer.canvas.getContext("2d");
+    ctx.drawImage(this.selectionCanvas, this.selection.x, this.selection.y);
+    const layerId = layer.id;
+    const newSnapshot = layerManager.getLayerSnapshot(layerId);
+    historyManager.push({
+      type: "paste",
+      undo: () => layerManager.restoreLayerSnapshot(layerId, snapshot),
+      redo: () => layerManager.restoreLayerSnapshot(layerId, newSnapshot)
+    });
+    canvasEngine.requestRender();
+  }
+  isPointInSelection(x, y) {
+    if (!this.selection) return false;
+    const s = this.selection;
+    return x >= s.x && x <= s.x + s.width && y >= s.y && y <= s.y + s.height;
+  }
+  drawSelectionOverlay(ctx, transform) {
+    if (!this.selection) return;
+    const s = this.selection;
+    ctx.save();
+    ctx.translate(transform.offsetX, transform.offsetY);
+    ctx.scale(transform.scale, transform.scale);
+    ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = "#000";
+    ctx.lineWidth = 1 / transform.scale;
+    ctx.strokeRect(s.x, s.y, s.width, s.height);
+    ctx.setLineDash([6, 4]);
+    ctx.lineDashOffset = 5;
+    ctx.strokeStyle = "#fff";
+    ctx.strokeRect(s.x, s.y, s.width, s.height);
+    const handleSize = 6 / transform.scale;
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#fff";
+    ctx.strokeStyle = "#000";
+    ctx.lineWidth = 1 / transform.scale;
+    const handles = [
+      [s.x, s.y],
+      [s.x + s.width / 2, s.y],
+      [s.x + s.width, s.y],
+      [s.x, s.y + s.height / 2],
+      [s.x + s.width, s.y + s.height / 2],
+      [s.x, s.y + s.height],
+      [s.x + s.width / 2, s.y + s.height],
+      [s.x + s.width, s.y + s.height]
+    ];
+    for (const [hx, hy] of handles) {
+      ctx.fillRect(hx - handleSize / 2, hy - handleSize / 2, handleSize, handleSize);
+      ctx.strokeRect(hx - handleSize / 2, hy - handleSize / 2, handleSize, handleSize);
+    }
+    ctx.restore();
+  }
+};
+
+// app/javascript/drawing/export_manager.ts
+var ExportManager = class {
+  constructor(canvasEngine, layerManager) {
+    this.canvasEngine = canvasEngine;
+    this.layerManager = layerManager;
+  }
+  exportPNG(filename) {
+    const compositeCanvas = this.canvasEngine.getCompositeImage();
+    compositeCanvas.toBlob((blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename || `drawing-${Date.now()}.png`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }, "image/png");
+  }
+  exportPNGBlob() {
+    return new Promise((resolve, reject) => {
+      const compositeCanvas = this.canvasEngine.getCompositeImage();
+      compositeCanvas.toBlob((blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error("Failed to create PNG blob"));
+      }, "image/png");
+    });
+  }
+  exportSVG() {
+    const { width, height } = this.canvasEngine.getCanvasSize();
+    const compositeCanvas = this.canvasEngine.getCompositeImage();
+    const dataURL = compositeCanvas.toDataURL("image/png");
+    const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+  <image width="${width}" height="${height}" xlink:href="${dataURL}"/>
+</svg>`;
+    return svg;
+  }
+  downloadSVG(filename) {
+    const svgContent = this.exportSVG();
+    const blob = new Blob([svgContent], { type: "image/svg+xml" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename || `drawing-${Date.now()}.svg`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+  getDataURL(format = "png", quality = 0.92) {
+    const compositeCanvas = this.canvasEngine.getCompositeImage();
+    return compositeCanvas.toDataURL(`image/${format}`, quality);
+  }
+};
+
+// app/javascript/drawing/color_picker.ts
+var ColorPicker = class {
+  constructor(container) {
+    this.hue = 0;
+    this.saturation = 1;
+    this.value = 1;
+    this.recentColors = [];
+    this.maxRecent = 12;
+    this.onChangeCallback = null;
+    this.wheelCanvas = null;
+    this.svCanvas = null;
+    this.isDraggingWheel = false;
+    this.isDraggingSV = false;
+    this.container = container;
+    this.render();
+  }
+  onChange(cb) {
+    this.onChangeCallback = cb;
+  }
+  getColor() {
+    return this.hsvToHex(this.hue, this.saturation, this.value);
+  }
+  setColor(hex) {
+    const hsv = this.hexToHsv(hex);
+    this.hue = hsv.h;
+    this.saturation = hsv.s;
+    this.value = hsv.v;
+    this.updateUI();
+  }
+  addToRecent(color) {
+    this.recentColors = [color, ...this.recentColors.filter((c) => c !== color)].slice(0, this.maxRecent);
+    this.renderRecentColors();
+  }
+  render() {
+    this.container.innerHTML = `
+      <div class="color-picker-widget" style="width: 200px; padding: 8px;">
+        <div style="position: relative; width: 180px; height: 180px; margin: 0 auto 8px;">
+          <canvas class="cp-wheel" width="180" height="180" style="position: absolute; top: 0; left: 0; cursor: crosshair;"></canvas>
+        </div>
+        <div style="position: relative; width: 180px; height: 120px; margin: 0 auto 8px;">
+          <canvas class="cp-sv" width="180" height="120" style="cursor: crosshair; border-radius: 4px;"></canvas>
+        </div>
+        <div class="cp-preview" style="width: 100%; height: 24px; border-radius: 4px; margin-bottom: 8px; border: 1px solid #555;"></div>
+        <div class="cp-hex-input" style="margin-bottom: 8px;">
+          <input type="text" class="cp-hex" style="width: 100%; background: #333; color: #fff; border: 1px solid #555; border-radius: 4px; padding: 4px 8px; font-family: monospace; font-size: 12px;" value="#ff0000">
+        </div>
+        <div class="cp-recent" style="display: flex; flex-wrap: wrap; gap: 4px;"></div>
+      </div>
+    `;
+    this.wheelCanvas = this.container.querySelector(".cp-wheel");
+    this.svCanvas = this.container.querySelector(".cp-sv");
+    this.drawWheel();
+    this.drawSV();
+    this.updateUI();
+    this.bindEvents();
+  }
+  drawWheel() {
+    if (!this.wheelCanvas) return;
+    const ctx = this.wheelCanvas.getContext("2d");
+    const size = 180;
+    const cx = size / 2;
+    const cy = size / 2;
+    const outerR = 85;
+    const innerR = 65;
+    ctx.clearRect(0, 0, size, size);
+    for (let angle = 0; angle < 360; angle++) {
+      const startAngle = (angle - 1) * Math.PI / 180;
+      const endAngle = (angle + 1) * Math.PI / 180;
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR, startAngle, endAngle);
+      ctx.arc(cx, cy, innerR, endAngle, startAngle, true);
+      ctx.closePath();
+      ctx.fillStyle = `hsl(${angle}, 100%, 50%)`;
+      ctx.fill();
+    }
+    const hueAngle = (this.hue - 90) * Math.PI / 180;
+    const indicatorR = (outerR + innerR) / 2;
+    const ix = cx + Math.cos(hueAngle) * indicatorR;
+    const iy = cy + Math.sin(hueAngle) * indicatorR;
+    ctx.beginPath();
+    ctx.arc(ix, iy, 6, 0, Math.PI * 2);
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(ix, iy, 5, 0, Math.PI * 2);
+    ctx.strokeStyle = "#000";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  drawSV() {
+    if (!this.svCanvas) return;
+    const ctx = this.svCanvas.getContext("2d");
+    const width = 180;
+    const height = 120;
+    const hueColor = this.hsvToHex(this.hue, 1, 1);
+    const gradH = ctx.createLinearGradient(0, 0, width, 0);
+    gradH.addColorStop(0, "#ffffff");
+    gradH.addColorStop(1, hueColor);
+    ctx.fillStyle = gradH;
+    ctx.fillRect(0, 0, width, height);
+    const gradV = ctx.createLinearGradient(0, 0, 0, height);
+    gradV.addColorStop(0, "rgba(0,0,0,0)");
+    gradV.addColorStop(1, "#000000");
+    ctx.fillStyle = gradV;
+    ctx.fillRect(0, 0, width, height);
+    const sx = this.saturation * width;
+    const sy = (1 - this.value) * height;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 6, 0, Math.PI * 2);
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(sx, sy, 5, 0, Math.PI * 2);
+    ctx.strokeStyle = "#000";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  updateUI() {
+    this.drawWheel();
+    this.drawSV();
+    const color = this.getColor();
+    const preview = this.container.querySelector(".cp-preview");
+    if (preview) preview.style.backgroundColor = color;
+    const hexInput = this.container.querySelector(".cp-hex");
+    if (hexInput) hexInput.value = color;
+  }
+  bindEvents() {
+    if (this.wheelCanvas) {
+      this.wheelCanvas.addEventListener("pointerdown", (e) => {
+        const rect = this.wheelCanvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        if (this.isOnWheel(x, y)) {
+          this.isDraggingWheel = true;
+          this.updateHueFromPos(x, y);
+          this.wheelCanvas.setPointerCapture(e.pointerId);
+        }
+      });
+      this.wheelCanvas.addEventListener("pointermove", (e) => {
+        if (!this.isDraggingWheel) return;
+        const rect = this.wheelCanvas.getBoundingClientRect();
+        this.updateHueFromPos(e.clientX - rect.left, e.clientY - rect.top);
+      });
+      this.wheelCanvas.addEventListener("pointerup", () => {
+        this.isDraggingWheel = false;
+        this.addToRecent(this.getColor());
+      });
+    }
+    if (this.svCanvas) {
+      this.svCanvas.addEventListener("pointerdown", (e) => {
+        this.isDraggingSV = true;
+        const rect = this.svCanvas.getBoundingClientRect();
+        this.updateSVFromPos(e.clientX - rect.left, e.clientY - rect.top);
+        this.svCanvas.setPointerCapture(e.pointerId);
+      });
+      this.svCanvas.addEventListener("pointermove", (e) => {
+        if (!this.isDraggingSV) return;
+        const rect = this.svCanvas.getBoundingClientRect();
+        this.updateSVFromPos(e.clientX - rect.left, e.clientY - rect.top);
+      });
+      this.svCanvas.addEventListener("pointerup", () => {
+        this.isDraggingSV = false;
+        this.addToRecent(this.getColor());
+      });
+    }
+    const hexInput = this.container.querySelector(".cp-hex");
+    if (hexInput) {
+      hexInput.addEventListener("change", () => {
+        const val = hexInput.value.trim();
+        if (/^#[0-9a-fA-F]{6}$/.test(val)) {
+          this.setColor(val);
+          this.notifyChange();
+        }
+      });
+    }
+  }
+  isOnWheel(x, y) {
+    const cx = 90, cy = 90;
+    const dist = Math.hypot(x - cx, y - cy);
+    return dist >= 65 && dist <= 85;
+  }
+  updateHueFromPos(x, y) {
+    const cx = 90, cy = 90;
+    const angle = Math.atan2(y - cy, x - cx);
+    this.hue = (angle * 180 / Math.PI + 90 + 360) % 360;
+    this.updateUI();
+    this.notifyChange();
+  }
+  updateSVFromPos(x, y) {
+    this.saturation = Math.max(0, Math.min(1, x / 180));
+    this.value = Math.max(0, Math.min(1, 1 - y / 120));
+    this.updateUI();
+    this.notifyChange();
+  }
+  notifyChange() {
+    if (this.onChangeCallback) {
+      this.onChangeCallback(this.getColor());
+    }
+  }
+  renderRecentColors() {
+    const container = this.container.querySelector(".cp-recent");
+    if (!container) return;
+    container.innerHTML = "";
+    for (const color of this.recentColors) {
+      const swatch = document.createElement("div");
+      swatch.style.cssText = `width: 18px; height: 18px; background: ${color}; border-radius: 3px; cursor: pointer; border: 1px solid #555;`;
+      swatch.addEventListener("click", () => {
+        this.setColor(color);
+        this.notifyChange();
+      });
+      container.appendChild(swatch);
+    }
+  }
+  hsvToHex(h, s, v) {
+    const c = v * s;
+    const x = c * (1 - Math.abs(h / 60 % 2 - 1));
+    const m = v - c;
+    let r = 0, g = 0, b = 0;
+    if (h < 60) {
+      r = c;
+      g = x;
+    } else if (h < 120) {
+      r = x;
+      g = c;
+    } else if (h < 180) {
+      g = c;
+      b = x;
+    } else if (h < 240) {
+      g = x;
+      b = c;
+    } else if (h < 300) {
+      r = x;
+      b = c;
+    } else {
+      r = c;
+      b = x;
+    }
+    const toHex = (n) => Math.round((n + m) * 255).toString(16).padStart(2, "0");
+    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+  }
+  hexToHsv(hex) {
+    const r = parseInt(hex.slice(1, 3), 16) / 255;
+    const g = parseInt(hex.slice(3, 5), 16) / 255;
+    const b = parseInt(hex.slice(5, 7), 16) / 255;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const d = max - min;
+    let h = 0;
+    if (d !== 0) {
+      if (max === r) h = 60 * ((g - b) / d % 6);
+      else if (max === g) h = 60 * ((b - r) / d + 2);
+      else h = 60 * ((r - g) / d + 4);
+    }
+    if (h < 0) h += 360;
+    const s = max === 0 ? 0 : d / max;
+    return { h, s, v: max };
+  }
+};
+
+// app/javascript/drawing/brush_presets.ts
+var BRUSH_PRESETS = [
+  {
+    type: "default",
+    name: "\uAE30\uBCF8",
+    icon: "\u25CF",
+    settings: {
+      size: 12,
+      hardness: 0.8,
+      flow: 1,
+      opacity: 0.8,
+      spacing: 0.15,
+      jitter: 0
+    }
+  },
+  {
+    type: "pencil",
+    name: "\uC5F0\uD544",
+    icon: "\u270F",
+    settings: {
+      size: 3,
+      hardness: 1,
+      flow: 0.6,
+      opacity: 0.9,
+      spacing: 0.05,
+      jitter: 0.15
+    }
+  },
+  {
+    type: "pen",
+    name: "\uD39C",
+    icon: "\u{1F58A}",
+    settings: {
+      size: 4,
+      hardness: 1,
+      flow: 1,
+      opacity: 1,
+      spacing: 0.1,
+      smoothing: 3,
+      jitter: 0
+    }
+  },
+  {
+    type: "marker",
+    name: "\uB9C8\uCEE4",
+    icon: "\u{1F58D}",
+    settings: {
+      size: 20,
+      hardness: 0.3,
+      flow: 0.5,
+      opacity: 0.6,
+      spacing: 0.1,
+      jitter: 0
+    }
+  },
+  {
+    type: "airbrush",
+    name: "\uC5D0\uC5B4\uBE0C\uB7EC\uC2DC",
+    icon: "\u{1F4A8}",
+    settings: {
+      size: 40,
+      hardness: 0.1,
+      flow: 0.15,
+      opacity: 0.7,
+      spacing: 0.05,
+      jitter: 0
+    }
+  },
+  {
+    type: "watercolor",
+    name: "\uC218\uCC44\uD654",
+    icon: "\u{1F4A7}",
+    settings: {
+      size: 30,
+      hardness: 0.2,
+      flow: 0.4,
+      opacity: 0.6,
+      spacing: 0.08,
+      jitter: 0.3
+    }
+  },
+  {
+    type: "calligraphy",
+    name: "\uCE98\uB9AC\uADF8\uB798\uD53C",
+    icon: "\u2712",
+    settings: {
+      size: 12,
+      hardness: 0.9,
+      flow: 1,
+      opacity: 1,
+      spacing: 0.08,
+      jitter: 0
+    }
+  },
+  {
+    type: "crayon",
+    name: "\uD06C\uB808\uC6A9",
+    icon: "\u{1F58D}",
+    settings: {
+      size: 15,
+      hardness: 0.7,
+      flow: 0.7,
+      opacity: 0.85,
+      spacing: 0.1,
+      jitter: 0.4
+    }
+  }
+];
+function getPreset(type) {
+  return BRUSH_PRESETS.find((p) => p.type === type) || BRUSH_PRESETS[0];
+}
+function applyPreset(currentSettings, preset) {
+  return { ...currentSettings, ...preset.settings };
+}
+
+// app/javascript/drawing/toolbar_ui.ts
+var ToolbarUI = class {
+  constructor(toolbarEl, layerPanelEl, propertiesBarEl, callbacks, initialSettings) {
+    this.activeTool = "brush";
+    this.activePreset = "default";
+    this.isMobile = false;
+    this.mobileLayerPanelOpen = false;
+    this.mobilePropertiesOpen = false;
+    this.savedPresets = [];
+    this.hasCustomBrush = false;
+    this.toolbarEl = toolbarEl;
+    this.layerPanelEl = layerPanelEl;
+    this.propertiesBarEl = propertiesBarEl;
+    this.callbacks = callbacks;
+    this.brushSettings = { ...initialSettings };
+    this.isMobile = window.innerWidth < 768;
+    this.renderToolbar();
+    this.renderPropertiesBar();
+    this.setupMobileLayout();
+    window.addEventListener("resize", () => {
+      const wasMobile = this.isMobile;
+      this.isMobile = window.innerWidth < 768;
+      if (wasMobile !== this.isMobile) {
+        this.setupMobileLayout();
+        this.renderToolbar();
+        this.renderPropertiesBar();
+      }
+    });
+  }
+  setupMobileLayout() {
+    if (this.isMobile) {
+      this.toolbarEl.classList.remove("w-12", "border-r", "flex-shrink-0");
+      this.toolbarEl.classList.add(
+        "fixed",
+        "bottom-16",
+        "left-1/2",
+        "-translate-x-1/2",
+        "z-50",
+        "rounded-2xl",
+        "shadow-2xl",
+        "px-2",
+        "py-1"
+      );
+      const rightPanel = this.layerPanelEl.closest(".w-52");
+      if (rightPanel) {
+        rightPanel.classList.add("hidden");
+        rightPanel.classList.add("mobile-panel-hidden");
+      }
+      this.propertiesBarEl.classList.add("hidden");
+      this.propertiesBarEl.classList.add("mobile-properties-hidden");
+    } else {
+      this.toolbarEl.classList.add("w-12", "border-r", "flex-shrink-0");
+      this.toolbarEl.classList.remove(
+        "fixed",
+        "bottom-16",
+        "left-1/2",
+        "-translate-x-1/2",
+        "z-50",
+        "rounded-2xl",
+        "shadow-2xl",
+        "px-2",
+        "py-1"
+      );
+      const rightPanel = this.layerPanelEl.closest(".w-52");
+      if (rightPanel) {
+        rightPanel.classList.remove("hidden", "mobile-panel-hidden");
+      }
+      this.propertiesBarEl.classList.remove("hidden", "mobile-properties-hidden");
+    }
+  }
+  toggleMobileLayerPanel() {
+    this.mobileLayerPanelOpen = !this.mobileLayerPanelOpen;
+    const rightPanel = this.layerPanelEl.closest(".w-52");
+    if (rightPanel) {
+      if (this.mobileLayerPanelOpen) {
+        rightPanel.classList.remove("hidden");
+        rightPanel.classList.add("fixed", "right-0", "top-12", "bottom-0", "z-50", "shadow-2xl");
+      } else {
+        rightPanel.classList.add("hidden");
+        rightPanel.classList.remove("fixed", "right-0", "top-12", "bottom-0", "z-50", "shadow-2xl");
+      }
+    }
+  }
+  toggleMobileProperties() {
+    this.mobilePropertiesOpen = !this.mobilePropertiesOpen;
+    if (this.mobilePropertiesOpen) {
+      this.propertiesBarEl.classList.remove("hidden");
+      this.propertiesBarEl.classList.add(
+        "fixed",
+        "bottom-28",
+        "left-4",
+        "right-4",
+        "z-50",
+        "rounded-xl",
+        "shadow-2xl",
+        "border",
+        "border-gray-700"
+      );
+    } else {
+      this.propertiesBarEl.classList.add("hidden");
+      this.propertiesBarEl.classList.remove(
+        "fixed",
+        "bottom-28",
+        "left-4",
+        "right-4",
+        "z-50",
+        "rounded-xl",
+        "shadow-2xl",
+        "border",
+        "border-gray-700"
+      );
+    }
+  }
+  setActivePreset(preset) {
+    this.activePreset = preset;
+    this.updatePresetHighlight();
+  }
+  setActiveTool(tool) {
+    this.activeTool = tool;
+    this.updateToolbarHighlight();
+    this.renderPropertiesBar();
+  }
+  updateSavedPresets(presets) {
+    this.savedPresets = presets;
+    this.renderPropertiesBar();
+  }
+  setCustomBrushActive(active) {
+    this.hasCustomBrush = active;
+    this.renderPropertiesBar();
+  }
+  updateBrushSettings(settings) {
+    this.brushSettings = { ...settings };
+    this.renderPropertiesBar();
+  }
+  updateLayerPanel(layers, activeId) {
+    this.layerPanelEl.innerHTML = `
+      <div class="p-2 border-b border-gray-700 flex items-center justify-between">
+        <span class="text-xs text-gray-400 font-medium uppercase tracking-wider">Layers</span>
+        <div class="flex space-x-1">
+          <button class="layer-add p-1 hover:bg-gray-700 rounded text-gray-400 hover:text-white" title="Add Layer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+          </button>
+          <button class="layer-dup p-1 hover:bg-gray-700 rounded text-gray-400 hover:text-white" title="Duplicate">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+          </button>
+          <button class="layer-del p-1 hover:bg-gray-700 rounded text-gray-400 hover:text-red-400" title="Delete">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="layer-list flex-1 overflow-y-auto p-1 space-y-1">
+        ${[...layers].reverse().map((l) => `
+          <div class="layer-item flex items-center space-x-2 px-2 py-1.5 rounded cursor-pointer ${l.id === activeId ? "bg-blue-600/30 border border-blue-500/50" : "hover:bg-gray-700/50"}" data-layer-id="${l.id}">
+            <button class="layer-vis p-0.5 rounded ${l.visible ? "text-white" : "text-gray-600"}" data-layer-id="${l.id}" title="Toggle Visibility">
+              <svg class="w-3.5 h-3.5" fill="${l.visible ? "currentColor" : "none"}" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+            </button>
+            <span class="text-xs text-gray-300 flex-1 truncate">${l.name}</span>
+            <span class="text-xs text-gray-500">${Math.round(l.opacity * 100)}%</span>
+          </div>
+        `).join("")}
+      </div>
+      <div class="p-2 border-t border-gray-700 flex items-center justify-between">
+        <button class="layer-up p-1 hover:bg-gray-700 rounded text-gray-400 hover:text-white" title="Move Up">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/></svg>
+        </button>
+        <button class="layer-down p-1 hover:bg-gray-700 rounded text-gray-400 hover:text-white" title="Move Down">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+        </button>
+        <button class="layer-merge p-1 hover:bg-gray-700 rounded text-gray-400 hover:text-white" title="Merge Down">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 13l-5 5m0 0l-5-5m5 5V6"/></svg>
+        </button>
+        <button class="layer-clear p-1 hover:bg-gray-700 rounded text-gray-400 hover:text-white" title="Clear Layer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+    `;
+    this.bindLayerEvents();
+  }
+  updateHistoryButtons(canUndo, canRedo) {
+    const undoBtn = this.toolbarEl.querySelector(".tool-undo");
+    const redoBtn = this.toolbarEl.querySelector(".tool-redo");
+    if (undoBtn) undoBtn.disabled = !canUndo;
+    if (redoBtn) redoBtn.disabled = !canRedo;
+  }
+  updateZoomLevel(percent) {
+    const zoomLabel = document.getElementById("zoom-level");
+    if (zoomLabel) zoomLabel.textContent = `${percent}%`;
+  }
+  renderToolbar() {
+    const tools = [
+      { type: "brush", icon: "M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z", title: "Brush (B)" },
+      { type: "eraser", icon: "M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16", title: "Eraser (E)" },
+      { type: "shape", icon: "M4 5a1 1 0 011-1h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5z", title: "Shape (S)" },
+      { type: "fill", icon: "M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01", title: "Fill (G)" },
+      { type: "eyedropper", icon: "M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01", title: "Eyedropper (I)" },
+      { type: "select", icon: "M4 5a1 1 0 011-1h2M4 13v2m0-6v2m16-2v2m0 4v2M15 4h2a1 1 0 011 1m-6-1h2m-8 16h2m4 0h2a1 1 0 001-1m-6 1v0a1 1 0 01-1-1m-4 0H5a1 1 0 01-1-1", title: "Select (M)" },
+      { type: "pan", icon: "M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4", title: "Pan (Space)" }
+    ];
+    if (this.isMobile) {
+      this.toolbarEl.innerHTML = `
+        <div class="flex items-center space-x-1">
+          ${tools.map((t) => `
+            <button class="tool-btn p-2 rounded-lg transition-colors ${t.type === this.activeTool ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white hover:bg-gray-700"}" data-tool="${t.type}" title="${t.title}">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${t.icon}"/></svg>
+            </button>
+          `).join("")}
+          <div class="border-l border-gray-700 h-6 mx-1"></div>
+          <button class="tool-undo p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700 transition-colors" title="Undo">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a5 5 0 015 5v2M3 10l6 6m-6-6l6-6"/></svg>
+          </button>
+          <button class="tool-redo p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700 transition-colors" title="Redo">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 10H11a5 5 0 00-5 5v2m15-7l-6 6m6-6l-6-6"/></svg>
+          </button>
+          <div class="border-l border-gray-700 h-6 mx-1"></div>
+          <button class="mobile-layers-toggle p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700 transition-colors" title="Layers">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+          </button>
+          <button class="mobile-props-toggle p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700 transition-colors" title="Settings">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+          </button>
+        </div>
+      `;
+    } else {
+      this.toolbarEl.innerHTML = `
+        <div class="flex flex-col items-center py-2 space-y-1">
+          ${tools.map((t) => `
+            <button class="tool-btn p-2 rounded-lg transition-colors ${t.type === this.activeTool ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white hover:bg-gray-700"}" data-tool="${t.type}" title="${t.title}">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${t.icon}"/></svg>
+            </button>
+          `).join("")}
+          <div class="border-t border-gray-700 w-8 my-2"></div>
+          <button class="tool-undo p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700 transition-colors" title="Undo (Ctrl+Z)">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a5 5 0 015 5v2M3 10l6 6m-6-6l6-6"/></svg>
+          </button>
+          <button class="tool-redo p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700 transition-colors" title="Redo (Ctrl+Shift+Z)">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 10H11a5 5 0 00-5 5v2m15-7l-6 6m6-6l-6-6"/></svg>
+          </button>
+        </div>
+      `;
+    }
+    this.bindToolbarEvents();
+  }
+  updatePresetHighlight() {
+    const buttons = this.toolbarEl.querySelectorAll(".preset-btn");
+    buttons.forEach((btn) => {
+      const preset = btn.getAttribute("data-preset");
+      if (preset === this.activePreset) {
+        btn.classList.add("bg-purple-600", "text-white");
+        btn.classList.remove("text-gray-400", "hover:text-white", "hover:bg-gray-700");
+      } else {
+        btn.classList.remove("bg-purple-600", "text-white");
+        btn.classList.add("text-gray-400", "hover:text-white", "hover:bg-gray-700");
+      }
+    });
+  }
+  renderPropertiesBar() {
+    const bs = this.brushSettings;
+    const smoothLabels = ["Off", "Low", "Med", "High"];
+    const presetRow = `
+      <div class="flex items-center space-x-1 px-2 py-1 border-b border-gray-700 overflow-x-auto">
+        ${BRUSH_PRESETS.map((p) => `
+          <button class="preset-btn-prop flex-shrink-0 px-2 py-0.5 rounded text-xs transition-colors ${p.type === this.activePreset ? "bg-purple-600 text-white" : "text-gray-400 hover:text-white hover:bg-gray-700"}" data-preset="${p.type}" title="${p.name}">
+            ${p.name}
+          </button>
+        `).join("")}
+        <div class="border-l border-gray-600 h-4 mx-1 flex-shrink-0"></div>
+        <button class="save-preset-btn flex-shrink-0 px-2 py-0.5 rounded text-xs text-green-400 hover:text-green-300 hover:bg-gray-700" title="\uD604\uC7AC \uC124\uC815 \uC800\uC7A5">
+          + \uC800\uC7A5
+        </button>
+      </div>
+    `;
+    const savedPresetRow = this.savedPresets.length > 0 ? `
+      <div class="flex items-center space-x-1 px-2 py-1 border-b border-gray-700 overflow-x-auto">
+        <span class="text-gray-500 text-xs flex-shrink-0">MY:</span>
+        ${this.savedPresets.map((p) => `
+          <button class="saved-preset-btn flex-shrink-0 px-2 py-0.5 rounded text-xs transition-colors text-gray-400 hover:text-white hover:bg-gray-700" data-preset-id="${p.id}" title="${p.name}">
+            ${p.name}
+          </button>
+        `).join("")}
+      </div>
+    ` : "";
+    const textureType = bs.textureType || "none";
+    const textureStrength = bs.textureStrength ?? 0.5;
+    this.propertiesBarEl.innerHTML = `
+      ${presetRow}
+      ${savedPresetRow}
+      <div class="flex items-center space-x-4 px-4 py-2 text-sm ${this.isMobile ? "flex-wrap gap-2" : ""}">
+        <div class="flex items-center space-x-2">
+          <span class="text-gray-400 text-xs">Size:</span>
+          <input type="range" class="prop-size w-20 h-1 accent-blue-500" min="1" max="200" value="${bs.size}">
+          <span class="prop-size-val text-white text-xs w-8">${bs.size}px</span>
+        </div>
+        <div class="flex items-center space-x-2">
+          <span class="text-gray-400 text-xs">Opacity:</span>
+          <input type="range" class="prop-opacity w-16 h-1 accent-blue-500" min="0" max="100" value="${Math.round(bs.opacity * 100)}">
+          <span class="prop-opacity-val text-white text-xs w-8">${Math.round(bs.opacity * 100)}%</span>
+        </div>
+        <div class="flex items-center space-x-2">
+          <span class="text-gray-400 text-xs">Flow:</span>
+          <input type="range" class="prop-flow w-16 h-1 accent-blue-500" min="1" max="100" value="${Math.round(bs.flow * 100)}">
+          <span class="prop-flow-val text-white text-xs w-8">${Math.round(bs.flow * 100)}%</span>
+        </div>
+        <div class="flex items-center space-x-2">
+          <span class="text-gray-400 text-xs">Hardness:</span>
+          <input type="range" class="prop-hardness w-16 h-1 accent-blue-500" min="0" max="100" value="${Math.round(bs.hardness * 100)}">
+          <span class="prop-hardness-val text-white text-xs w-8">${Math.round(bs.hardness * 100)}%</span>
+        </div>
+        <div class="flex items-center space-x-2">
+          <span class="text-gray-400 text-xs">Smooth:</span>
+          <select class="prop-smoothing bg-gray-700 text-white text-xs rounded px-1 py-0.5 border border-gray-600">
+            ${smoothLabels.map((label, i) => `<option value="${i}" ${bs.smoothing === i ? "selected" : ""}>${label}</option>`).join("")}
+          </select>
+        </div>
+        <div class="flex items-center space-x-2">
+          <span class="text-gray-400 text-xs">Symmetry:</span>
+          <select class="prop-symmetry bg-gray-700 text-white text-xs rounded px-1 py-0.5 border border-gray-600">
+            <option value="none" ${bs.symmetry === "none" ? "selected" : ""}>None</option>
+            <option value="2-axis" ${bs.symmetry === "2-axis" ? "selected" : ""}>2-Axis</option>
+            <option value="4-axis" ${bs.symmetry === "4-axis" ? "selected" : ""}>4-Axis</option>
+            <option value="6-axis" ${bs.symmetry === "6-axis" ? "selected" : ""}>6-Axis</option>
+            <option value="8-axis" ${bs.symmetry === "8-axis" ? "selected" : ""}>8-Axis</option>
+            <option value="radial" ${bs.symmetry === "radial" ? "selected" : ""}>Radial</option>
+          </select>
+        </div>
+        <div class="flex items-center space-x-2">
+          <span class="text-gray-400 text-xs">Texture:</span>
+          <select class="prop-texture bg-gray-700 text-white text-xs rounded px-1 py-0.5 border border-gray-600">
+            <option value="none" ${textureType === "none" ? "selected" : ""}>\uC5C6\uC74C</option>
+            <option value="paper-grain" ${textureType === "paper-grain" ? "selected" : ""}>\uC885\uC774\uACB0</option>
+            <option value="canvas-weave" ${textureType === "canvas-weave" ? "selected" : ""}>\uCE94\uBC84\uC2A4</option>
+            <option value="noise" ${textureType === "noise" ? "selected" : ""}>\uB178\uC774\uC988</option>
+            <option value="halftone" ${textureType === "halftone" ? "selected" : ""}>\uD558\uD504\uD1A4</option>
+          </select>
+        </div>
+        ${textureType !== "none" ? `
+        <div class="flex items-center space-x-2">
+          <span class="text-gray-400 text-xs">\uAC15\uB3C4:</span>
+          <input type="range" class="prop-tex-strength w-16 h-1 accent-blue-500" min="0" max="100" value="${Math.round(textureStrength * 100)}">
+          <span class="prop-tex-strength-val text-white text-xs w-8">${Math.round(textureStrength * 100)}%</span>
+        </div>
+        ` : ""}
+        <div class="flex items-center space-x-2">
+          <button class="prop-custom-brush px-2 py-1 text-xs rounded transition-colors ${this.hasCustomBrush ? "bg-orange-600 text-white" : "bg-gray-700 hover:bg-gray-600 text-gray-300"}" title="\uCEE4\uC2A4\uD140 \uBE0C\uB7EC\uC2DC \uD3B8\uC9D1">
+            ${this.hasCustomBrush ? "\u2726 \uCEE4\uC2A4\uD140" : "\u2726 \uCEE4\uC2A4\uD140"}
+          </button>
+        </div>
+        <div class="flex items-center space-x-2 ml-auto">
+          <button class="prop-export-png px-2 py-1 bg-gray-700 hover:bg-gray-600 text-white text-xs rounded">PNG</button>
+          <button class="prop-export-svg px-2 py-1 bg-gray-700 hover:bg-gray-600 text-white text-xs rounded">SVG</button>
+        </div>
+      </div>
+    `;
+    this.bindPropertiesEvents();
+  }
+  updateToolbarHighlight() {
+    const buttons = this.toolbarEl.querySelectorAll(".tool-btn");
+    buttons.forEach((btn) => {
+      const tool = btn.getAttribute("data-tool");
+      if (tool === this.activeTool) {
+        btn.classList.add("bg-blue-600", "text-white");
+        btn.classList.remove("text-gray-400", "hover:text-white", "hover:bg-gray-700");
+      } else {
+        btn.classList.remove("bg-blue-600", "text-white");
+        btn.classList.add("text-gray-400", "hover:text-white", "hover:bg-gray-700");
+      }
+    });
+  }
+  bindToolbarEvents() {
+    this.toolbarEl.querySelectorAll(".tool-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tool = btn.getAttribute("data-tool");
+        this.activeTool = tool;
+        this.updateToolbarHighlight();
+        this.callbacks.onToolChange(tool);
+        if (!this.isMobile) this.renderPropertiesBar();
+      });
+    });
+    this.toolbarEl.querySelectorAll(".preset-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const preset = btn.getAttribute("data-preset");
+        this.activePreset = preset;
+        this.updatePresetHighlight();
+        this.callbacks.onPresetChange(preset);
+      });
+    });
+    this.toolbarEl.querySelector(".tool-undo")?.addEventListener("click", () => this.callbacks.onUndo());
+    this.toolbarEl.querySelector(".tool-redo")?.addEventListener("click", () => this.callbacks.onRedo());
+    this.toolbarEl.querySelector(".mobile-layers-toggle")?.addEventListener("click", () => this.toggleMobileLayerPanel());
+    this.toolbarEl.querySelector(".mobile-props-toggle")?.addEventListener("click", () => this.toggleMobileProperties());
+  }
+  bindPropertiesEvents() {
+    const sizeInput = this.propertiesBarEl.querySelector(".prop-size");
+    const opacityInput = this.propertiesBarEl.querySelector(".prop-opacity");
+    const flowInput = this.propertiesBarEl.querySelector(".prop-flow");
+    const hardnessInput = this.propertiesBarEl.querySelector(".prop-hardness");
+    const smoothingSelect = this.propertiesBarEl.querySelector(".prop-smoothing");
+    const symmetrySelect = this.propertiesBarEl.querySelector(".prop-symmetry");
+    if (sizeInput) {
+      sizeInput.addEventListener("input", () => {
+        const val = parseInt(sizeInput.value);
+        this.brushSettings.size = val;
+        this.propertiesBarEl.querySelector(".prop-size-val").textContent = `${val}px`;
+        this.callbacks.onBrushSettingsChange({ size: val });
+      });
+    }
+    if (opacityInput) {
+      opacityInput.addEventListener("input", () => {
+        const val = parseInt(opacityInput.value) / 100;
+        this.brushSettings.opacity = val;
+        this.propertiesBarEl.querySelector(".prop-opacity-val").textContent = `${Math.round(val * 100)}%`;
+        this.callbacks.onBrushSettingsChange({ opacity: val });
+      });
+    }
+    if (flowInput) {
+      flowInput.addEventListener("input", () => {
+        const val = parseInt(flowInput.value) / 100;
+        this.brushSettings.flow = val;
+        this.propertiesBarEl.querySelector(".prop-flow-val").textContent = `${Math.round(val * 100)}%`;
+        this.callbacks.onBrushSettingsChange({ flow: val });
+      });
+    }
+    if (hardnessInput) {
+      hardnessInput.addEventListener("input", () => {
+        const val = parseInt(hardnessInput.value) / 100;
+        this.brushSettings.hardness = val;
+        this.propertiesBarEl.querySelector(".prop-hardness-val").textContent = `${Math.round(val * 100)}%`;
+        this.callbacks.onBrushSettingsChange({ hardness: val });
+      });
+    }
+    if (smoothingSelect) {
+      smoothingSelect.addEventListener("change", () => {
+        const val = parseInt(smoothingSelect.value);
+        this.brushSettings.smoothing = val;
+        this.callbacks.onSmoothingChange(val);
+      });
+    }
+    if (symmetrySelect) {
+      symmetrySelect.addEventListener("change", () => {
+        const val = symmetrySelect.value;
+        this.brushSettings.symmetry = val;
+        this.callbacks.onSymmetryChange(val);
+      });
+    }
+    this.propertiesBarEl.querySelector(".prop-export-png")?.addEventListener("click", () => this.callbacks.onExportPNG());
+    this.propertiesBarEl.querySelector(".prop-export-svg")?.addEventListener("click", () => this.callbacks.onExportSVG());
+    const textureSelect = this.propertiesBarEl.querySelector(".prop-texture");
+    if (textureSelect) {
+      textureSelect.addEventListener("change", () => {
+        const val = textureSelect.value;
+        this.brushSettings.textureType = val;
+        this.callbacks.onTextureChange(val);
+        this.renderPropertiesBar();
+      });
+    }
+    const texStrength = this.propertiesBarEl.querySelector(".prop-tex-strength");
+    if (texStrength) {
+      texStrength.addEventListener("input", () => {
+        const val = parseInt(texStrength.value) / 100;
+        this.brushSettings.textureStrength = val;
+        this.propertiesBarEl.querySelector(".prop-tex-strength-val").textContent = `${Math.round(val * 100)}%`;
+        this.callbacks.onTextureStrengthChange(val);
+      });
+    }
+    this.propertiesBarEl.querySelector(".prop-custom-brush")?.addEventListener("click", () => {
+      this.callbacks.onCustomBrushEdit();
+    });
+    this.propertiesBarEl.querySelector(".save-preset-btn")?.addEventListener("click", () => {
+      this.callbacks.onSavePreset();
+    });
+    this.propertiesBarEl.querySelectorAll(".saved-preset-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-preset-id");
+        this.callbacks.onLoadPreset(id);
+      });
+      btn.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        const id = btn.getAttribute("data-preset-id");
+        this.showPresetContextMenu(e, id);
+      });
+      let longPressTimer = null;
+      btn.addEventListener("touchstart", (e) => {
+        const id = btn.getAttribute("data-preset-id");
+        longPressTimer = setTimeout(() => {
+          e.preventDefault();
+          const touch = e.touches[0];
+          this.showPresetContextMenu({ clientX: touch.clientX, clientY: touch.clientY }, id);
+        }, 600);
+      });
+      btn.addEventListener("touchend", () => {
+        if (longPressTimer) clearTimeout(longPressTimer);
+      });
+      btn.addEventListener("touchmove", () => {
+        if (longPressTimer) clearTimeout(longPressTimer);
+      });
+    });
+    this.propertiesBarEl.querySelectorAll(".preset-btn-prop").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const preset = btn.getAttribute("data-preset");
+        this.activePreset = preset;
+        this.callbacks.onPresetChange(preset);
+        this.propertiesBarEl.querySelectorAll(".preset-btn-prop").forEach((b) => {
+          if (b.getAttribute("data-preset") === preset) {
+            b.classList.add("bg-purple-600", "text-white");
+            b.classList.remove("text-gray-400", "hover:text-white", "hover:bg-gray-700");
+          } else {
+            b.classList.remove("bg-purple-600", "text-white");
+            b.classList.add("text-gray-400", "hover:text-white", "hover:bg-gray-700");
+          }
+        });
+      });
+    });
+  }
+  showPresetContextMenu(e, presetId) {
+    document.querySelectorAll(".preset-context-menu").forEach((el) => el.remove());
+    const menu = document.createElement("div");
+    menu.className = "preset-context-menu fixed z-[200] bg-gray-800 border border-gray-600 rounded-lg shadow-xl py-1 min-w-[120px]";
+    menu.style.left = `${e.clientX}px`;
+    menu.style.top = `${e.clientY}px`;
+    menu.innerHTML = `
+      <button class="ctx-rename w-full text-left px-3 py-1.5 text-xs text-gray-300 hover:bg-gray-700 hover:text-white">\uC774\uB984 \uBCC0\uACBD</button>
+      <button class="ctx-delete w-full text-left px-3 py-1.5 text-xs text-red-400 hover:bg-gray-700 hover:text-red-300">\uC0AD\uC81C</button>
+    `;
+    document.body.appendChild(menu);
+    const rect = menu.getBoundingClientRect();
+    if (rect.right > window.innerWidth) {
+      menu.style.left = `${window.innerWidth - rect.width - 8}px`;
+    }
+    if (rect.bottom > window.innerHeight) {
+      menu.style.top = `${window.innerHeight - rect.height - 8}px`;
+    }
+    menu.querySelector(".ctx-rename")?.addEventListener("click", () => {
+      menu.remove();
+      const preset = this.savedPresets.find((p) => p.id === presetId);
+      if (preset) {
+        const newName = prompt("\uC0C8 \uC774\uB984:", preset.name);
+        if (newName && newName.trim()) {
+          preset.name = newName.trim();
+          this.callbacks.onDeletePreset(presetId);
+        }
+      }
+    });
+    menu.querySelector(".ctx-delete")?.addEventListener("click", () => {
+      menu.remove();
+      this.callbacks.onDeletePreset(presetId);
+    });
+    const closeMenu = (ev) => {
+      if (!menu.contains(ev.target)) {
+        menu.remove();
+        document.removeEventListener("click", closeMenu);
+        document.removeEventListener("touchstart", closeMenu);
+      }
+    };
+    setTimeout(() => {
+      document.addEventListener("click", closeMenu);
+      document.addEventListener("touchstart", closeMenu);
+    }, 0);
+  }
+  bindLayerEvents() {
+    this.layerPanelEl.querySelectorAll(".layer-item").forEach((el) => {
+      el.addEventListener("click", (e) => {
+        if (e.target.closest(".layer-vis")) return;
+        const id = el.getAttribute("data-layer-id");
+        this.callbacks.onSelectLayer(id);
+      });
+    });
+    this.layerPanelEl.querySelectorAll(".layer-vis").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-layer-id");
+        const isVisible = btn.classList.contains("text-white");
+        this.callbacks.onLayerVisibility(id, !isVisible);
+      });
+    });
+    this.layerPanelEl.querySelector(".layer-add")?.addEventListener("click", () => this.callbacks.onAddLayer());
+    this.layerPanelEl.querySelector(".layer-del")?.addEventListener("click", () => this.callbacks.onRemoveLayer());
+    this.layerPanelEl.querySelector(".layer-dup")?.addEventListener("click", () => this.callbacks.onDuplicateLayer());
+    this.layerPanelEl.querySelector(".layer-up")?.addEventListener("click", () => this.callbacks.onMoveLayerUp());
+    this.layerPanelEl.querySelector(".layer-down")?.addEventListener("click", () => this.callbacks.onMoveLayerDown());
+    this.layerPanelEl.querySelector(".layer-merge")?.addEventListener("click", () => this.callbacks.onMergeDown());
+    this.layerPanelEl.querySelector(".layer-clear")?.addEventListener("click", () => this.callbacks.onClearLayer());
+  }
+};
+
+// app/javascript/drawing/tools.ts
+var BrushTool = class {
+  constructor() {
+    this.type = "brush";
+    this.isDrawing = false;
+    this.layerSnapshot = null;
+  }
+  onPointerDown(point, ctx) {
+    const layer = ctx.layerManager.getActiveLayer();
+    if (!layer || layer.locked) return;
+    this.isDrawing = true;
+    const { width, height } = ctx.canvasEngine.getCanvasSize();
+    this.layerSnapshot = ctx.layerManager.getLayerSnapshot(layer.id);
+    ctx.brushEngine.beginStroke(width, height);
+    const smoothed = ctx.stabilizer.process(point);
+    const symPoints = ctx.symmetryEngine.transform(smoothed, width, height);
+    for (const sp of symPoints) {
+      ctx.brushEngine.addPoint(sp, ctx.brushSettings, ctx.primaryColor);
+    }
+    ctx.canvasEngine.setActiveStroke(ctx.brushEngine.getStrokeCanvas(), ctx.brushSettings.opacity, layer.id);
+    ctx.canvasEngine.hideBrushCursor();
+  }
+  onPointerMove(point, ctx) {
+    if (!this.isDrawing) return;
+    const layer = ctx.layerManager.getActiveLayer();
+    if (!layer) return;
+    const smoothed = ctx.stabilizer.process(point);
+    const { width, height } = ctx.canvasEngine.getCanvasSize();
+    const symPoints = ctx.symmetryEngine.transform(smoothed, width, height);
+    for (const sp of symPoints) {
+      ctx.brushEngine.addPoint(sp, ctx.brushSettings, ctx.primaryColor);
+    }
+    ctx.canvasEngine.setActiveStroke(ctx.brushEngine.getStrokeCanvas(), ctx.brushSettings.opacity, layer.id);
+  }
+  onPointerUp(point, ctx) {
+    if (!this.isDrawing) return;
+    this.isDrawing = false;
+    const layer = ctx.layerManager.getActiveLayer();
+    if (!layer) return;
+    ctx.canvasEngine.setActiveStroke(null);
+    const layerCtx = layer.canvas.getContext("2d");
+    ctx.brushEngine.endStroke(layerCtx, ctx.brushSettings.opacity, "source-over");
+    ctx.stabilizer.reset();
+    if (this.layerSnapshot) {
+      const snapshot = this.layerSnapshot;
+      const layerId = layer.id;
+      const newSnapshot = ctx.layerManager.getLayerSnapshot(layerId);
+      ctx.historyManager.push({
+        type: "stroke",
+        undo: () => ctx.layerManager.restoreLayerSnapshot(layerId, snapshot),
+        redo: () => ctx.layerManager.restoreLayerSnapshot(layerId, newSnapshot)
+      });
+      this.layerSnapshot = null;
+    }
+    ctx.canvasEngine.requestRender();
+  }
+};
+var EraserTool = class {
+  constructor() {
+    this.type = "eraser";
+    this.isDrawing = false;
+    this.lastPoint = null;
+    this.layerSnapshot = null;
+  }
+  onPointerDown(point, ctx) {
+    const layer = ctx.layerManager.getActiveLayer();
+    if (!layer || layer.locked) return;
+    this.isDrawing = true;
+    this.lastPoint = point;
+    this.layerSnapshot = ctx.layerManager.getLayerSnapshot(layer.id);
+    const layerCtx = layer.canvas.getContext("2d");
+    ctx.brushEngine.renderEraserDab(layerCtx, point.x, point.y, ctx.brushSettings.size, point.pressure, ctx.brushSettings.hardness);
+    ctx.canvasEngine.requestRender();
+  }
+  onPointerMove(point, ctx) {
+    if (!this.isDrawing) return;
+    const layer = ctx.layerManager.getActiveLayer();
+    if (!layer) return;
+    const layerCtx = layer.canvas.getContext("2d");
+    const smoothed = ctx.stabilizer.process(point);
+    if (this.lastPoint) {
+      const dx = smoothed.x - this.lastPoint.x;
+      const dy = smoothed.y - this.lastPoint.y;
+      const dist = Math.hypot(dx, dy);
+      const spacing = Math.max(1, ctx.brushSettings.size * ctx.brushSettings.spacing);
+      const steps = Math.ceil(dist / spacing);
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        const x = this.lastPoint.x + dx * t;
+        const y = this.lastPoint.y + dy * t;
+        ctx.brushEngine.renderEraserDab(layerCtx, x, y, ctx.brushSettings.size, smoothed.pressure, ctx.brushSettings.hardness);
+      }
+    }
+    this.lastPoint = smoothed;
+    ctx.canvasEngine.requestRender();
+  }
+  onPointerUp(point, ctx) {
+    if (!this.isDrawing) return;
+    this.isDrawing = false;
+    this.lastPoint = null;
+    ctx.stabilizer.reset();
+    const layer = ctx.layerManager.getActiveLayer();
+    if (!layer || !this.layerSnapshot) return;
+    const snapshot = this.layerSnapshot;
+    const layerId = layer.id;
+    const newSnapshot = ctx.layerManager.getLayerSnapshot(layerId);
+    ctx.historyManager.push({
+      type: "erase",
+      undo: () => ctx.layerManager.restoreLayerSnapshot(layerId, snapshot),
+      redo: () => ctx.layerManager.restoreLayerSnapshot(layerId, newSnapshot)
+    });
+    this.layerSnapshot = null;
+  }
+};
+var EyedropperTool = class {
+  constructor() {
+    this.type = "eyedropper";
+  }
+  onPointerDown(point, ctx) {
+    this.pickColor(point, ctx);
+  }
+  onPointerMove(point, ctx) {
+    this.pickColor(point, ctx);
+  }
+  onPointerUp(_point, _ctx) {
+  }
+  pickColor(point, ctx) {
+    const layer = ctx.layerManager.getActiveLayer();
+    if (!layer) return;
+    const layerCtx = layer.canvas.getContext("2d");
+    const pixel = layerCtx.getImageData(Math.floor(point.x), Math.floor(point.y), 1, 1).data;
+    const hex = "#" + [pixel[0], pixel[1], pixel[2]].map((v) => v.toString(16).padStart(2, "0")).join("");
+    if (ctx.onColorPicked) {
+      ctx.onColorPicked(hex);
+    }
+  }
+};
+var FillTool = class {
+  constructor() {
+    this.type = "fill";
+  }
+  onPointerDown(point, ctx) {
+    const layer = ctx.layerManager.getActiveLayer();
+    if (!layer || layer.locked) return;
+    const { width, height } = ctx.canvasEngine.getCanvasSize();
+    const layerCtx = layer.canvas.getContext("2d");
+    const snapshot = ctx.layerManager.getLayerSnapshot(layer.id);
+    this.floodFill(layerCtx, Math.floor(point.x), Math.floor(point.y), ctx.primaryColor, width, height);
+    const layerId = layer.id;
+    const newSnapshot = ctx.layerManager.getLayerSnapshot(layerId);
+    ctx.historyManager.push({
+      type: "fill",
+      undo: () => ctx.layerManager.restoreLayerSnapshot(layerId, snapshot),
+      redo: () => ctx.layerManager.restoreLayerSnapshot(layerId, newSnapshot)
+    });
+    ctx.canvasEngine.requestRender();
+  }
+  onPointerMove(_point, _ctx) {
+  }
+  onPointerUp(_point, _ctx) {
+  }
+  floodFill(ctx, startX, startY, fillColor, width, height) {
+    const imageData = ctx.getImageData(0, 0, width, height);
+    const data = imageData.data;
+    const targetIdx = (startY * width + startX) * 4;
+    const targetR = data[targetIdx];
+    const targetG = data[targetIdx + 1];
+    const targetB = data[targetIdx + 2];
+    const targetA = data[targetIdx + 3];
+    const r = parseInt(fillColor.slice(1, 3), 16);
+    const g = parseInt(fillColor.slice(3, 5), 16);
+    const b = parseInt(fillColor.slice(5, 7), 16);
+    if (targetR === r && targetG === g && targetB === b && targetA === 255) return;
+    const tolerance = 32;
+    const stack = [[startX, startY]];
+    const visited = new Uint8Array(width * height);
+    while (stack.length > 0) {
+      const [x, y] = stack.pop();
+      if (x < 0 || x >= width || y < 0 || y >= height) continue;
+      const idx = y * width + x;
+      if (visited[idx]) continue;
+      const pixIdx = idx * 4;
+      const dr = Math.abs(data[pixIdx] - targetR);
+      const dg = Math.abs(data[pixIdx + 1] - targetG);
+      const db = Math.abs(data[pixIdx + 2] - targetB);
+      const da = Math.abs(data[pixIdx + 3] - targetA);
+      if (dr + dg + db + da > tolerance) continue;
+      visited[idx] = 1;
+      data[pixIdx] = r;
+      data[pixIdx + 1] = g;
+      data[pixIdx + 2] = b;
+      data[pixIdx + 3] = 255;
+      stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+    }
+    ctx.putImageData(imageData, 0, 0);
+  }
+};
+var ShapeTool = class {
+  constructor() {
+    this.type = "shape";
+    this.startPoint = null;
+    this.layerSnapshot = null;
+  }
+  onPointerDown(point, ctx) {
+    const layer = ctx.layerManager.getActiveLayer();
+    if (!layer || layer.locked) return;
+    this.startPoint = point;
+    this.layerSnapshot = ctx.layerManager.getLayerSnapshot(layer.id);
+  }
+  onPointerMove(point, ctx) {
+    if (!this.startPoint || !this.layerSnapshot) return;
+    const layer = ctx.layerManager.getActiveLayer();
+    if (!layer) return;
+    ctx.layerManager.restoreLayerSnapshot(layer.id, this.layerSnapshot);
+    const layerCtx = layer.canvas.getContext("2d");
+    this.drawShape(layerCtx, this.startPoint, point, ctx);
+    ctx.canvasEngine.requestRender();
+  }
+  onPointerUp(point, ctx) {
+    if (!this.startPoint) return;
+    const layer = ctx.layerManager.getActiveLayer();
+    if (!layer || !this.layerSnapshot) return;
+    ctx.layerManager.restoreLayerSnapshot(layer.id, this.layerSnapshot);
+    const layerCtx = layer.canvas.getContext("2d");
+    this.drawShape(layerCtx, this.startPoint, point, ctx);
+    const snapshot = this.layerSnapshot;
+    const layerId = layer.id;
+    const newSnapshot = ctx.layerManager.getLayerSnapshot(layerId);
+    ctx.historyManager.push({
+      type: "shape",
+      undo: () => ctx.layerManager.restoreLayerSnapshot(layerId, snapshot),
+      redo: () => ctx.layerManager.restoreLayerSnapshot(layerId, newSnapshot)
+    });
+    this.startPoint = null;
+    this.layerSnapshot = null;
+    ctx.canvasEngine.requestRender();
+  }
+  drawShape(ctx, start2, end, toolCtx) {
+    ctx.save();
+    ctx.strokeStyle = toolCtx.primaryColor;
+    ctx.lineWidth = toolCtx.brushSettings.size;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.globalAlpha = toolCtx.brushSettings.opacity;
+    const x = Math.min(start2.x, end.x);
+    const y = Math.min(start2.y, end.y);
+    const w = Math.abs(end.x - start2.x);
+    const h = Math.abs(end.y - start2.y);
+    ctx.beginPath();
+    switch (toolCtx.shapeType) {
+      case "line":
+        ctx.moveTo(start2.x, start2.y);
+        ctx.lineTo(end.x, end.y);
+        break;
+      case "rectangle":
+        ctx.rect(x, y, w, h);
+        break;
+      case "ellipse":
+        ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+        break;
+      case "triangle":
+        ctx.moveTo(x + w / 2, y);
+        ctx.lineTo(x + w, y + h);
+        ctx.lineTo(x, y + h);
+        ctx.closePath();
+        break;
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+};
+var PanTool = class {
+  constructor() {
+    this.type = "pan";
+  }
+  onPointerDown(point, ctx) {
+    const screenPos = ctx.transformManager.canvasToScreen(point.x, point.y);
+    ctx.transformManager.startPan(screenPos.x, screenPos.y);
+  }
+  onPointerMove(point, ctx) {
+    const screenPos = ctx.transformManager.canvasToScreen(point.x, point.y);
+    ctx.transformManager.movePan(screenPos.x, screenPos.y);
+  }
+  onPointerUp(_point, ctx) {
+    ctx.transformManager.endPan();
+  }
+};
+function createTool(type) {
+  switch (type) {
+    case "brush":
+      return new BrushTool();
+    case "eraser":
+      return new EraserTool();
+    case "eyedropper":
+      return new EyedropperTool();
+    case "fill":
+      return new FillTool();
+    case "shape":
+      return new ShapeTool();
+    case "pan":
+      return new PanTool();
+    default:
+      return new BrushTool();
+  }
+}
+
+// app/javascript/drawing/persistence.ts
+var DB_NAME = "layer-drawing-db";
+var DB_VERSION = 1;
+var STORE_NAME = "drawings";
+var DrawingStorage = class {
+  constructor() {
+    this.db = null;
+    this.saveTimer = null;
+    this.dirty = false;
+    this.onDirtyChange = null;
+    this.onSaveStatusChange = null;
+  }
+  async open() {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open(DB_NAME, DB_VERSION);
+      request.onupgradeneeded = (event) => {
+        const db = event.target.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+          db.createObjectStore(STORE_NAME, { keyPath: "roomCode" });
+        }
+      };
+      request.onsuccess = (event) => {
+        this.db = event.target.result;
+        resolve();
+      };
+      request.onerror = () => {
+        console.error("[DrawingStorage] Failed to open IndexedDB");
+        reject(request.error);
+      };
+    });
+  }
+  async saveState(roomCode, data) {
+    if (!this.db) await this.open();
+    if (!this.db) return;
+    this.notifyStatus("saving");
+    return new Promise((resolve, reject) => {
+      const tx = this.db.transaction(STORE_NAME, "readwrite");
+      const store = tx.objectStore(STORE_NAME);
+      store.put({ roomCode, ...data });
+      tx.oncomplete = () => {
+        this.dirty = false;
+        this.notifyStatus("saved");
+        if (this.onDirtyChange) this.onDirtyChange(false);
+        resolve();
+      };
+      tx.onerror = () => {
+        console.error("[DrawingStorage] Save failed");
+        reject(tx.error);
+      };
+    });
+  }
+  async loadState(roomCode) {
+    if (!this.db) await this.open();
+    if (!this.db) return null;
+    return new Promise((resolve, reject) => {
+      const tx = this.db.transaction(STORE_NAME, "readonly");
+      const store = tx.objectStore(STORE_NAME);
+      const request = store.get(roomCode);
+      request.onsuccess = () => {
+        const result = request.result;
+        if (result) {
+          const { roomCode: _, ...data } = result;
+          resolve(data);
+        } else {
+          resolve(null);
+        }
+      };
+      request.onerror = () => {
+        console.error("[DrawingStorage] Load failed");
+        reject(request.error);
+      };
+    });
+  }
+  async deleteState(roomCode) {
+    if (!this.db) await this.open();
+    if (!this.db) return;
+    return new Promise((resolve, reject) => {
+      const tx = this.db.transaction(STORE_NAME, "readwrite");
+      const store = tx.objectStore(STORE_NAME);
+      store.delete(roomCode);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+  markDirty() {
+    if (!this.dirty) {
+      this.dirty = true;
+      this.notifyStatus("dirty");
+      if (this.onDirtyChange) this.onDirtyChange(true);
+    }
+  }
+  isDirty() {
+    return this.dirty;
+  }
+  scheduleSave(roomCode, getState, delayMs = 5e3) {
+    this.markDirty();
+    if (this.saveTimer !== null) {
+      clearTimeout(this.saveTimer);
+    }
+    this.saveTimer = window.setTimeout(async () => {
+      this.saveTimer = null;
+      try {
+        const data = getState();
+        await this.saveState(roomCode, data);
+      } catch (e) {
+        console.error("[DrawingStorage] Auto-save failed:", e);
+      }
+    }, delayMs);
+  }
+  async saveNow(roomCode, getState) {
+    if (this.saveTimer !== null) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+    }
+    if (this.dirty) {
+      try {
+        const data = getState();
+        await this.saveState(roomCode, data);
+      } catch (e) {
+        console.error("[DrawingStorage] Immediate save failed:", e);
+      }
+    }
+  }
+  onDirty(cb) {
+    this.onDirtyChange = cb;
+  }
+  onStatusChange(cb) {
+    this.onSaveStatusChange = cb;
+  }
+  notifyStatus(status) {
+    if (this.onSaveStatusChange) this.onSaveStatusChange(status);
+  }
+  destroy() {
+    if (this.saveTimer !== null) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+    }
+    if (this.db) {
+      this.db.close();
+      this.db = null;
+    }
+  }
+};
+
+// app/javascript/drawing/brush_cursor.ts
+var BrushCursor = class {
+  constructor(canvasEngine, transformManager, displayCanvas) {
+    this.isDrawing = false;
+    this.enabled = true;
+    this._brushSize = 12;
+    this._brushHardness = 0.8;
+    this.canvasEngine = canvasEngine;
+    this.transformManager = transformManager;
+    this.displayCanvas = displayCanvas;
+    this.setupEvents();
+  }
+  setupEvents() {
+    this.displayCanvas.addEventListener("pointermove", (e) => {
+      if (this.isDrawing || !this.enabled) return;
+      const rect = this.displayCanvas.getBoundingClientRect();
+      const screenX = e.clientX - rect.left;
+      const screenY = e.clientY - rect.top;
+      const canvasPos = this.transformManager.screenToCanvas(screenX, screenY);
+      const brushSize = this.getCurrentBrushSize();
+      const brushHardness = this.getCurrentBrushHardness();
+      this.canvasEngine.setBrushCursor(canvasPos.x, canvasPos.y, brushSize, brushHardness);
+    });
+    this.displayCanvas.addEventListener("pointerleave", () => {
+      this.canvasEngine.hideBrushCursor();
+    });
+    this.displayCanvas.addEventListener("pointerenter", (e) => {
+      if (!this.isDrawing && this.enabled) {
+        const rect = this.displayCanvas.getBoundingClientRect();
+        const screenX = e.clientX - rect.left;
+        const screenY = e.clientY - rect.top;
+        const canvasPos = this.transformManager.screenToCanvas(screenX, screenY);
+        this.canvasEngine.setBrushCursor(canvasPos.x, canvasPos.y, this.getCurrentBrushSize(), this.getCurrentBrushHardness());
+      }
+    });
+  }
+  getCurrentBrushSize() {
+    return this._brushSize;
+  }
+  getCurrentBrushHardness() {
+    return this._brushHardness;
+  }
+  updateBrushSettings(settings) {
+    this._brushSize = settings.size;
+    this._brushHardness = settings.hardness;
+  }
+  setDrawing(drawing) {
+    this.isDrawing = drawing;
+    if (drawing) {
+      this.canvasEngine.hideBrushCursor();
+      this.displayCanvas.style.cursor = "none";
+    } else {
+      this.displayCanvas.style.cursor = "none";
+    }
+  }
+  setEnabled(enabled) {
+    this.enabled = enabled;
+    if (!enabled) {
+      this.canvasEngine.hideBrushCursor();
+      this.displayCanvas.style.cursor = "crosshair";
+    } else {
+      this.displayCanvas.style.cursor = "none";
+    }
+  }
+  destroy() {
+    this.displayCanvas.style.cursor = "crosshair";
+  }
+};
+
+// app/javascript/drawing/realtime_sync.ts
+var RealtimeSync = class {
+  constructor(roomCode, canvasEngine, canvasWidth, canvasHeight, userId, userName) {
+    this.remoteCursors = /* @__PURE__ */ new Map();
+    this.pusherChannel = null;
+    this.cursorBroadcastInterval = null;
+    this.cursorCleanupInterval = null;
+    this.localCursorPos = null;
+    // Assign colors to remote users
+    this.userColors = /* @__PURE__ */ new Map();
+    this.colorPalette = [
+      "#FF6B6B",
+      "#4ECDC4",
+      "#FFE66D",
+      "#A8E6CF",
+      "#FF8B94",
+      "#98D8C8",
+      "#F7DC6F",
+      "#BB8FCE",
+      "#85C1E9",
+      "#F1948A",
+      "#82E0AA",
+      "#F8C471"
+    ];
+    this.colorIndex = 0;
+    this.roomCode = roomCode;
+    this.canvasEngine = canvasEngine;
+    this.canvasWidth = canvasWidth;
+    this.canvasHeight = canvasHeight;
+    this.userId = userId;
+    this.userName = userName;
+    this.remoteBrushEngine = new BrushEngine();
+    this.overlayCanvas = new OffscreenCanvas(canvasWidth, canvasHeight);
+    this.overlayCtx = this.overlayCanvas.getContext("2d");
+    this.connect();
+  }
+  connect() {
+    if (typeof window.Pusher === "undefined") {
+      console.warn("[RealtimeSync] Pusher not available, real-time sync disabled");
+      return;
+    }
+    const pusher = window.__pusher;
+    if (!pusher) {
+      console.warn("[RealtimeSync] Pusher instance not found");
+      return;
+    }
+    const channelName = `presence-drawing-${this.roomCode}`;
+    this.pusherChannel = pusher.subscribe(channelName);
+    this.pusherChannel.bind("pusher:subscription_succeeded", () => {
+      console.log("[RealtimeSync] Connected to drawing channel");
+    });
+    this.pusherChannel.bind("client-stroke", (data) => {
+      if (data.userId === this.userId) return;
+      this.renderRemoteStroke(data);
+    });
+    this.pusherChannel.bind("client-cursor", (data) => {
+      if (data.userId === this.userId) return;
+      this.updateRemoteCursor(data);
+    });
+    this.pusherChannel.bind("pusher:member_removed", (member) => {
+      this.remoteCursors.delete(member.id);
+      this.renderOverlay();
+    });
+    this.cursorBroadcastInterval = window.setInterval(() => {
+      this.broadcastCursor();
+    }, 100);
+    this.cursorCleanupInterval = window.setInterval(() => {
+      const now2 = Date.now();
+      let changed = false;
+      this.remoteCursors.forEach((cursor, id) => {
+        if (now2 - cursor.lastUpdate > 5e3) {
+          this.remoteCursors.delete(id);
+          changed = true;
+        }
+      });
+      if (changed) this.renderOverlay();
+    }, 2e3);
+  }
+  updateLocalCursor(x, y) {
+    this.localCursorPos = { x, y };
+  }
+  broadcastStroke(points, brush, color, preset) {
+    if (!this.pusherChannel) return;
+    let sampledPoints = points;
+    if (points.length > 100) {
+      const step = Math.ceil(points.length / 100);
+      sampledPoints = points.filter((_, i) => i % step === 0 || i === points.length - 1);
+    }
+    const data = {
+      userId: this.userId,
+      points: sampledPoints,
+      brush: {
+        size: brush.size,
+        opacity: brush.opacity,
+        flow: brush.flow,
+        spacing: brush.spacing,
+        hardness: brush.hardness,
+        jitter: brush.jitter
+      },
+      color,
+      preset
+    };
+    try {
+      this.pusherChannel.trigger("client-stroke", data);
+    } catch (e) {
+      this.sendViaServer("stroke", data);
+    }
+  }
+  broadcastCursor() {
+    if (!this.pusherChannel || !this.localCursorPos) return;
+    try {
+      this.pusherChannel.trigger("client-cursor", {
+        userId: this.userId,
+        userName: this.userName,
+        x: this.localCursorPos.x,
+        y: this.localCursorPos.y
+      });
+    } catch (e) {
+    }
+  }
+  async sendViaServer(type, data) {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+    try {
+      await fetch(`/drawing/room/${this.roomCode}/signal`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken
+        },
+        body: JSON.stringify({ type, data })
+      });
+    } catch (e) {
+      console.error("[RealtimeSync] Failed to send signal:", e);
+    }
+  }
+  getUserColor(userId) {
+    if (!this.userColors.has(userId)) {
+      this.userColors.set(userId, this.colorPalette[this.colorIndex % this.colorPalette.length]);
+      this.colorIndex++;
+    }
+    return this.userColors.get(userId);
+  }
+  updateRemoteCursor(data) {
+    this.remoteCursors.set(data.userId, {
+      userId: data.userId,
+      userName: data.userName,
+      x: data.x,
+      y: data.y,
+      color: this.getUserColor(data.userId),
+      lastUpdate: Date.now()
+    });
+    this.renderOverlay();
+  }
+  renderRemoteStroke(data) {
+    if (data.points.length === 0) return;
+    const brush = {
+      size: data.brush.size || 12,
+      opacity: data.brush.opacity || 0.8,
+      flow: data.brush.flow || 1,
+      spacing: data.brush.spacing || 0.15,
+      hardness: data.brush.hardness || 0.8,
+      jitter: data.brush.jitter || 0,
+      smoothing: 0,
+      symmetry: "none",
+      texture: null
+    };
+    this.remoteBrushEngine.beginStroke(this.canvasWidth, this.canvasHeight);
+    for (const pt of data.points) {
+      this.remoteBrushEngine.addPoint(
+        { x: pt.x, y: pt.y, pressure: pt.pressure, tiltX: 0, tiltY: 0, timestamp: 0 },
+        brush,
+        data.color
+      );
+    }
+    this.remoteBrushEngine.endStroke(this.overlayCtx, brush.opacity, "source-over");
+    this.canvasEngine.setRemoteOverlay(this.overlayCanvas);
+    this.canvasEngine.requestRender();
+  }
+  renderOverlay() {
+    this.canvasEngine.requestRender();
+  }
+  getChannel() {
+    return this.pusherChannel;
+  }
+  getRemoteCursors() {
+    return Array.from(this.remoteCursors.values());
+  }
+  clearOverlay() {
+    this.overlayCtx.clearRect(0, 0, this.canvasWidth, this.canvasHeight);
+    this.canvasEngine.setRemoteOverlay(this.overlayCanvas);
+    this.canvasEngine.requestRender();
+  }
+  destroy() {
+    if (this.cursorBroadcastInterval) {
+      clearInterval(this.cursorBroadcastInterval);
+    }
+    if (this.cursorCleanupInterval) {
+      clearInterval(this.cursorCleanupInterval);
+    }
+    if (this.pusherChannel) {
+      this.pusherChannel.unbind_all();
+      const pusher = window.__pusher;
+      if (pusher) {
+        pusher.unsubscribe(`presence-drawing-${this.roomCode}`);
+      }
+    }
+    this.canvasEngine.setRemoteOverlay(null);
+  }
+};
+
+// app/javascript/drawing/relay_manager.ts
+var RelayManager = class {
+  constructor(roomCode, userId, userName, isHost, onDrawingEnabledChange) {
+    this.channel = null;
+    this.state = null;
+    this.clockSkew = 0;
+    this.timerInterval = null;
+    this.advanceTimeout = null;
+    this.overlayEl = null;
+    this.turnTransitionTimeout = null;
+    // Participant name cache
+    this.participantNames = /* @__PURE__ */ new Map();
+    this.roomCode = roomCode;
+    this.userId = userId;
+    this.userName = userName;
+    this.isHost = isHost;
+    this.onDrawingEnabledChange = onDrawingEnabledChange;
+    this.overlayEl = document.getElementById("drawing-relay-overlay");
+    this.setupHostButtons();
+  }
+  bindToChannel(channel) {
+    if (!channel) return;
+    this.channel = channel;
+    channel.bind("relay-started", (data) => {
+      this.onRelayStarted(data);
+    });
+    channel.bind("relay-turn-changed", (data) => {
+      this.onTurnChanged(data);
+    });
+    channel.bind("relay-finished", (data) => {
+      this.onRelayFinished(data);
+    });
+    channel.bind("pusher:member_removed", (member) => {
+      if (!this.state || this.state.status !== "playing") return;
+      const removedId = parseInt(member.id, 10);
+      if (removedId === this.state.currentDrawerId && this.isHost) {
+        this.postAdvance();
+      }
+    });
+    channel.bind("pusher:subscription_succeeded", (members) => {
+      if (members && members.each) {
+        members.each((member) => {
+          if (member.info?.name) {
+            this.participantNames.set(parseInt(member.id, 10), member.info.name);
+          }
+        });
+      }
+    });
+    channel.bind("pusher:member_added", (member) => {
+      if (member.info?.name) {
+        this.participantNames.set(parseInt(member.id, 10), member.info.name);
+      }
+    });
+  }
+  setupHostButtons() {
+    const startBtn = document.getElementById("relay-start-btn");
+    const stopBtn = document.getElementById("relay-stop-btn");
+    if (this.isHost && startBtn) {
+      startBtn.classList.remove("hidden");
+      startBtn.classList.add("flex");
+      startBtn.addEventListener("click", () => {
+        this.showSettingsDropdown();
+      });
+    }
+    if (this.isHost && stopBtn) {
+      stopBtn.addEventListener("click", () => {
+        this.stopRelay();
+      });
+    }
+  }
+  showSettingsDropdown() {
+    const existing = document.getElementById("relay-settings-dropdown");
+    if (existing) {
+      existing.remove();
+      return;
+    }
+    const startBtn = document.getElementById("relay-start-btn");
+    if (!startBtn) return;
+    const dropdown = document.createElement("div");
+    dropdown.id = "relay-settings-dropdown";
+    dropdown.className = "absolute top-12 right-0 bg-gray-800 border border-gray-700 rounded-lg p-4 shadow-xl z-50";
+    dropdown.style.minWidth = "220px";
+    dropdown.innerHTML = `
+      <div class="text-white text-sm font-bold mb-3">\uB9B4\uB808\uC774 \uC124\uC815</div>
+      <div class="mb-3">
+        <label class="text-gray-400 text-xs block mb-1">\uD134 \uC2DC\uAC04</label>
+        <select id="relay-turn-duration" class="w-full bg-gray-700 text-white text-sm rounded px-2 py-1.5 border border-gray-600">
+          <option value="15">15\uCD08</option>
+          <option value="30" selected>30\uCD08</option>
+          <option value="60">60\uCD08</option>
+        </select>
+      </div>
+      <div class="mb-3">
+        <label class="text-gray-400 text-xs block mb-1">\uB77C\uC6B4\uB4DC \uC218</label>
+        <select id="relay-max-rounds" class="w-full bg-gray-700 text-white text-sm rounded px-2 py-1.5 border border-gray-600">
+          <option value="1">1 \uB77C\uC6B4\uB4DC</option>
+          <option value="2">2 \uB77C\uC6B4\uB4DC</option>
+          <option value="3" selected>3 \uB77C\uC6B4\uB4DC</option>
+          <option value="4">4 \uB77C\uC6B4\uB4DC</option>
+          <option value="5">5 \uB77C\uC6B4\uB4DC</option>
+        </select>
+      </div>
+      <button id="relay-settings-start" class="w-full bg-purple-600 hover:bg-purple-700 text-white text-sm font-bold rounded-lg py-2 transition-colors">
+        \uC2DC\uC791\uD558\uAE30
+      </button>
+    `;
+    startBtn.parentElement.style.position = "relative";
+    startBtn.parentElement.appendChild(dropdown);
+    document.getElementById("relay-settings-start")?.addEventListener("click", () => {
+      const duration = parseInt(document.getElementById("relay-turn-duration").value, 10);
+      const rounds = parseInt(document.getElementById("relay-max-rounds").value, 10);
+      dropdown.remove();
+      this.startRelay({ turnDuration: duration, maxRounds: rounds });
+    });
+    const closeHandler = (e) => {
+      if (!dropdown.contains(e.target) && e.target !== startBtn) {
+        dropdown.remove();
+        document.removeEventListener("click", closeHandler);
+      }
+    };
+    setTimeout(() => document.addEventListener("click", closeHandler), 0);
+  }
+  async startRelay(options) {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+    try {
+      const resp = await fetch(`/drawing/room/${this.roomCode}/relay/start`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken
+        },
+        body: JSON.stringify({
+          turn_duration: options.turnDuration,
+          max_rounds: options.maxRounds
+        })
+      });
+      const data = await resp.json();
+      if (!data.success) {
+        alert(data.error || "\uB9B4\uB808\uC774 \uC2DC\uC791 \uC2E4\uD328");
+      }
+    } catch (e) {
+      console.error("[RelayManager] Start failed:", e);
+    }
+  }
+  async stopRelay() {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+    try {
+      await fetch(`/drawing/room/${this.roomCode}/relay/stop`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken
+        }
+      });
+    } catch (e) {
+      console.error("[RelayManager] Stop failed:", e);
+    }
+  }
+  async postAdvance() {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+    try {
+      await fetch(`/drawing/room/${this.roomCode}/relay/advance`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken
+        }
+      });
+    } catch (e) {
+      console.error("[RelayManager] Advance failed:", e);
+    }
+  }
+  onRelayStarted(data) {
+    this.state = data;
+    this.calculateClockSkew(data.serverTime);
+    this.updateDrawingEnabled();
+    this.showHostButtons(true);
+    this.startTimer();
+    this.renderOverlay();
+    this.showTurnTransition();
+  }
+  onTurnChanged(data) {
+    this.state = data;
+    this.calculateClockSkew(data.serverTime);
+    this.updateDrawingEnabled();
+    this.startTimer();
+    this.renderOverlay();
+    this.showTurnTransition();
+  }
+  onRelayFinished(data) {
+    this.state = data;
+    this.stopTimer();
+    this.onDrawingEnabledChange(true);
+    this.showHostButtons(false);
+    this.renderFinishedOverlay();
+    setTimeout(() => {
+      this.clearOverlay();
+      this.setToolbarOpacity(1);
+    }, 3e3);
+  }
+  calculateClockSkew(serverTimeStr) {
+    const serverTime = new Date(serverTimeStr).getTime();
+    this.clockSkew = serverTime - Date.now();
+  }
+  getAdjustedNow() {
+    return Date.now() + this.clockSkew;
+  }
+  updateDrawingEnabled() {
+    if (!this.state || this.state.status !== "playing") {
+      this.onDrawingEnabledChange(true);
+      this.setToolbarOpacity(1);
+      return;
+    }
+    const isMyTurn = this.state.currentDrawerId === this.userId;
+    this.onDrawingEnabledChange(isMyTurn);
+    this.setToolbarOpacity(isMyTurn ? 1 : 0.5);
+  }
+  setToolbarOpacity(opacity) {
+    const toolbar = document.getElementById("drawing-toolbar");
+    const props = document.getElementById("drawing-properties");
+    const colorPicker = document.getElementById("drawing-color-picker");
+    [toolbar, props, colorPicker].forEach((el) => {
+      if (el) el.style.opacity = String(opacity);
+    });
+  }
+  showHostButtons(playing) {
+    const startBtn = document.getElementById("relay-start-btn");
+    const stopBtn = document.getElementById("relay-stop-btn");
+    if (this.isHost) {
+      if (startBtn) {
+        startBtn.classList.toggle("hidden", playing);
+        startBtn.classList.toggle("flex", !playing);
+      }
+      if (stopBtn) {
+        stopBtn.classList.toggle("hidden", !playing);
+        stopBtn.classList.toggle("flex", playing);
+      }
+    }
+  }
+  startTimer() {
+    this.stopTimer();
+    this.timerInterval = window.setInterval(() => {
+      this.updateTimerUI();
+    }, 1e3);
+    this.scheduleAdvance();
+  }
+  stopTimer() {
+    if (this.timerInterval) {
+      clearInterval(this.timerInterval);
+      this.timerInterval = null;
+    }
+    if (this.advanceTimeout) {
+      clearTimeout(this.advanceTimeout);
+      this.advanceTimeout = null;
+    }
+  }
+  getTimeRemaining() {
+    if (!this.state || !this.state.turnStartedAt) return 0;
+    const turnStart = new Date(this.state.turnStartedAt).getTime();
+    const elapsed = (this.getAdjustedNow() - turnStart) / 1e3;
+    return Math.max(0, this.state.turnDuration - elapsed);
+  }
+  scheduleAdvance() {
+    if (this.advanceTimeout) clearTimeout(this.advanceTimeout);
+    const remaining = this.getTimeRemaining();
+    const isCurrentDrawer = this.state?.currentDrawerId === this.userId;
+    const delay = isCurrentDrawer ? remaining * 1e3 : (remaining + 2) * 1e3;
+    this.advanceTimeout = window.setTimeout(() => {
+      if (this.state?.status === "playing") {
+        this.postAdvance();
+      }
+    }, Math.max(0, delay));
+  }
+  updateTimerUI() {
+    const timerEl = document.getElementById("relay-timer-value");
+    if (!timerEl) return;
+    const remaining = Math.ceil(this.getTimeRemaining());
+    timerEl.textContent = `${remaining}\uCD08`;
+    if (remaining <= 5) {
+      timerEl.className = "text-red-400 font-bold animate-pulse";
+    } else if (remaining <= 10) {
+      timerEl.className = "text-yellow-400 font-bold";
+    } else {
+      timerEl.className = "text-green-400 font-bold";
+    }
+  }
+  getParticipantName(userId) {
+    if (userId === this.userId) return this.userName;
+    return this.participantNames.get(userId) || `User ${userId}`;
+  }
+  renderOverlay() {
+    if (!this.overlayEl || !this.state) return;
+    const isMyTurn = this.state.currentDrawerId === this.userId;
+    const currentDrawerName = this.state.currentDrawerId ? this.getParticipantName(this.state.currentDrawerId) : "?";
+    const remaining = Math.ceil(this.getTimeRemaining());
+    const turnOrderHTML = this.state.turnOrder.map((uid, idx) => {
+      const name = uid === this.userId ? "You" : this.getParticipantName(uid);
+      const isCurrent = idx === this.state.currentTurnIndex;
+      const cls = isCurrent ? "text-purple-300 font-bold" : "text-gray-500";
+      return `<span class="${cls}">${name}</span>`;
+    }).join(' <span class="text-gray-600">&rarr;</span> ');
+    let timerClass = "text-green-400 font-bold";
+    if (remaining <= 5) timerClass = "text-red-400 font-bold animate-pulse";
+    else if (remaining <= 10) timerClass = "text-yellow-400 font-bold";
+    this.overlayEl.innerHTML = `
+      <div style="pointer-events: none;" class="fixed top-14 left-1/2 -translate-x-1/2 z-[10000]">
+        <div class="bg-gray-900/90 backdrop-blur border border-gray-700 rounded-xl px-5 py-2.5 shadow-2xl flex items-center space-x-4 text-sm">
+          <span class="text-gray-400">\uB77C\uC6B4\uB4DC <span class="text-white font-bold">${this.state.currentRound}/${this.state.maxRounds}</span></span>
+          <span class="text-gray-600">|</span>
+          <span class="text-gray-400">\u{1F3A8} <span class="text-white font-medium">${currentDrawerName}</span> \uCC28\uB840</span>
+          <span class="text-gray-600">|</span>
+          <span class="text-gray-400">\u23F1 <span id="relay-timer-value" class="${timerClass}">${remaining}\uCD08</span></span>
+        </div>
+        <div class="text-center mt-1.5 text-xs">${turnOrderHTML}</div>
+      </div>
+      ${!isMyTurn ? `
+        <div style="pointer-events: none;" class="fixed inset-0 z-[9999] border-4 border-purple-500/30 rounded-none">
+          <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-purple-400/40">
+            <svg class="w-16 h-16" fill="currentColor" viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
+          </div>
+        </div>
+      ` : ""}
+    `;
+  }
+  showTurnTransition() {
+    if (this.turnTransitionTimeout) clearTimeout(this.turnTransitionTimeout);
+    if (!this.state || !this.overlayEl) return;
+    const isMyTurn = this.state.currentDrawerId === this.userId;
+    const drawerName = this.state.currentDrawerId ? this.getParticipantName(this.state.currentDrawerId) : "?";
+    const message = isMyTurn ? "\uB2F9\uC2E0 \uCC28\uB840!" : `${drawerName} \uCC28\uB840`;
+    const color = isMyTurn ? "text-purple-300" : "text-gray-300";
+    const transitionEl = document.createElement("div");
+    transitionEl.style.pointerEvents = "none";
+    transitionEl.className = `fixed inset-0 z-[10001] flex items-center justify-center`;
+    transitionEl.innerHTML = `
+      <div class="text-4xl font-black ${color} animate-bounce drop-shadow-2xl">
+        ${message}
+      </div>
+    `;
+    this.overlayEl.appendChild(transitionEl);
+    this.turnTransitionTimeout = window.setTimeout(() => {
+      transitionEl.remove();
+    }, 1500);
+  }
+  renderFinishedOverlay() {
+    if (!this.overlayEl) return;
+    this.overlayEl.innerHTML = `
+      <div style="pointer-events: none;" class="fixed top-14 left-1/2 -translate-x-1/2 z-[10000]">
+        <div class="bg-gray-900/90 backdrop-blur border border-green-700 rounded-xl px-5 py-2.5 shadow-2xl text-sm text-center">
+          <span class="text-green-400 font-bold">\uB9B4\uB808\uC774 \uC644\uB8CC!</span>
+        </div>
+      </div>
+    `;
+  }
+  clearOverlay() {
+    if (this.overlayEl) {
+      this.overlayEl.innerHTML = "";
+    }
+  }
+  destroy() {
+    this.stopTimer();
+    if (this.turnTransitionTimeout) clearTimeout(this.turnTransitionTimeout);
+    this.clearOverlay();
+    if (this.channel) {
+      this.channel.unbind("relay-started");
+      this.channel.unbind("relay-turn-changed");
+      this.channel.unbind("relay-finished");
+    }
+  }
+};
+
+// app/javascript/drawing/chat_panel.ts
+var ChatPanel = class {
+  constructor(roomCode, userId, userName) {
+    this.containerEl = null;
+    this.messagesEl = null;
+    this.inputEl = null;
+    this.toggleBtn = null;
+    this.badgeEl = null;
+    this.isOpen = false;
+    this.channel = null;
+    this.guessCallback = null;
+    this.unreadCount = 0;
+    this.roomCode = roomCode;
+    this.userId = userId;
+    this.userName = userName;
+    this.csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+    this.createUI();
+  }
+  bindToChannel(channel) {
+    if (!channel) return;
+    this.channel = channel;
+    channel.bind("chat-message", (data) => {
+      this.addMessage(data);
+    });
+    channel.bind("catch-mind-correct-guess", (data) => {
+      this.addMessage({
+        userId: 0,
+        userName: "system",
+        content: `${data.guesserName}\uB2D8\uC774 \uC815\uB2F5\uC744 \uB9DE\uD614\uC2B5\uB2C8\uB2E4! (${data.word})`,
+        type: "correct",
+        timestamp: Date.now()
+      });
+    });
+    channel.bind("catch-mind-started", () => {
+      this.addSystemMessage("\uCE90\uCE58\uB9C8\uC778\uB4DC \uAC8C\uC784\uC774 \uC2DC\uC791\uB418\uC5C8\uC2B5\uB2C8\uB2E4!");
+    });
+    channel.bind("catch-mind-finished", () => {
+      this.addSystemMessage("\uCE90\uCE58\uB9C8\uC778\uB4DC \uAC8C\uC784\uC774 \uC885\uB8CC\uB418\uC5C8\uC2B5\uB2C8\uB2E4!");
+    });
+    channel.bind("pusher:member_added", (member) => {
+      const name = member.info?.name || `User ${member.id}`;
+      this.addSystemMessage(`${name}\uB2D8\uC774 \uC785\uC7A5\uD588\uC2B5\uB2C8\uB2E4`);
+    });
+    channel.bind("pusher:member_removed", (member) => {
+      const name = member.info?.name || `User ${member.id}`;
+      this.addSystemMessage(`${name}\uB2D8\uC774 \uD1F4\uC7A5\uD588\uC2B5\uB2C8\uB2E4`);
+    });
+  }
+  setGuessCallback(cb) {
+    this.guessCallback = cb;
+  }
+  showHint(text) {
+    this.addMessage({
+      userId: 0,
+      userName: "system",
+      content: text,
+      type: "hint",
+      timestamp: Date.now()
+    });
+  }
+  createUI() {
+    this.toggleBtn = document.getElementById("chat-toggle-btn");
+    if (this.toggleBtn) {
+      this.toggleBtn.addEventListener("click", () => this.toggle());
+    }
+    this.badgeEl = document.getElementById("chat-unread-badge");
+    this.containerEl = document.createElement("div");
+    this.containerEl.id = "drawing-chat-panel";
+    this.containerEl.className = "fixed bottom-4 right-4 w-80 bg-gray-900/95 backdrop-blur border border-gray-700 rounded-xl shadow-2xl z-[10002] flex flex-col hidden";
+    this.containerEl.style.height = "400px";
+    this.containerEl.innerHTML = `
+      <div class="flex items-center justify-between px-3 py-2 border-b border-gray-700">
+        <span class="text-white text-sm font-bold">\uCC44\uD305</span>
+        <button id="chat-close-btn" class="text-gray-400 hover:text-white transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div id="chat-messages" class="flex-1 overflow-y-auto p-2 space-y-1 text-sm"></div>
+      <div class="border-t border-gray-700 p-2">
+        <div class="flex space-x-2">
+          <input id="chat-input" type="text" maxlength="200" placeholder="\uBA54\uC2DC\uC9C0\uB97C \uC785\uB825\uD558\uC138\uC694..."
+            class="flex-1 bg-gray-800 text-white text-sm rounded-lg px-3 py-2 border border-gray-600 focus:border-purple-500 focus:outline-none"
+            autocomplete="off" />
+          <button id="chat-send-btn" class="px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-bold rounded-lg transition-colors">
+            \uC804\uC1A1
+          </button>
+        </div>
+      </div>
+    `;
+    document.getElementById("drawing-app-container")?.appendChild(this.containerEl);
+    this.messagesEl = this.containerEl.querySelector("#chat-messages");
+    this.inputEl = this.containerEl.querySelector("#chat-input");
+    this.containerEl.querySelector("#chat-close-btn")?.addEventListener("click", () => this.toggle());
+    this.containerEl.querySelector("#chat-send-btn")?.addEventListener("click", () => this.sendMessage());
+    this.inputEl?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        this.sendMessage();
+      }
+      e.stopPropagation();
+    });
+  }
+  toggle() {
+    this.isOpen = !this.isOpen;
+    if (this.containerEl) {
+      this.containerEl.classList.toggle("hidden", !this.isOpen);
+    }
+    if (this.isOpen) {
+      this.unreadCount = 0;
+      this.updateBadge();
+      this.inputEl?.focus();
+      this.scrollToBottom();
+    }
+  }
+  async sendMessage() {
+    if (!this.inputEl) return;
+    const text = this.inputEl.value.trim();
+    if (!text) return;
+    this.inputEl.value = "";
+    if (this.guessCallback) {
+      this.guessCallback(text);
+    }
+    try {
+      await fetch(`/drawing/room/${this.roomCode}/chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": this.csrfToken
+        },
+        body: JSON.stringify({ message: text })
+      });
+    } catch (e) {
+      console.error("[ChatPanel] Send failed:", e);
+    }
+  }
+  addMessage(msg) {
+    if (!this.messagesEl) return;
+    const div = document.createElement("div");
+    switch (msg.type) {
+      case "system":
+        div.className = "text-gray-500 text-xs text-center py-0.5";
+        div.textContent = msg.content;
+        break;
+      case "hint":
+        div.className = "text-yellow-400 text-xs text-center py-0.5 font-medium";
+        div.textContent = msg.content;
+        break;
+      case "correct":
+        div.className = "text-green-400 text-xs text-center py-1 font-bold bg-green-900/30 rounded";
+        div.textContent = msg.content;
+        break;
+      default: {
+        const isMe = msg.userId === this.userId;
+        div.className = "py-0.5";
+        const nameSpan = document.createElement("span");
+        nameSpan.className = isMe ? "text-purple-400 font-bold text-xs" : "text-blue-400 font-bold text-xs";
+        nameSpan.textContent = msg.userName;
+        const contentSpan = document.createElement("span");
+        contentSpan.className = "text-gray-300 text-xs ml-1";
+        contentSpan.textContent = msg.content;
+        div.appendChild(nameSpan);
+        div.appendChild(contentSpan);
+        break;
+      }
+    }
+    this.messagesEl.appendChild(div);
+    while (this.messagesEl.children.length > 200) {
+      this.messagesEl.removeChild(this.messagesEl.firstChild);
+    }
+    this.scrollToBottom();
+    if (!this.isOpen && msg.type === "user" && msg.userId !== this.userId) {
+      this.unreadCount++;
+      this.updateBadge();
+    }
+  }
+  addSystemMessage(content) {
+    this.addMessage({
+      userId: 0,
+      userName: "system",
+      content,
+      type: "system",
+      timestamp: Date.now()
+    });
+  }
+  scrollToBottom() {
+    if (this.messagesEl) {
+      this.messagesEl.scrollTop = this.messagesEl.scrollHeight;
+    }
+  }
+  updateBadge() {
+    if (!this.badgeEl) return;
+    if (this.unreadCount > 0) {
+      this.badgeEl.textContent = String(this.unreadCount > 99 ? "99+" : this.unreadCount);
+      this.badgeEl.classList.remove("hidden");
+    } else {
+      this.badgeEl.classList.add("hidden");
+    }
+  }
+  destroy() {
+    if (this.channel) {
+      this.channel.unbind("chat-message");
+      this.channel.unbind("catch-mind-correct-guess");
+      this.channel.unbind("catch-mind-started");
+      this.channel.unbind("catch-mind-finished");
+    }
+    this.containerEl?.remove();
+  }
+};
+
+// app/javascript/drawing/catch_mind_manager.ts
+var CatchMindManager = class {
+  constructor(roomCode, userId, userName, isHost, onDrawingEnabledChange) {
+    this.channel = null;
+    this.chatPanel = null;
+    this.state = null;
+    this.clockSkew = 0;
+    this.timerInterval = null;
+    this.advanceTimeout = null;
+    this.overlayEl = null;
+    this.turnTransitionTimeout = null;
+    this.participantNames = /* @__PURE__ */ new Map();
+    this.roomCode = roomCode;
+    this.userId = userId;
+    this.userName = userName;
+    this.isHost = isHost;
+    this.onDrawingEnabledChange = onDrawingEnabledChange;
+    this.overlayEl = document.getElementById("drawing-relay-overlay");
+    this.csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+  }
+  setChatPanel(chatPanel) {
+    this.chatPanel = chatPanel;
+  }
+  bindToChannel(channel) {
+    if (!channel) return;
+    this.channel = channel;
+    channel.bind("catch-mind-started", (data) => {
+      this.onGameStarted(data);
+    });
+    channel.bind("catch-mind-turn-changed", (data) => {
+      this.onTurnChanged(data);
+    });
+    channel.bind("catch-mind-finished", (data) => {
+      this.onGameFinished(data);
+    });
+    channel.bind("catch-mind-correct-guess", (data) => {
+    });
+    channel.bind("pusher:subscription_succeeded", (members) => {
+      if (members && members.each) {
+        members.each((member) => {
+          if (member.info?.name) {
+            this.participantNames.set(parseInt(member.id, 10), member.info.name);
+          }
+        });
+      }
+    });
+    channel.bind("pusher:member_added", (member) => {
+      if (member.info?.name) {
+        this.participantNames.set(parseInt(member.id, 10), member.info.name);
+      }
+    });
+    channel.bind("pusher:member_removed", (member) => {
+      if (!this.state || this.state.status !== "playing") return;
+      const removedId = parseInt(member.id, 10);
+      if (removedId === this.state.currentDrawerId && this.isHost) {
+        this.postAdvance();
+      }
+    });
+  }
+  isActive() {
+    return this.state?.status === "playing";
+  }
+  async startGame(roundDuration, maxRounds) {
+    try {
+      const resp = await fetch(`/drawing/room/${this.roomCode}/catch_mind/start`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": this.csrfToken
+        },
+        body: JSON.stringify({ round_duration: roundDuration, max_rounds: maxRounds })
+      });
+      const data = await resp.json();
+      if (!data.success) {
+        alert(data.error || "\uCE90\uCE58\uB9C8\uC778\uB4DC \uC2DC\uC791 \uC2E4\uD328");
+      }
+    } catch (e) {
+      console.error("[CatchMindManager] Start failed:", e);
+    }
+  }
+  async stopGame() {
+    try {
+      await fetch(`/drawing/room/${this.roomCode}/catch_mind/stop`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": this.csrfToken
+        }
+      });
+    } catch (e) {
+      console.error("[CatchMindManager] Stop failed:", e);
+    }
+  }
+  async sendGuess(text) {
+    if (!this.state || this.state.status !== "playing") return;
+    if (this.state.currentDrawerId === this.userId) return;
+    try {
+      const resp = await fetch(`/drawing/room/${this.roomCode}/catch_mind/guess`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": this.csrfToken
+        },
+        body: JSON.stringify({ guess: text })
+      });
+      const data = await resp.json();
+      if (data.result === "close" && this.chatPanel) {
+        this.chatPanel.showHint("\uAC70\uC758 \uB9DE\uC558\uC5B4\uC694! \uBE44\uC2B7\uD569\uB2C8\uB2E4!");
+      }
+    } catch (e) {
+      console.error("[CatchMindManager] Guess failed:", e);
+    }
+  }
+  async postAdvance() {
+    try {
+      await fetch(`/drawing/room/${this.roomCode}/catch_mind/advance`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": this.csrfToken
+        }
+      });
+    } catch (e) {
+      console.error("[CatchMindManager] Advance failed:", e);
+    }
+  }
+  onGameStarted(data) {
+    this.state = data;
+    this.calculateClockSkew(data.serverTime);
+    this.updateDrawingEnabled();
+    this.startTimer();
+    this.renderOverlay();
+    this.showTurnTransition();
+    this.setupGuessCallback();
+  }
+  onTurnChanged(data) {
+    this.state = data;
+    this.calculateClockSkew(data.serverTime);
+    this.updateDrawingEnabled();
+    this.startTimer();
+    this.renderOverlay();
+    this.showTurnTransition();
+    this.setupGuessCallback();
+  }
+  onGameFinished(data) {
+    this.state = data;
+    this.stopTimer();
+    this.onDrawingEnabledChange(true);
+    this.renderScoreboard();
+    this.teardownGuessCallback();
+    setTimeout(() => {
+      this.clearOverlay();
+      this.setToolbarOpacity(1);
+    }, 8e3);
+  }
+  setupGuessCallback() {
+    if (this.chatPanel && this.state?.status === "playing") {
+      if (this.state.currentDrawerId === this.userId) {
+        this.chatPanel.setGuessCallback(null);
+      } else {
+        this.chatPanel.setGuessCallback((text) => this.sendGuess(text));
+      }
+    }
+  }
+  teardownGuessCallback() {
+    if (this.chatPanel) {
+      this.chatPanel.setGuessCallback(null);
+    }
+  }
+  calculateClockSkew(serverTimeStr) {
+    const serverTime = new Date(serverTimeStr).getTime();
+    this.clockSkew = serverTime - Date.now();
+  }
+  getAdjustedNow() {
+    return Date.now() + this.clockSkew;
+  }
+  updateDrawingEnabled() {
+    if (!this.state || this.state.status !== "playing") {
+      this.onDrawingEnabledChange(true);
+      this.setToolbarOpacity(1);
+      return;
+    }
+    const isMyTurn = this.state.currentDrawerId === this.userId;
+    this.onDrawingEnabledChange(isMyTurn);
+    this.setToolbarOpacity(isMyTurn ? 1 : 0.3);
+  }
+  setToolbarOpacity(opacity) {
+    const toolbar = document.getElementById("drawing-toolbar");
+    const props = document.getElementById("drawing-properties");
+    const colorPicker = document.getElementById("drawing-color-picker");
+    [toolbar, props, colorPicker].forEach((el) => {
+      if (el) el.style.opacity = String(opacity);
+    });
+  }
+  startTimer() {
+    this.stopTimer();
+    this.timerInterval = window.setInterval(() => {
+      this.updateTimerUI();
+    }, 1e3);
+    this.scheduleAdvance();
+  }
+  stopTimer() {
+    if (this.timerInterval) {
+      clearInterval(this.timerInterval);
+      this.timerInterval = null;
+    }
+    if (this.advanceTimeout) {
+      clearTimeout(this.advanceTimeout);
+      this.advanceTimeout = null;
+    }
+  }
+  getTimeRemaining() {
+    if (!this.state || !this.state.turnStartedAt) return 0;
+    const turnStart = new Date(this.state.turnStartedAt).getTime();
+    const elapsed = (this.getAdjustedNow() - turnStart) / 1e3;
+    return Math.max(0, this.state.roundDuration - elapsed);
+  }
+  scheduleAdvance() {
+    if (this.advanceTimeout) clearTimeout(this.advanceTimeout);
+    const remaining = this.getTimeRemaining();
+    const isCurrentDrawer = this.state?.currentDrawerId === this.userId;
+    const delay = isCurrentDrawer ? remaining * 1e3 : (remaining + 2) * 1e3;
+    this.advanceTimeout = window.setTimeout(() => {
+      if (this.state?.status === "playing") {
+        this.postAdvance();
+      }
+    }, Math.max(0, delay));
+  }
+  updateTimerUI() {
+    const timerEl = document.getElementById("catchmind-timer-value");
+    if (!timerEl) return;
+    const remaining = Math.ceil(this.getTimeRemaining());
+    timerEl.textContent = `${remaining}`;
+    if (remaining <= 10) {
+      timerEl.className = "text-2xl font-black text-red-400 animate-pulse";
+    } else if (remaining <= 30) {
+      timerEl.className = "text-2xl font-black text-yellow-400";
+    } else {
+      timerEl.className = "text-2xl font-black text-green-400";
+    }
+  }
+  getParticipantName(userId) {
+    if (userId === this.userId) return this.userName;
+    return this.participantNames.get(userId) || `User ${userId}`;
+  }
+  getWordDisplay() {
+    if (!this.state) return "";
+    const isDrawer = this.state.currentDrawerId === this.userId;
+    if (isDrawer && this.state.currentWord) {
+      return `<span class="text-yellow-300 text-xl font-black tracking-widest">${this.state.currentWord}</span>`;
+    }
+    const len = this.state.wordLength || 0;
+    const underscores = Array(len).fill("_").join(" ");
+    return `<span class="text-gray-400 text-lg font-mono tracking-widest">${underscores}</span>`;
+  }
+  renderOverlay() {
+    if (!this.overlayEl || !this.state) return;
+    const isMyTurn = this.state.currentDrawerId === this.userId;
+    const currentDrawerName = this.state.currentDrawerId ? this.getParticipantName(this.state.currentDrawerId) : "?";
+    const remaining = Math.ceil(this.getTimeRemaining());
+    let timerClass = "text-2xl font-black text-green-400";
+    if (remaining <= 10) timerClass = "text-2xl font-black text-red-400 animate-pulse";
+    else if (remaining <= 30) timerClass = "text-2xl font-black text-yellow-400";
+    const sortedScores = Object.entries(this.state.scores).map(([uid, score]) => ({ uid: parseInt(uid, 10), score })).sort((a, b) => b.score - a.score).slice(0, 3);
+    const scoresHTML = sortedScores.map((s, i) => {
+      const medals = ["", "", ""];
+      const name = this.getParticipantName(s.uid);
+      return `<span class="text-xs text-gray-300">${medals[i] || ""} ${name}: <span class="text-white font-bold">${s.score}</span></span>`;
+    }).join('<span class="text-gray-600 mx-1">|</span>');
+    this.overlayEl.innerHTML = `
+      <div style="pointer-events: none;" class="fixed top-14 left-1/2 -translate-x-1/2 z-[10000]">
+        <div class="bg-gray-900/95 backdrop-blur border border-purple-700/50 rounded-xl px-5 py-3 shadow-2xl text-center min-w-[300px]">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-gray-400 text-xs">\uB77C\uC6B4\uB4DC <span class="text-white font-bold">${this.state.currentRound}/${this.state.maxRounds}</span></span>
+            <span id="catchmind-timer-value" class="${timerClass}">${remaining}</span>
+            <span class="text-gray-400 text-xs">${isMyTurn ? "\uB0B4 \uCC28\uB840" : `${currentDrawerName} \uADF8\uB9AC\uB294 \uC911`}</span>
+          </div>
+          <div class="mb-2">${this.getWordDisplay()}</div>
+          ${sortedScores.length > 0 ? `<div class="border-t border-gray-700 pt-1.5 mt-1.5">${scoresHTML}</div>` : ""}
+        </div>
+      </div>
+      ${!isMyTurn ? `
+        <div style="pointer-events: none;" class="fixed inset-0 z-[9999] border-4 border-violet-500/30 rounded-none"></div>
+      ` : ""}
+    `;
+  }
+  showTurnTransition() {
+    if (this.turnTransitionTimeout) clearTimeout(this.turnTransitionTimeout);
+    if (!this.state || !this.overlayEl) return;
+    const isMyTurn = this.state.currentDrawerId === this.userId;
+    const message = isMyTurn ? "\uB2F9\uC2E0\uC774 \uADF8\uB9B4 \uCC28\uB840!" : `${this.getParticipantName(this.state.currentDrawerId)} \uCC28\uB840`;
+    const color = isMyTurn ? "text-purple-300" : "text-gray-300";
+    const transitionEl = document.createElement("div");
+    transitionEl.style.pointerEvents = "none";
+    transitionEl.className = "fixed inset-0 z-[10001] flex items-center justify-center";
+    transitionEl.innerHTML = `
+      <div class="text-center">
+        <div class="text-4xl font-black ${color} animate-bounce drop-shadow-2xl mb-2">${message}</div>
+        ${isMyTurn && this.state.currentWord ? `<div class="text-2xl font-bold text-yellow-300 animate-pulse">\uC81C\uC2DC\uC5B4: ${this.state.currentWord}</div>` : `<div class="text-lg text-gray-400">\uB2E8\uC5B4\uB97C \uB9DE\uCDB0\uBCF4\uC138\uC694!</div>`}
+      </div>
+    `;
+    this.overlayEl.appendChild(transitionEl);
+    this.turnTransitionTimeout = window.setTimeout(() => {
+      transitionEl.remove();
+    }, 2500);
+  }
+  renderScoreboard() {
+    if (!this.overlayEl || !this.state) return;
+    const sortedScores = Object.entries(this.state.scores).map(([uid, score]) => ({ uid: parseInt(uid, 10), score })).sort((a, b) => b.score - a.score);
+    const medals = ["\u{1F947}", "\u{1F948}", "\u{1F949}"];
+    const scoresHTML = sortedScores.map((s, i) => {
+      const name = this.getParticipantName(s.uid);
+      const medal = medals[i] || `${i + 1}.`;
+      const isMe = s.uid === this.userId;
+      return `
+        <div class="flex items-center justify-between py-2 px-4 ${isMe ? "bg-purple-900/40 rounded-lg" : ""}">
+          <div class="flex items-center space-x-2">
+            <span class="text-xl">${medal}</span>
+            <span class="${isMe ? "text-purple-300 font-bold" : "text-white"} text-sm">${name}</span>
+          </div>
+          <span class="text-yellow-400 font-black text-lg">${s.score}\uC810</span>
+        </div>
+      `;
+    }).join("");
+    this.overlayEl.innerHTML = `
+      <div class="fixed inset-0 z-[10001] flex items-center justify-center bg-black/50">
+        <div class="bg-gray-900 border border-purple-700/50 rounded-2xl p-6 shadow-2xl min-w-[320px] max-w-[400px]" style="pointer-events: auto;">
+          <div class="text-center mb-4">
+            <div class="text-3xl mb-1">\u{1F389}</div>
+            <div class="text-white text-xl font-black">\uAC8C\uC784 \uC885\uB8CC!</div>
+          </div>
+          <div class="space-y-1 mb-4">${scoresHTML || '<div class="text-gray-400 text-sm text-center">\uC810\uC218 \uC5C6\uC74C</div>'}</div>
+          <button id="catchmind-scoreboard-close" class="w-full py-2 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-lg transition-colors text-sm">
+            \uB2EB\uAE30
+          </button>
+        </div>
+      </div>
+    `;
+    document.getElementById("catchmind-scoreboard-close")?.addEventListener("click", () => {
+      this.clearOverlay();
+      this.setToolbarOpacity(1);
+    });
+  }
+  clearOverlay() {
+    if (this.overlayEl) {
+      this.overlayEl.innerHTML = "";
+    }
+  }
+  destroy() {
+    this.stopTimer();
+    if (this.turnTransitionTimeout) clearTimeout(this.turnTransitionTimeout);
+    this.clearOverlay();
+    this.teardownGuessCallback();
+    if (this.channel) {
+      this.channel.unbind("catch-mind-started");
+      this.channel.unbind("catch-mind-turn-changed");
+      this.channel.unbind("catch-mind-finished");
+      this.channel.unbind("catch-mind-correct-guess");
+    }
+  }
+};
+
+// app/javascript/drawing/texture_manager.ts
+var TEXTURE_SIZE = 256;
+var TextureManager = class {
+  constructor() {
+    this.textures = /* @__PURE__ */ new Map();
+    this.thumbnails = /* @__PURE__ */ new Map();
+    this.generateAll();
+  }
+  generateAll() {
+    this.generatePaperGrain();
+    this.generateCanvasWeave();
+    this.generateNoise();
+    this.generateHalftone();
+  }
+  getTexture(type) {
+    if (type === "none") return null;
+    return this.textures.get(type) || null;
+  }
+  getThumbnail(type) {
+    return this.thumbnails.get(type) || "";
+  }
+  getAvailableTypes() {
+    return [
+      { type: "none", label: "\uC5C6\uC74C" },
+      { type: "paper-grain", label: "\uC885\uC774\uACB0" },
+      { type: "canvas-weave", label: "\uCE94\uBC84\uC2A4" },
+      { type: "noise", label: "\uB178\uC774\uC988" },
+      { type: "halftone", label: "\uD558\uD504\uD1A4" }
+    ];
+  }
+  createCanvas() {
+    const canvas = new OffscreenCanvas(TEXTURE_SIZE, TEXTURE_SIZE);
+    const ctx = canvas.getContext("2d");
+    return [canvas, ctx];
+  }
+  storeThumbnail(type, canvas) {
+    const thumb = new OffscreenCanvas(48, 48);
+    const ctx = thumb.getContext("2d");
+    ctx.drawImage(canvas, 0, 0, 48, 48);
+    const tempCanvas = document.createElement("canvas");
+    tempCanvas.width = 48;
+    tempCanvas.height = 48;
+    const tempCtx = tempCanvas.getContext("2d");
+    tempCtx.drawImage(thumb, 0, 0);
+    this.thumbnails.set(type, tempCanvas.toDataURL("image/png"));
+  }
+  generatePaperGrain() {
+    const [canvas, ctx] = this.createCanvas();
+    const imageData = ctx.createImageData(TEXTURE_SIZE, TEXTURE_SIZE);
+    const data = imageData.data;
+    for (let i = 0; i < TEXTURE_SIZE * TEXTURE_SIZE; i++) {
+      const x = i % TEXTURE_SIZE;
+      const y = Math.floor(i / TEXTURE_SIZE);
+      const fine = Math.random() * 40;
+      const medium = Math.sin(x * 0.3) * Math.cos(y * 0.3) * 20;
+      const coarse = Math.sin(x * 0.05 + y * 0.07) * 30;
+      const value = 180 + fine + medium + coarse;
+      const clamped = Math.max(0, Math.min(255, value));
+      const idx = i * 4;
+      data[idx] = clamped;
+      data[idx + 1] = clamped;
+      data[idx + 2] = clamped;
+      data[idx + 3] = 255;
+    }
+    ctx.putImageData(imageData, 0, 0);
+    this.textures.set("paper-grain", canvas);
+    this.storeThumbnail("paper-grain", canvas);
+  }
+  generateCanvasWeave() {
+    const [canvas, ctx] = this.createCanvas();
+    const imageData = ctx.createImageData(TEXTURE_SIZE, TEXTURE_SIZE);
+    const data = imageData.data;
+    for (let i = 0; i < TEXTURE_SIZE * TEXTURE_SIZE; i++) {
+      const x = i % TEXTURE_SIZE;
+      const y = Math.floor(i / TEXTURE_SIZE);
+      const warp = Math.sin(x * Math.PI / 4) * 0.5 + 0.5;
+      const weft = Math.sin(y * Math.PI / 4) * 0.5 + 0.5;
+      const weave = (warp + weft) / 2;
+      const noise = Math.random() * 15;
+      const value = 160 + weave * 60 + noise;
+      const clamped = Math.max(0, Math.min(255, value));
+      const idx = i * 4;
+      data[idx] = clamped;
+      data[idx + 1] = clamped;
+      data[idx + 2] = clamped;
+      data[idx + 3] = 255;
+    }
+    ctx.putImageData(imageData, 0, 0);
+    this.textures.set("canvas-weave", canvas);
+    this.storeThumbnail("canvas-weave", canvas);
+  }
+  generateNoise() {
+    const [canvas, ctx] = this.createCanvas();
+    const imageData = ctx.createImageData(TEXTURE_SIZE, TEXTURE_SIZE);
+    const data = imageData.data;
+    for (let i = 0; i < TEXTURE_SIZE * TEXTURE_SIZE; i++) {
+      const value = Math.random() * 255;
+      const idx = i * 4;
+      data[idx] = value;
+      data[idx + 1] = value;
+      data[idx + 2] = value;
+      data[idx + 3] = 255;
+    }
+    ctx.putImageData(imageData, 0, 0);
+    this.textures.set("noise", canvas);
+    this.storeThumbnail("noise", canvas);
+  }
+  generateHalftone() {
+    const [canvas, ctx] = this.createCanvas();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, TEXTURE_SIZE, TEXTURE_SIZE);
+    ctx.fillStyle = "#000000";
+    const dotSpacing = 8;
+    const maxRadius = dotSpacing * 0.4;
+    for (let y = 0; y < TEXTURE_SIZE; y += dotSpacing) {
+      for (let x = 0; x < TEXTURE_SIZE; x += dotSpacing) {
+        const radius = maxRadius * (0.6 + Math.random() * 0.4);
+        ctx.beginPath();
+        ctx.arc(x + dotSpacing / 2, y + dotSpacing / 2, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    this.textures.set("halftone", canvas);
+    this.storeThumbnail("halftone", canvas);
+  }
+};
+
+// app/javascript/drawing/custom_brush.ts
+var EDITOR_SIZE = 128;
+var DISPLAY_SCALE = 2;
+var CustomBrushEditor = class {
+  constructor() {
+    this.modal = null;
+    this.canvas = null;
+    this.ctx = null;
+    this.isDrawing = false;
+    this.brushSize = 8;
+    this.isErasing = false;
+    this.onApply = null;
+    this.onClear = null;
+    this.lastPos = null;
+  }
+  open(onApply, onClear, existingDataURL) {
+    this.onApply = onApply;
+    this.onClear = onClear;
+    this.createModal();
+    if (existingDataURL) {
+      const img = new Image();
+      img.onload = () => {
+        if (this.ctx) {
+          this.ctx.drawImage(img, 0, 0, EDITOR_SIZE, EDITOR_SIZE);
+        }
+      };
+      img.src = existingDataURL;
+    }
+  }
+  close() {
+    if (this.modal) {
+      this.modal.remove();
+      this.modal = null;
+      this.canvas = null;
+      this.ctx = null;
+    }
+  }
+  createModal() {
+    this.close();
+    this.modal = document.createElement("div");
+    this.modal.className = "fixed inset-0 z-[100] flex items-center justify-center bg-black/60";
+    this.modal.innerHTML = `
+      <div class="bg-gray-800 rounded-xl shadow-2xl p-4 max-w-xs w-full mx-4" data-custom-brush-panel>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-white text-sm font-medium">\uCEE4\uC2A4\uD140 \uBE0C\uB7EC\uC2DC \uD3B8\uC9D1</h3>
+          <button class="cb-close text-gray-400 hover:text-white">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="text-xs text-gray-400 mb-2">\uD770\uC0C9\uC73C\uB85C \uADF8\uB9AC\uBA74 \uBD88\uD22C\uBA85, \uAC80\uC740 \uBC30\uACBD\uC740 \uD22C\uBA85</div>
+        <div class="flex justify-center mb-3">
+          <canvas class="cb-canvas border border-gray-600 rounded cursor-crosshair" width="${EDITOR_SIZE}" height="${EDITOR_SIZE}" style="width:${EDITOR_SIZE * DISPLAY_SCALE}px;height:${EDITOR_SIZE * DISPLAY_SCALE}px;image-rendering:pixelated;"></canvas>
+        </div>
+        <div class="flex items-center space-x-2 mb-3">
+          <span class="text-gray-400 text-xs">\uD06C\uAE30:</span>
+          <button class="cb-size px-2 py-0.5 rounded text-xs bg-gray-700 text-gray-300 hover:bg-gray-600" data-size="3">3px</button>
+          <button class="cb-size px-2 py-0.5 rounded text-xs bg-blue-600 text-white" data-size="8">8px</button>
+          <button class="cb-size px-2 py-0.5 rounded text-xs bg-gray-700 text-gray-300 hover:bg-gray-600" data-size="20">20px</button>
+          <div class="border-l border-gray-600 h-4 mx-1"></div>
+          <button class="cb-mode-draw px-2 py-0.5 rounded text-xs bg-blue-600 text-white">\uADF8\uB9AC\uAE30</button>
+          <button class="cb-mode-erase px-2 py-0.5 rounded text-xs bg-gray-700 text-gray-300 hover:bg-gray-600">\uC9C0\uC6B0\uAE30</button>
+        </div>
+        <div class="flex items-center space-x-2">
+          <button class="cb-clear px-3 py-1.5 rounded text-xs bg-gray-700 text-gray-300 hover:bg-gray-600">\uCD08\uAE30\uD654</button>
+          <button class="cb-default px-3 py-1.5 rounded text-xs bg-gray-700 text-gray-300 hover:bg-gray-600">\uAE30\uBCF8 \uC6D0\uD615</button>
+          <button class="cb-remove px-3 py-1.5 rounded text-xs bg-red-700/50 text-red-300 hover:bg-red-700">\uC81C\uAC70</button>
+          <button class="cb-apply px-3 py-1.5 rounded text-xs bg-blue-600 text-white hover:bg-blue-500 ml-auto">\uC801\uC6A9</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(this.modal);
+    this.canvas = this.modal.querySelector(".cb-canvas");
+    this.ctx = this.canvas.getContext("2d");
+    this.ctx.fillStyle = "#000000";
+    this.ctx.fillRect(0, 0, EDITOR_SIZE, EDITOR_SIZE);
+    this.bindEvents();
+  }
+  bindEvents() {
+    if (!this.modal || !this.canvas) return;
+    this.modal.querySelector(".cb-close")?.addEventListener("click", () => this.close());
+    this.modal.addEventListener("click", (e) => {
+      if (e.target === this.modal) this.close();
+    });
+    this.modal.querySelectorAll(".cb-size").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this.brushSize = parseInt(btn.getAttribute("data-size") || "8");
+        this.modal.querySelectorAll(".cb-size").forEach((b) => {
+          b.classList.remove("bg-blue-600", "text-white");
+          b.classList.add("bg-gray-700", "text-gray-300");
+        });
+        btn.classList.remove("bg-gray-700", "text-gray-300");
+        btn.classList.add("bg-blue-600", "text-white");
+      });
+    });
+    const drawBtn = this.modal.querySelector(".cb-mode-draw");
+    const eraseBtn = this.modal.querySelector(".cb-mode-erase");
+    drawBtn?.addEventListener("click", () => {
+      this.isErasing = false;
+      drawBtn.classList.remove("bg-gray-700", "text-gray-300");
+      drawBtn.classList.add("bg-blue-600", "text-white");
+      eraseBtn.classList.remove("bg-blue-600", "text-white");
+      eraseBtn.classList.add("bg-gray-700", "text-gray-300");
+    });
+    eraseBtn?.addEventListener("click", () => {
+      this.isErasing = true;
+      eraseBtn.classList.remove("bg-gray-700", "text-gray-300");
+      eraseBtn.classList.add("bg-blue-600", "text-white");
+      drawBtn.classList.remove("bg-blue-600", "text-white");
+      drawBtn.classList.add("bg-gray-700", "text-gray-300");
+    });
+    this.modal.querySelector(".cb-clear")?.addEventListener("click", () => {
+      if (this.ctx) {
+        this.ctx.fillStyle = "#000000";
+        this.ctx.fillRect(0, 0, EDITOR_SIZE, EDITOR_SIZE);
+      }
+    });
+    this.modal.querySelector(".cb-default")?.addEventListener("click", () => {
+      if (this.ctx) {
+        this.ctx.fillStyle = "#000000";
+        this.ctx.fillRect(0, 0, EDITOR_SIZE, EDITOR_SIZE);
+        this.ctx.fillStyle = "#ffffff";
+        this.ctx.beginPath();
+        this.ctx.arc(EDITOR_SIZE / 2, EDITOR_SIZE / 2, EDITOR_SIZE / 2 - 4, 0, Math.PI * 2);
+        this.ctx.fill();
+      }
+    });
+    this.modal.querySelector(".cb-remove")?.addEventListener("click", () => {
+      if (this.onClear) this.onClear();
+      this.close();
+    });
+    this.modal.querySelector(".cb-apply")?.addEventListener("click", () => {
+      if (this.canvas && this.onApply) {
+        const dataURL = this.canvas.toDataURL("image/png");
+        this.onApply({
+          width: EDITOR_SIZE,
+          height: EDITOR_SIZE,
+          dataURL
+        });
+      }
+      this.close();
+    });
+    const getCanvasPos = (e) => {
+      const rect = this.canvas.getBoundingClientRect();
+      return {
+        x: (e.clientX - rect.left) / DISPLAY_SCALE,
+        y: (e.clientY - rect.top) / DISPLAY_SCALE
+      };
+    };
+    const startDraw = (pos) => {
+      this.isDrawing = true;
+      this.lastPos = pos;
+      this.drawDot(pos.x, pos.y);
+    };
+    const moveDraw = (pos) => {
+      if (!this.isDrawing || !this.lastPos) return;
+      this.drawLine(this.lastPos.x, this.lastPos.y, pos.x, pos.y);
+      this.lastPos = pos;
+    };
+    const endDraw = () => {
+      this.isDrawing = false;
+      this.lastPos = null;
+    };
+    this.canvas.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      startDraw(getCanvasPos(e));
+    });
+    this.canvas.addEventListener("mousemove", (e) => {
+      moveDraw(getCanvasPos(e));
+    });
+    this.canvas.addEventListener("mouseup", endDraw);
+    this.canvas.addEventListener("mouseleave", endDraw);
+    this.canvas.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      if (e.touches.length === 1) {
+        startDraw(getCanvasPos(e.touches[0]));
+      }
+    }, { passive: false });
+    this.canvas.addEventListener("touchmove", (e) => {
+      e.preventDefault();
+      if (e.touches.length === 1) {
+        moveDraw(getCanvasPos(e.touches[0]));
+      }
+    }, { passive: false });
+    this.canvas.addEventListener("touchend", endDraw);
+  }
+  drawDot(x, y) {
+    if (!this.ctx) return;
+    this.ctx.fillStyle = this.isErasing ? "#000000" : "#ffffff";
+    this.ctx.beginPath();
+    this.ctx.arc(x, y, this.brushSize / 2, 0, Math.PI * 2);
+    this.ctx.fill();
+  }
+  drawLine(x1, y1, x2, y2) {
+    if (!this.ctx) return;
+    const dist = Math.hypot(x2 - x1, y2 - y1);
+    const steps = Math.max(1, Math.ceil(dist / 2));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const x = x1 + (x2 - x1) * t;
+      const y = y1 + (y2 - y1) * t;
+      this.drawDot(x, y);
+    }
+  }
+};
+
+// app/javascript/drawing/preset_storage.ts
+var STORAGE_KEY = "drawing-app-user-presets";
+var PresetStorage = class {
+  constructor() {
+    this.presets = [];
+    this.load();
+  }
+  getAll() {
+    return [...this.presets];
+  }
+  save(name, settings, color, presetType, customBrushData) {
+    const preset = {
+      id: this.generateId(),
+      name,
+      settings: { ...settings },
+      color,
+      presetType,
+      customBrushData: customBrushData ? { ...customBrushData } : null,
+      createdAt: Date.now()
+    };
+    this.presets.push(preset);
+    this.persist();
+    return preset;
+  }
+  rename(id, newName) {
+    const preset = this.presets.find((p) => p.id === id);
+    if (!preset) return false;
+    preset.name = newName;
+    this.persist();
+    return true;
+  }
+  delete(id) {
+    const idx = this.presets.findIndex((p) => p.id === id);
+    if (idx === -1) return false;
+    this.presets.splice(idx, 1);
+    this.persist();
+    return true;
+  }
+  getById(id) {
+    return this.presets.find((p) => p.id === id) || null;
+  }
+  load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        this.presets = JSON.parse(raw);
+      }
+    } catch {
+      this.presets = [];
+    }
+  }
+  persist() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.presets));
+    } catch (e) {
+      console.error("[PresetStorage] Failed to save:", e);
+    }
+  }
+  generateId() {
+    return `preset_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+  }
+};
+
+// app/javascript/drawing/index.ts
+var DrawingApp = class {
+  constructor() {
+    this.realtimeSync = null;
+    this.relayManager = null;
+    this.chatPanel = null;
+    this.catchMindManager = null;
+    this.drawingEnabled = true;
+    this.currentPreset = "default";
+    this.currentCustomBrushData = null;
+    this.brushSettings = {
+      size: 12,
+      opacity: 0.8,
+      flow: 1,
+      spacing: 0.15,
+      hardness: 0.8,
+      jitter: 0,
+      smoothing: 2,
+      symmetry: "none",
+      texture: null,
+      textureType: "none",
+      textureStrength: 0.5,
+      customBrushImage: null
+    };
+    this.primaryColor = "#000000";
+    this.shapeType = "rectangle";
+    this.spacePressed = false;
+    this.canvasWidth = 2048;
+    this.canvasHeight = 2048;
+    this.roomCode = "";
+    this.storage = new DrawingStorage();
+    this.visibilityHandler = null;
+    this.beforeUnloadHandler = null;
+  }
+  init(container) {
+    const displayCanvas = container.querySelector("#drawing-canvas");
+    const toolbarEl = container.querySelector("#drawing-toolbar");
+    const layerPanelEl = container.querySelector("#drawing-layers");
+    const propertiesBarEl = container.querySelector("#drawing-properties");
+    const colorPickerEl = container.querySelector("#drawing-color-picker");
+    if (!displayCanvas) return;
+    this.displayCanvas = displayCanvas;
+    this.transformManager = new TransformManager();
+    this.layerManager = new LayerManager(this.canvasWidth, this.canvasHeight);
+    this.canvasEngine = new CanvasEngine(displayCanvas, this.layerManager, this.transformManager, this.canvasWidth, this.canvasHeight);
+    this.brushEngine = new BrushEngine();
+    this.textureManager = new TextureManager();
+    this.brushEngine.setTextureManager(this.textureManager);
+    this.customBrushEditor = new CustomBrushEditor();
+    this.presetStorage = new PresetStorage();
+    this.stabilizer = new Stabilizer();
+    this.historyManager = new HistoryManager();
+    this.symmetryEngine = new SymmetryEngine();
+    this.shapeDetector = new ShapeDetector();
+    this.selectionManager = new SelectionManager();
+    this.exportManager = new ExportManager(this.canvasEngine, this.layerManager);
+    if (colorPickerEl) {
+      this.colorPicker = new ColorPicker(colorPickerEl);
+      this.colorPicker.setColor(this.primaryColor);
+      this.colorPicker.onChange((color) => {
+        this.primaryColor = color;
+      });
+    }
+    this.currentTool = createTool("brush");
+    if (toolbarEl && layerPanelEl && propertiesBarEl) {
+      this.toolbarUI = new ToolbarUI(toolbarEl, layerPanelEl, propertiesBarEl, {
+        onToolChange: (tool) => this.setTool(tool),
+        onBrushSettingsChange: (settings) => {
+          Object.assign(this.brushSettings, settings);
+          if (this.brushCursor) this.brushCursor.updateBrushSettings(this.brushSettings);
+        },
+        onPresetChange: (preset) => this.applyBrushPreset(preset),
+        onShapeTypeChange: (shape) => {
+          this.shapeType = shape;
+        },
+        onSymmetryChange: (mode) => this.symmetryEngine.setMode(mode),
+        onSmoothingChange: (level) => this.stabilizer.setLevel(level),
+        onUndo: () => {
+          this.historyManager.undo();
+          this.canvasEngine.requestRender();
+          this.updateUI();
+        },
+        onRedo: () => {
+          this.historyManager.redo();
+          this.canvasEngine.requestRender();
+          this.updateUI();
+        },
+        onAddLayer: () => {
+          this.layerManager.addLayer();
+          this.updateUI();
+        },
+        onRemoveLayer: () => {
+          this.layerManager.removeLayer(this.layerManager.getActiveLayerId());
+          this.updateUI();
+        },
+        onDuplicateLayer: () => {
+          this.layerManager.duplicateLayer(this.layerManager.getActiveLayerId());
+          this.updateUI();
+        },
+        onMoveLayerUp: () => {
+          this.layerManager.moveLayer(this.layerManager.getActiveLayerId(), "up");
+          this.updateUI();
+        },
+        onMoveLayerDown: () => {
+          this.layerManager.moveLayer(this.layerManager.getActiveLayerId(), "down");
+          this.updateUI();
+        },
+        onMergeDown: () => {
+          this.layerManager.mergeDown(this.layerManager.getActiveLayerId());
+          this.updateUI();
+        },
+        onClearLayer: () => {
+          this.layerManager.clearLayer(this.layerManager.getActiveLayerId());
+          this.canvasEngine.requestRender();
+        },
+        onSelectLayer: (id) => {
+          this.layerManager.setActiveLayer(id);
+          this.updateUI();
+        },
+        onLayerVisibility: (id, visible) => {
+          this.layerManager.setLayerVisibility(id, visible);
+          this.canvasEngine.requestRender();
+          this.updateUI();
+        },
+        onLayerOpacity: (id, opacity) => {
+          this.layerManager.setLayerOpacity(id, opacity);
+          this.canvasEngine.requestRender();
+        },
+        onExportPNG: () => this.exportManager.exportPNG(),
+        onExportSVG: () => this.exportManager.downloadSVG(),
+        onResetView: () => {
+          this.transformManager.resetView(this.canvasWidth, this.canvasHeight);
+        },
+        onZoomIn: () => {
+          const cw = displayCanvas.width / 2;
+          const ch = displayCanvas.height / 2;
+          this.transformManager.zoom(-1, cw, ch);
+        },
+        onZoomOut: () => {
+          const cw = displayCanvas.width / 2;
+          const ch = displayCanvas.height / 2;
+          this.transformManager.zoom(1, cw, ch);
+        },
+        onTextureChange: (type) => {
+          this.brushSettings.textureType = type;
+          if (type === "none") {
+            this.brushSettings.textureStrength = 0;
+          } else if (this.brushSettings.textureStrength === 0) {
+            this.brushSettings.textureStrength = 0.5;
+          }
+        },
+        onTextureStrengthChange: (strength) => {
+          this.brushSettings.textureStrength = strength;
+        },
+        onCustomBrushEdit: () => {
+          this.customBrushEditor.open(
+            (data) => this.applyCustomBrush(data),
+            () => this.clearCustomBrush(),
+            this.currentCustomBrushData?.dataURL
+          );
+        },
+        onSavePreset: () => this.saveCurrentAsPreset(),
+        onLoadPreset: (id) => this.loadSavedPreset(id),
+        onDeletePreset: (id) => this.deleteSavedPreset(id)
+      }, this.brushSettings);
+      this.toolbarUI.updateSavedPresets(this.presetStorage.getAll());
+    }
+    this.layerManager.onChange(() => {
+      this.canvasEngine.requestRender();
+      this.updateUI();
+    });
+    this.historyManager.onChange(() => {
+      this.updateUI();
+      if (this.roomCode) {
+        this.storage.scheduleSave(this.roomCode, () => this.getState());
+      }
+    });
+    this.transformManager.onChange(() => this.updateUI());
+    this.setupCanvasEvents();
+    this.setupKeyboardShortcuts();
+    this.setupMobileGestures();
+    this.resizeCanvas();
+    window.addEventListener("resize", () => this.resizeCanvas());
+    this.brushCursor = new BrushCursor(this.canvasEngine, this.transformManager, displayCanvas);
+    this.brushCursor.updateBrushSettings(this.brushSettings);
+    this.updateUI();
+    this.transformManager.fitToScreen(this.canvasWidth, this.canvasHeight, displayCanvas.width, displayCanvas.height);
+    const pathMatch = window.location.pathname.match(/\/drawing\/room\/([^/]+)/);
+    this.roomCode = pathMatch ? pathMatch[1] : "";
+    if (this.roomCode) {
+      this.initPersistence();
+      const userId = container.getAttribute("data-user-id") || "";
+      const userName = container.getAttribute("data-user-name") || "";
+      const hostId = container.getAttribute("data-host-id") || "";
+      if (userId) {
+        this.realtimeSync = new RealtimeSync(
+          this.roomCode,
+          this.canvasEngine,
+          this.canvasWidth,
+          this.canvasHeight,
+          userId,
+          userName
+        );
+        const isHost = userId === hostId;
+        const userIdNum = parseInt(userId, 10);
+        this.relayManager = new RelayManager(
+          this.roomCode,
+          userIdNum,
+          userName,
+          isHost,
+          (enabled) => {
+            this.drawingEnabled = enabled;
+          }
+        );
+        const channel = this.realtimeSync.getChannel();
+        if (channel) {
+          this.relayManager.bindToChannel(channel);
+        }
+        this.chatPanel = new ChatPanel(this.roomCode, userIdNum, userName);
+        if (channel) {
+          this.chatPanel.bindToChannel(channel);
+        }
+        this.catchMindManager = new CatchMindManager(
+          this.roomCode,
+          userIdNum,
+          userName,
+          isHost,
+          (enabled) => {
+            this.drawingEnabled = enabled;
+          }
+        );
+        if (channel) {
+          this.catchMindManager.bindToChannel(channel);
+        }
+        this.catchMindManager.setChatPanel(this.chatPanel);
+        if (isHost) {
+          this.setupGameModeDropdown();
+        }
+      }
+    }
+  }
+  setTool(type) {
+    this.currentTool = createTool(type);
+    if (this.toolbarUI) this.toolbarUI.setActiveTool(type);
+    if (this.brushCursor) {
+      this.brushCursor.setEnabled(type === "brush" || type === "eraser");
+    }
+  }
+  applyBrushPreset(presetType) {
+    this.currentPreset = presetType;
+    const preset = getPreset(presetType);
+    this.brushSettings = applyPreset(this.brushSettings, preset);
+    this.brushEngine.setPreset(presetType);
+    if (this.brushCursor) this.brushCursor.updateBrushSettings(this.brushSettings);
+    if (this.toolbarUI) this.toolbarUI.setActivePreset(presetType);
+  }
+  getToolContext() {
+    return {
+      layerManager: this.layerManager,
+      canvasEngine: this.canvasEngine,
+      historyManager: this.historyManager,
+      brushEngine: this.brushEngine,
+      stabilizer: this.stabilizer,
+      symmetryEngine: this.symmetryEngine,
+      shapeDetector: this.shapeDetector,
+      transformManager: this.transformManager,
+      brushSettings: this.brushSettings,
+      primaryColor: this.primaryColor,
+      shapeType: this.shapeType,
+      onColorPicked: (color) => {
+        this.primaryColor = color;
+        if (this.colorPicker) this.colorPicker.setColor(color);
+      }
+    };
+  }
+  setupCanvasEvents() {
+    const canvas = this.displayCanvas;
+    let isPointerDown = false;
+    canvas.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+      isPointerDown = true;
+      if (this.spacePressed || e.button === 1) {
+        this.transformManager.startPan(e.clientX, e.clientY);
+        return;
+      }
+      if (!this.drawingEnabled) return;
+      const rect = canvas.getBoundingClientRect();
+      const screenX = e.clientX - rect.left;
+      const screenY = e.clientY - rect.top;
+      const canvasPos = this.transformManager.screenToCanvas(screenX, screenY);
+      const point = {
+        x: canvasPos.x,
+        y: canvasPos.y,
+        pressure: e.pressure || 0.5,
+        tiltX: e.tiltX || 0,
+        tiltY: e.tiltY || 0,
+        timestamp: e.timeStamp
+      };
+      if (this.brushCursor) this.brushCursor.setDrawing(true);
+      this.currentTool.onPointerDown(point, this.getToolContext());
+    });
+    canvas.addEventListener("pointermove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const screenX = e.clientX - rect.left;
+      const screenY = e.clientY - rect.top;
+      const canvasPos = this.transformManager.screenToCanvas(screenX, screenY);
+      if (this.realtimeSync) {
+        this.realtimeSync.updateLocalCursor(canvasPos.x, canvasPos.y);
+      }
+      if (!isPointerDown) return;
+      if (this.spacePressed || this.transformManager.getIsPanning()) {
+        this.transformManager.movePan(e.clientX, e.clientY);
+        return;
+      }
+      const point = {
+        x: canvasPos.x,
+        y: canvasPos.y,
+        pressure: e.pressure || 0.5,
+        tiltX: e.tiltX || 0,
+        tiltY: e.tiltY || 0,
+        timestamp: e.timeStamp
+      };
+      this.currentTool.onPointerMove(point, this.getToolContext());
+    });
+    canvas.addEventListener("pointerup", (e) => {
+      if (!isPointerDown) return;
+      isPointerDown = false;
+      if (this.transformManager.getIsPanning()) {
+        this.transformManager.endPan();
+        if (this.brushCursor) this.brushCursor.setDrawing(false);
+        return;
+      }
+      const rect = canvas.getBoundingClientRect();
+      const screenX = e.clientX - rect.left;
+      const screenY = e.clientY - rect.top;
+      const canvasPos = this.transformManager.screenToCanvas(screenX, screenY);
+      const point = {
+        x: canvasPos.x,
+        y: canvasPos.y,
+        pressure: e.pressure || 0.5,
+        tiltX: e.tiltX || 0,
+        tiltY: e.tiltY || 0,
+        timestamp: e.timeStamp
+      };
+      if (this.realtimeSync && this.currentTool.type === "brush") {
+        const strokePoints = this.brushEngine.getStrokePoints();
+        if (strokePoints.length > 0) {
+          this.realtimeSync.broadcastStroke(strokePoints, this.brushSettings, this.primaryColor, this.currentPreset);
+        }
+      }
+      this.currentTool.onPointerUp(point, this.getToolContext());
+      if (this.brushCursor) this.brushCursor.setDrawing(false);
+    });
+    canvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const screenX = e.clientX - rect.left;
+      const screenY = e.clientY - rect.top;
+      this.transformManager.zoom(e.deltaY, screenX, screenY);
+    }, { passive: false });
+    let lastTouches = [];
+    canvas.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        lastTouches = Array.from(e.touches);
+        this.transformManager.startPinch(
+          { x: e.touches[0].clientX, y: e.touches[0].clientY },
+          { x: e.touches[1].clientX, y: e.touches[1].clientY }
+        );
+      }
+    }, { passive: false });
+    canvas.addEventListener("touchmove", (e) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        this.transformManager.movePinch(
+          { x: e.touches[0].clientX, y: e.touches[0].clientY },
+          { x: e.touches[1].clientX, y: e.touches[1].clientY }
+        );
+      }
+    }, { passive: false });
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+  }
+  setupKeyboardShortcuts() {
+    document.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        this.spacePressed = true;
+        return;
+      }
+      if (e.ctrlKey || e.metaKey) {
+        if (e.code === "KeyZ" && !e.shiftKey) {
+          e.preventDefault();
+          this.historyManager.undo();
+          this.canvasEngine.requestRender();
+        } else if (e.code === "KeyZ" && e.shiftKey || e.code === "KeyY") {
+          e.preventDefault();
+          this.historyManager.redo();
+          this.canvasEngine.requestRender();
+        } else if (e.code === "Equal") {
+          e.preventDefault();
+          const cw = this.displayCanvas.width / 2;
+          const ch = this.displayCanvas.height / 2;
+          this.transformManager.zoom(-1, cw, ch);
+        } else if (e.code === "Minus") {
+          e.preventDefault();
+          const cw = this.displayCanvas.width / 2;
+          const ch = this.displayCanvas.height / 2;
+          this.transformManager.zoom(1, cw, ch);
+        } else if (e.code === "Digit0") {
+          e.preventDefault();
+          this.transformManager.fitToScreen(this.canvasWidth, this.canvasHeight, this.displayCanvas.width, this.displayCanvas.height);
+        }
+        return;
+      }
+      switch (e.code) {
+        case "KeyB":
+          this.setTool("brush");
+          break;
+        case "KeyE":
+          this.setTool("eraser");
+          break;
+        case "KeyS":
+          this.setTool("shape");
+          break;
+        case "KeyG":
+          this.setTool("fill");
+          break;
+        case "KeyI":
+          this.setTool("eyedropper");
+          break;
+        case "KeyM":
+          this.setTool("select");
+          break;
+        case "BracketLeft":
+          this.brushSettings.size = Math.max(1, this.brushSettings.size - 5);
+          this.updateUI();
+          break;
+        case "BracketRight":
+          this.brushSettings.size = Math.min(200, this.brushSettings.size + 5);
+          this.updateUI();
+          break;
+      }
+    });
+    document.addEventListener("keyup", (e) => {
+      if (e.code === "Space") {
+        this.spacePressed = false;
+      }
+    });
+  }
+  setupMobileGestures() {
+    const canvas = this.displayCanvas;
+    let touchStartCount = 0;
+    let touchStartTime = 0;
+    canvas.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 3) {
+        e.preventDefault();
+        touchStartCount = 3;
+        touchStartTime = Date.now();
+      }
+    }, { passive: false });
+    canvas.addEventListener("touchend", (e) => {
+      if (touchStartCount === 3 && Date.now() - touchStartTime < 400) {
+        this.historyManager.undo();
+        this.canvasEngine.requestRender();
+        this.updateUI();
+        touchStartCount = 0;
+      }
+    });
+  }
+  resizeCanvas() {
+    const container = this.displayCanvas.parentElement;
+    const rect = container.getBoundingClientRect();
+    this.canvasEngine.resizeDisplay(rect.width, rect.height);
+  }
+  updateUI() {
+    if (!this.toolbarUI) return;
+    const layers = this.layerManager.getLayers().map((l) => ({
+      id: l.id,
+      name: l.name,
+      visible: l.visible,
+      opacity: l.opacity,
+      locked: l.locked
+    }));
+    this.toolbarUI.updateLayerPanel(layers, this.layerManager.getActiveLayerId());
+    this.toolbarUI.updateHistoryButtons(this.historyManager.canUndo(), this.historyManager.canRedo());
+    this.toolbarUI.updateZoomLevel(this.transformManager.getScalePercent());
+  }
+  async initPersistence() {
+    try {
+      await this.storage.open();
+      const saved = await this.storage.loadState(this.roomCode);
+      if (saved) {
+        await this.restoreState(saved);
+      }
+      this.visibilityHandler = () => {
+        if (document.hidden && this.storage.isDirty()) {
+          this.storage.saveNow(this.roomCode, () => this.getState());
+        }
+      };
+      document.addEventListener("visibilitychange", this.visibilityHandler);
+      this.beforeUnloadHandler = (e) => {
+        if (this.storage.isDirty()) {
+          this.storage.saveNow(this.roomCode, () => this.getState());
+          e.preventDefault();
+          e.returnValue = "";
+        }
+      };
+      window.addEventListener("beforeunload", this.beforeUnloadHandler);
+      this.storage.onStatusChange((status) => {
+        const el = document.getElementById("drawing-save-status");
+        if (!el) return;
+        switch (status) {
+          case "saved":
+            el.textContent = "\u2713 \uC800\uC7A5\uB428";
+            el.className = "text-xs text-green-400 font-medium";
+            break;
+          case "saving":
+            el.textContent = "\u21BB \uC800\uC7A5 \uC911...";
+            el.className = "text-xs text-yellow-400 font-medium animate-pulse";
+            break;
+          case "dirty":
+            el.textContent = "\u25CF \uBCC0\uACBD\uB428";
+            el.className = "text-xs text-orange-400 font-medium";
+            break;
+        }
+      });
+    } catch (e) {
+      console.error("[DrawingApp] Persistence init failed:", e);
+    }
+  }
+  getState() {
+    const layers = this.layerManager.getLayers().map((layer) => {
+      const tempCanvas = document.createElement("canvas");
+      tempCanvas.width = this.canvasWidth;
+      tempCanvas.height = this.canvasHeight;
+      const ctx = tempCanvas.getContext("2d");
+      ctx.drawImage(layer.canvas, 0, 0);
+      const imageDataURL = tempCanvas.toDataURL("image/png");
+      return {
+        id: layer.id,
+        name: layer.name,
+        opacity: layer.opacity,
+        blendMode: layer.blendMode,
+        visible: layer.visible,
+        imageDataURL
+      };
+    });
+    return {
+      layers,
+      activeLayerId: this.layerManager.getActiveLayerId(),
+      viewTransform: this.transformManager.getTransform(),
+      brushSettings: { ...this.brushSettings },
+      primaryColor: this.primaryColor,
+      savedAt: Date.now()
+    };
+  }
+  async restoreState(data) {
+    if (!data.layers || data.layers.length === 0) return;
+    const existingLayers = this.layerManager.getLayers();
+    existingLayers.forEach((l) => {
+      if (existingLayers.length > 1) {
+        this.layerManager.removeLayer(l.id);
+      }
+    });
+    for (let i = 0; i < data.layers.length; i++) {
+      const layerData = data.layers[i];
+      const layer = i === 0 ? this.layerManager.getLayers()[0] : this.layerManager.addLayer(layerData.name);
+      if (!layer) continue;
+      this.layerManager.setLayerOpacity(layer.id, layerData.opacity);
+      this.layerManager.setLayerVisibility(layer.id, layerData.visible);
+      if (layerData.imageDataURL) {
+        await new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => {
+            const ctx = layer.canvas.getContext("2d");
+            ctx.clearRect(0, 0, this.canvasWidth, this.canvasHeight);
+            ctx.drawImage(img, 0, 0);
+            resolve();
+          };
+          img.onerror = () => resolve();
+          img.src = layerData.imageDataURL;
+        });
+      }
+    }
+    if (data.activeLayerId) {
+      this.layerManager.setActiveLayer(data.activeLayerId);
+    }
+    if (data.brushSettings) {
+      Object.assign(this.brushSettings, data.brushSettings);
+    }
+    if (data.primaryColor) {
+      this.primaryColor = data.primaryColor;
+      if (this.colorPicker) this.colorPicker.setColor(data.primaryColor);
+    }
+    this.canvasEngine.requestRender();
+    this.updateUI();
+  }
+  async applyCustomBrush(data) {
+    this.currentCustomBrushData = data;
+    this.brushSettings.customBrushImage = data.dataURL;
+    await this.brushEngine.setCustomBrush(data.dataURL);
+    if (this.toolbarUI) this.toolbarUI.setCustomBrushActive(true);
+  }
+  async clearCustomBrush() {
+    this.currentCustomBrushData = null;
+    this.brushSettings.customBrushImage = null;
+    await this.brushEngine.setCustomBrush(null);
+    if (this.toolbarUI) this.toolbarUI.setCustomBrushActive(false);
+  }
+  saveCurrentAsPreset() {
+    const name = prompt("\uD504\uB9AC\uC14B \uC774\uB984:");
+    if (!name || !name.trim()) return;
+    this.presetStorage.save(
+      name.trim(),
+      this.brushSettings,
+      this.primaryColor,
+      this.currentPreset,
+      this.currentCustomBrushData
+    );
+    if (this.toolbarUI) {
+      this.toolbarUI.updateSavedPresets(this.presetStorage.getAll());
+    }
+  }
+  async loadSavedPreset(id) {
+    const preset = this.presetStorage.getById(id);
+    if (!preset) return;
+    this.currentPreset = preset.presetType;
+    this.brushEngine.setPreset(preset.presetType);
+    this.brushSettings = { ...preset.settings };
+    this.primaryColor = preset.color;
+    if (this.colorPicker) this.colorPicker.setColor(preset.color);
+    if (preset.customBrushData) {
+      await this.applyCustomBrush(preset.customBrushData);
+    } else {
+      await this.clearCustomBrush();
+    }
+    if (this.brushCursor) this.brushCursor.updateBrushSettings(this.brushSettings);
+    if (this.toolbarUI) {
+      this.toolbarUI.setActivePreset(preset.presetType);
+      this.toolbarUI.updateBrushSettings(this.brushSettings);
+    }
+  }
+  deleteSavedPreset(id) {
+    this.presetStorage.delete(id);
+    if (this.toolbarUI) {
+      this.toolbarUI.updateSavedPresets(this.presetStorage.getAll());
+    }
+  }
+  setupGameModeDropdown() {
+    const startBtn = document.getElementById("relay-start-btn");
+    const stopBtn = document.getElementById("relay-stop-btn");
+    if (!startBtn) return;
+    const newBtn = startBtn.cloneNode(true);
+    startBtn.parentNode?.replaceChild(newBtn, startBtn);
+    newBtn.id = "relay-start-btn";
+    newBtn.classList.remove("hidden");
+    newBtn.classList.add("flex");
+    newBtn.addEventListener("click", () => {
+      this.showGameModeDropdown(newBtn);
+    });
+    if (stopBtn) {
+      const newStopBtn = stopBtn.cloneNode(true);
+      stopBtn.parentNode?.replaceChild(newStopBtn, stopBtn);
+      newStopBtn.id = "relay-stop-btn";
+      newStopBtn.addEventListener("click", () => {
+        if (this.catchMindManager?.isActive()) {
+          this.catchMindManager.stopGame();
+        } else {
+          this.relayManager?.stopRelay();
+        }
+      });
+    }
+  }
+  showGameModeDropdown(anchorEl) {
+    const existingDropdown = document.getElementById("game-mode-dropdown");
+    if (existingDropdown) {
+      existingDropdown.remove();
+      return;
+    }
+    const dropdown = document.createElement("div");
+    dropdown.id = "game-mode-dropdown";
+    dropdown.className = "absolute top-12 right-0 bg-gray-800 border border-gray-700 rounded-lg p-4 shadow-xl z-50";
+    dropdown.style.minWidth = "240px";
+    dropdown.innerHTML = `
+      <div class="text-white text-sm font-bold mb-3">\uAC8C\uC784 \uBAA8\uB4DC \uC120\uD0DD</div>
+      <div class="mb-3">
+        <select id="game-mode-select" class="w-full bg-gray-700 text-white text-sm rounded px-2 py-1.5 border border-gray-600">
+          <option value="relay">\u{1F3A8} \uB9B4\uB808\uC774 \uADF8\uB9AC\uAE30</option>
+          <option value="catchmind">\u{1F9E0} \uCE90\uCE58\uB9C8\uC778\uB4DC</option>
+        </select>
+      </div>
+
+      <!-- Relay settings -->
+      <div id="relay-settings" class="">
+        <div class="mb-3">
+          <label class="text-gray-400 text-xs block mb-1">\uD134 \uC2DC\uAC04</label>
+          <select id="game-turn-duration" class="w-full bg-gray-700 text-white text-sm rounded px-2 py-1.5 border border-gray-600">
+            <option value="15">15\uCD08</option>
+            <option value="30" selected>30\uCD08</option>
+            <option value="60">60\uCD08</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="text-gray-400 text-xs block mb-1">\uB77C\uC6B4\uB4DC \uC218</label>
+          <select id="game-max-rounds" class="w-full bg-gray-700 text-white text-sm rounded px-2 py-1.5 border border-gray-600">
+            <option value="1">1 \uB77C\uC6B4\uB4DC</option>
+            <option value="2">2 \uB77C\uC6B4\uB4DC</option>
+            <option value="3" selected>3 \uB77C\uC6B4\uB4DC</option>
+            <option value="4">4 \uB77C\uC6B4\uB4DC</option>
+            <option value="5">5 \uB77C\uC6B4\uB4DC</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Catch Mind settings -->
+      <div id="catchmind-settings" class="hidden">
+        <div class="mb-3">
+          <label class="text-gray-400 text-xs block mb-1">\uC81C\uD55C \uC2DC\uAC04</label>
+          <select id="catchmind-duration" class="w-full bg-gray-700 text-white text-sm rounded px-2 py-1.5 border border-gray-600">
+            <option value="60">60\uCD08</option>
+            <option value="90" selected>90\uCD08</option>
+            <option value="120">120\uCD08</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="text-gray-400 text-xs block mb-1">\uB77C\uC6B4\uB4DC \uC218</label>
+          <select id="catchmind-rounds" class="w-full bg-gray-700 text-white text-sm rounded px-2 py-1.5 border border-gray-600">
+            ${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}" ${i + 1 === 3 ? "selected" : ""}>${i + 1} \uB77C\uC6B4\uB4DC</option>`).join("")}
+          </select>
+        </div>
+      </div>
+
+      <button id="game-start-btn" class="w-full bg-purple-600 hover:bg-purple-700 text-white text-sm font-bold rounded-lg py-2 transition-colors">
+        \uC2DC\uC791\uD558\uAE30
+      </button>
+    `;
+    anchorEl.parentElement.style.position = "relative";
+    anchorEl.parentElement.appendChild(dropdown);
+    const modeSelect = document.getElementById("game-mode-select");
+    const relaySettings = document.getElementById("relay-settings");
+    const catchmindSettings = document.getElementById("catchmind-settings");
+    modeSelect.addEventListener("change", () => {
+      const mode = modeSelect.value;
+      relaySettings.classList.toggle("hidden", mode !== "relay");
+      catchmindSettings.classList.toggle("hidden", mode !== "catchmind");
+    });
+    document.getElementById("game-start-btn")?.addEventListener("click", () => {
+      const mode = modeSelect.value;
+      dropdown.remove();
+      if (mode === "relay") {
+        const duration = parseInt(document.getElementById("game-turn-duration").value, 10);
+        const rounds = parseInt(document.getElementById("game-max-rounds").value, 10);
+        this.relayManager?.startRelay({ turnDuration: duration, maxRounds: rounds });
+      } else {
+        const duration = parseInt(document.getElementById("catchmind-duration").value, 10);
+        const rounds = parseInt(document.getElementById("catchmind-rounds").value, 10);
+        this.catchMindManager?.startGame(duration, rounds);
+      }
+    });
+    const closeHandler = (e) => {
+      if (!dropdown.contains(e.target) && e.target !== anchorEl) {
+        dropdown.remove();
+        document.removeEventListener("click", closeHandler);
+      }
+    };
+    setTimeout(() => document.addEventListener("click", closeHandler), 0);
+  }
+  async saveToCloud() {
+    if (!this.roomCode) return false;
+    const statusEl = document.getElementById("drawing-save-status");
+    if (statusEl) {
+      statusEl.textContent = "\u2601 \uC5C5\uB85C\uB4DC \uC911...";
+      statusEl.className = "text-xs text-blue-400 font-medium animate-pulse";
+    }
+    try {
+      const compositeCanvas = document.createElement("canvas");
+      compositeCanvas.width = this.canvasWidth;
+      compositeCanvas.height = this.canvasHeight;
+      const ctx = compositeCanvas.getContext("2d");
+      const layers = this.layerManager.getLayers();
+      for (const layer of layers) {
+        if (!layer.visible) continue;
+        ctx.globalAlpha = layer.opacity;
+        ctx.globalCompositeOperation = layer.blendMode;
+        ctx.drawImage(layer.canvas, 0, 0);
+      }
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "source-over";
+      const blob = await new Promise((resolve) => {
+        compositeCanvas.toBlob((b) => resolve(b), "image/png");
+      });
+      const layersMeta = layers.map((l) => ({
+        id: l.id,
+        name: l.name,
+        opacity: l.opacity,
+        blendMode: l.blendMode,
+        visible: l.visible
+      }));
+      const formData = new FormData();
+      formData.append("canvas_image", blob, "canvas.png");
+      formData.append("layers_json", JSON.stringify(layersMeta));
+      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+      const response = await fetch(`/drawing/room/${this.roomCode}/save`, {
+        method: "POST",
+        headers: { "X-CSRF-Token": csrfToken },
+        body: formData
+      });
+      const result = await response.json();
+      if (result.success) {
+        if (statusEl) {
+          statusEl.textContent = "\u2601 \uD074\uB77C\uC6B0\uB4DC \uC800\uC7A5\uB428";
+          statusEl.className = "text-xs text-green-400 font-medium";
+        }
+        return true;
+      } else {
+        throw new Error(result.error || "Save failed");
+      }
+    } catch (e) {
+      console.error("[DrawingApp] Cloud save failed:", e);
+      if (statusEl) {
+        statusEl.textContent = "\u2601 \uC800\uC7A5 \uC2E4\uD328";
+        statusEl.className = "text-xs text-red-400 font-medium";
+      }
+      return false;
+    }
+  }
+  async loadFromCloud() {
+    if (!this.roomCode) return false;
+    const statusEl = document.getElementById("drawing-save-status");
+    if (statusEl) {
+      statusEl.textContent = "\u2601 \uBD88\uB7EC\uC624\uB294 \uC911...";
+      statusEl.className = "text-xs text-blue-400 font-medium animate-pulse";
+    }
+    try {
+      const response = await fetch(`/drawing/room/${this.roomCode}/load`);
+      if (!response.ok) {
+        if (response.status === 404) {
+          if (statusEl) {
+            statusEl.textContent = "\uC800\uC7A5\uB41C \uB370\uC774\uD130 \uC5C6\uC74C";
+            statusEl.className = "text-xs text-gray-400 font-medium";
+          }
+          return false;
+        }
+        throw new Error("Load failed");
+      }
+      const data = await response.json();
+      if (!data.canvas_url) return false;
+      await new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+          const activeLayer = this.layerManager.getActiveLayer();
+          if (activeLayer) {
+            const ctx = activeLayer.canvas.getContext("2d");
+            ctx.clearRect(0, 0, this.canvasWidth, this.canvasHeight);
+            ctx.drawImage(img, 0, 0);
+          }
+          this.canvasEngine.requestRender();
+          resolve();
+        };
+        img.onerror = () => resolve();
+        img.src = data.canvas_url;
+      });
+      if (statusEl) {
+        statusEl.textContent = "\u2601 \uBD88\uB7EC\uC634";
+        statusEl.className = "text-xs text-green-400 font-medium";
+      }
+      return true;
+    } catch (e) {
+      console.error("[DrawingApp] Cloud load failed:", e);
+      if (statusEl) {
+        statusEl.textContent = "\uBD88\uB7EC\uC624\uAE30 \uC2E4\uD328";
+        statusEl.className = "text-xs text-red-400 font-medium";
+      }
+      return false;
+    }
+  }
+  destroy() {
+    if (this.visibilityHandler) {
+      document.removeEventListener("visibilitychange", this.visibilityHandler);
+    }
+    if (this.beforeUnloadHandler) {
+      window.removeEventListener("beforeunload", this.beforeUnloadHandler);
+    }
+    if (this.roomCode && this.storage.isDirty()) {
+      this.storage.saveNow(this.roomCode, () => this.getState());
+    }
+    if (this.catchMindManager) {
+      this.catchMindManager.destroy();
+    }
+    if (this.chatPanel) {
+      this.chatPanel.destroy();
+    }
+    if (this.relayManager) {
+      this.relayManager.destroy();
+    }
+    if (this.realtimeSync) {
+      this.realtimeSync.destroy();
+    }
+    if (this.brushCursor) {
+      this.brushCursor.destroy();
+    }
+    this.storage.destroy();
+    this.canvasEngine.destroy();
+  }
+};
+function initDrawingApp() {
+  const container = document.getElementById("drawing-app-container");
+  if (!container) return;
+  if (window.__drawingApp) {
+    window.__drawingApp.destroy();
+    window.__drawingApp = null;
+  }
+  const app = new DrawingApp();
+  app.init(container);
+  window.__drawingApp = app;
+}
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initDrawingApp);
+} else {
+  initDrawingApp();
+}
+document.addEventListener("turbo:load", initDrawingApp);
+
+// app/javascript/app_transitions.ts
+var initialized = false;
+function initTransitions() {
+  if (initialized) return;
+  initialized = true;
+  const style = document.createElement("style");
+  style.textContent = `
+    @keyframes appFadeIn {
+      from { opacity: 0; transform: translateY(3px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    #app-content.app-entering {
+      animation: appFadeIn 150ms ease-out forwards;
+    }
+  `;
+  document.head.appendChild(style);
+  document.addEventListener("turbo:load", () => {
+    const content = document.getElementById("app-content");
+    if (!content) return;
+    content.classList.add("app-entering");
+    setTimeout(() => content.classList.remove("app-entering"), 160);
+    updateActiveTab();
+  });
+}
+function updateActiveTab() {
+  const tabs = document.querySelectorAll(".bottom-tab-item");
+  if (!tabs.length) return;
+  const currentPath = window.location.pathname;
+  tabs.forEach((tab) => {
+    const href = tab.getAttribute("href") || "";
+    const isActive = currentPath === href || href !== "/main" && href !== "/" && currentPath.startsWith(href);
+    tab.classList.toggle("active", isActive);
+  });
+}
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initTransitions);
+} else {
+  initTransitions();
+}
 
 // app/javascript/controllers/modal_controller.ts
 var modal_controller_default = class extends Controller {

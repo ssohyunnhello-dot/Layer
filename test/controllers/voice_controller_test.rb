@@ -143,4 +143,59 @@ class VoiceControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :gone
   end
+
+  test "should relay signal to a friend" do
+    post login_path, params: { email: @caller.email, password: "password123" }
+
+    post voice_signal_path, params: {
+      target_user_id: @callee.id,
+      signal_type: "offer",
+      data: { type: "offer", sdp: "..." }
+    }, as: :json
+
+    assert_response :success
+    assert JSON.parse(response.body)["success"]
+  end
+
+  test "should not relay signal to a non-friend" do
+    stranger = User.find_or_create_by!(email: "stranger@test.com") do |u|
+      u.name = "Stranger"
+      u.password = "password123"
+      u.nickname = "stranger"
+    end
+
+    post login_path, params: { email: @caller.email, password: "password123" }
+
+    post voice_signal_path, params: {
+      target_user_id: stranger.id,
+      signal_type: "offer",
+      data: { type: "offer", sdp: "..." }
+    }, as: :json
+
+    assert_response :forbidden
+  end
+
+  test "should reject unknown signal type" do
+    post login_path, params: { email: @caller.email, password: "password123" }
+
+    post voice_signal_path, params: {
+      target_user_id: @callee.id,
+      signal_type: "evil-event",
+      data: {}
+    }, as: :json
+
+    assert_response :bad_request
+  end
+
+  test "should not relay signal to a nonexistent user" do
+    post login_path, params: { email: @caller.email, password: "password123" }
+
+    post voice_signal_path, params: {
+      target_user_id: 999_999,
+      signal_type: "offer",
+      data: {}
+    }, as: :json
+
+    assert_response :forbidden
+  end
 end

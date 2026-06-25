@@ -1,0 +1,1121 @@
+<div class="flex h-[calc(100vh-56px)] bg-gray-900">
+  <!-- 왼쪽 메뉴 -->
+  <div class="w-56 bg-gray-800 border-r border-gray-700 flex flex-col">
+    <div class="p-4 border-b border-gray-700">
+      <a href="<%= server_path(@server) %>" class="flex items-center gap-2 text-gray-400 hover:text-white transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+        </svg>
+        <span><%= @server.name %></span>
+      </a>
+    </div>
+
+    <nav class="flex-1 p-2 space-y-1 overflow-y-auto">
+      <p class="px-3 py-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">서버 설정</p>
+      <button onclick="showTab('overview')" class="tab-btn active w-full flex items-center gap-3 px-3 py-2 text-gray-300 hover:bg-gray-700 rounded-md transition-colors" data-tab="overview">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        개요
+      </button>
+      <button onclick="showTab('roles')" class="tab-btn w-full flex items-center gap-3 px-3 py-2 text-gray-300 hover:bg-gray-700 rounded-md transition-colors" data-tab="roles">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+        </svg>
+        역할
+      </button>
+      <button onclick="showTab('channels')" class="tab-btn w-full flex items-center gap-3 px-3 py-2 text-gray-300 hover:bg-gray-700 rounded-md transition-colors" data-tab="channels">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"/>
+        </svg>
+        채널
+      </button>
+      <button onclick="showTab('members')" class="tab-btn w-full flex items-center gap-3 px-3 py-2 text-gray-300 hover:bg-gray-700 rounded-md transition-colors" data-tab="members">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z"/>
+        </svg>
+        멤버
+      </button>
+      <button onclick="showTab('invites')" class="tab-btn w-full flex items-center gap-3 px-3 py-2 text-gray-300 hover:bg-gray-700 rounded-md transition-colors" data-tab="invites">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+        </svg>
+        초대
+      </button>
+
+      <% if @is_owner %>
+        <div class="pt-4 mt-4 border-t border-gray-700">
+          <p class="px-3 py-2 text-xs font-semibold text-red-400 uppercase tracking-wider">위험 구역</p>
+          <button onclick="showTab('danger')" class="tab-btn w-full flex items-center gap-3 px-3 py-2 text-red-400 hover:bg-red-900/20 rounded-md transition-colors" data-tab="danger">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+            </svg>
+            서버 삭제
+          </button>
+        </div>
+      <% end %>
+    </nav>
+  </div>
+
+  <!-- 메인 콘텐츠 -->
+  <div class="flex-1 overflow-y-auto">
+    <!-- 개요 탭 -->
+    <div id="tab-overview" class="tab-content p-8">
+      <h2 class="text-2xl font-bold text-white mb-6">서버 개요</h2>
+
+      <div class="bg-gray-800 rounded-lg p-6 max-w-2xl">
+        <div class="space-y-6">
+          <div>
+            <label class="block text-sm font-medium text-gray-300 mb-2">서버 이름</label>
+            <input type="text" id="serverName" value="<%= @server.name %>" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-emerald-500">
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-300 mb-2">서버 설명</label>
+            <textarea id="serverDescription" rows="3" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-emerald-500 resize-none"><%= @server.description %></textarea>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-300 mb-2">아이콘 URL</label>
+            <input type="text" id="serverIcon" value="<%= @server.icon_url %>" placeholder="https://example.com/icon.png" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-emerald-500">
+          </div>
+
+          <div class="flex items-center justify-between">
+            <div>
+              <label class="block text-sm font-medium text-gray-300">공개 서버</label>
+              <p class="text-sm text-gray-500">누구나 서버를 검색하고 참가할 수 있습니다</p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="serverPublic" <%= @server.public ? 'checked' : '' %> class="sr-only peer">
+              <div class="w-11 h-6 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+            </label>
+          </div>
+
+          <div class="pt-4 border-t border-gray-700">
+            <button onclick="saveServerSettings()" class="px-6 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors">
+              변경사항 저장
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 역할 탭 -->
+    <div id="tab-roles" class="tab-content hidden p-8">
+      <div class="flex items-center justify-between mb-6">
+        <h2 class="text-2xl font-bold text-white">역할 관리</h2>
+        <button onclick="showCreateRoleModal()" class="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+          </svg>
+          역할 생성
+        </button>
+      </div>
+
+      <div class="space-y-2">
+        <% @roles.each do |role| %>
+          <div class="flex items-center justify-between p-4 bg-gray-800 rounded-lg hover:bg-gray-750 transition-colors">
+            <div class="flex items-center gap-3">
+              <div class="w-4 h-4 rounded-full" style="background-color: <%= role.color || '#99AAB5' %>"></div>
+              <span class="text-white font-medium"><%= role.name %></span>
+              <span class="text-gray-500 text-sm">(<%= role.server_members.count %>명)</span>
+              <% if role.name == '@everyone' %>
+                <span class="px-2 py-0.5 bg-gray-700 text-gray-400 text-xs rounded">기본</span>
+              <% end %>
+            </div>
+            <% unless role.name == '@everyone' %>
+              <div class="flex items-center gap-2">
+                <button onclick="showEditRoleModal(<%= role.id %>)" class="p-2 text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg transition-colors">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                  </svg>
+                </button>
+                <button onclick="deleteRole(<%= role.id %>)" class="p-2 text-gray-400 hover:text-red-400 hover:bg-gray-700 rounded-lg transition-colors">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                  </svg>
+                </button>
+              </div>
+            <% end %>
+          </div>
+        <% end %>
+      </div>
+    </div>
+
+    <!-- 채널 탭 -->
+    <div id="tab-channels" class="tab-content hidden p-8">
+      <div class="flex items-center justify-between mb-6">
+        <h2 class="text-2xl font-bold text-white">채널 관리</h2>
+        <div class="flex gap-2">
+          <button onclick="showCreateCategoryModal()" class="flex items-center gap-2 px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition-colors">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+            </svg>
+            카테고리 생성
+          </button>
+          <button onclick="showCreateChannelModal()" class="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+            </svg>
+            채널 생성
+          </button>
+        </div>
+      </div>
+
+      <div class="space-y-4">
+        <% @categories.each do |category| %>
+          <div class="bg-gray-800 rounded-lg overflow-hidden">
+            <div class="flex items-center justify-between p-4 border-b border-gray-700">
+              <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                </svg>
+                <span class="text-gray-300 font-medium uppercase text-sm"><%= category.name %></span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="showEditCategoryModal(<%= category.id %>, '<%= j category.name %>')" class="p-1.5 text-gray-400 hover:text-white hover:bg-gray-700 rounded transition-colors">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                  </svg>
+                </button>
+                <button onclick="deleteCategory(<%= category.id %>)" class="p-1.5 text-gray-400 hover:text-red-400 hover:bg-gray-700 rounded transition-colors">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="p-2 space-y-1">
+              <% category.server_channels.each do |channel| %>
+                <div class="flex items-center justify-between p-3 hover:bg-gray-700 rounded-lg transition-colors">
+                  <div class="flex items-center gap-2">
+                    <% if channel.channel_type == 'voice' %>
+                      <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                      </svg>
+                    <% else %>
+                      <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"/>
+                      </svg>
+                    <% end %>
+                    <span class="text-gray-300"><%= channel.name %></span>
+                    <% if channel.nsfw %>
+                      <span class="px-1.5 py-0.5 bg-red-900/50 text-red-400 text-xs rounded">NSFW</span>
+                    <% end %>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button onclick="showEditChannelModal(<%= channel.id %>)" class="p-1.5 text-gray-400 hover:text-white hover:bg-gray-600 rounded transition-colors">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                      </svg>
+                    </button>
+                    <button onclick="deleteChannel(<%= channel.id %>)" class="p-1.5 text-gray-400 hover:text-red-400 hover:bg-gray-600 rounded transition-colors">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              <% end %>
+              <% if category.server_channels.empty? %>
+                <p class="text-gray-500 text-sm text-center py-4">채널이 없습니다</p>
+              <% end %>
+            </div>
+          </div>
+        <% end %>
+
+        <!-- 카테고리 없는 채널 -->
+        <% uncategorized = @channels.where(category_id: nil) %>
+        <% if uncategorized.any? %>
+          <div class="bg-gray-800 rounded-lg overflow-hidden">
+            <div class="p-4 border-b border-gray-700">
+              <span class="text-gray-300 font-medium uppercase text-sm">분류되지 않은 채널</span>
+            </div>
+            <div class="p-2 space-y-1">
+              <% uncategorized.each do |channel| %>
+                <div class="flex items-center justify-between p-3 hover:bg-gray-700 rounded-lg transition-colors">
+                  <div class="flex items-center gap-2">
+                    <% if channel.channel_type == 'voice' %>
+                      <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                      </svg>
+                    <% else %>
+                      <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"/>
+                      </svg>
+                    <% end %>
+                    <span class="text-gray-300"><%= channel.name %></span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button onclick="showEditChannelModal(<%= channel.id %>)" class="p-1.5 text-gray-400 hover:text-white hover:bg-gray-600 rounded transition-colors">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                      </svg>
+                    </button>
+                    <button onclick="deleteChannel(<%= channel.id %>)" class="p-1.5 text-gray-400 hover:text-red-400 hover:bg-gray-600 rounded transition-colors">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              <% end %>
+            </div>
+          </div>
+        <% end %>
+      </div>
+    </div>
+
+    <!-- 멤버 탭 -->
+    <div id="tab-members" class="tab-content hidden p-8">
+      <div class="flex items-center justify-between mb-6">
+        <h2 class="text-2xl font-bold text-white">멤버 관리</h2>
+        <div class="relative">
+          <input type="text" id="memberSearch" placeholder="멤버 검색..." class="pl-10 pr-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-emerald-500" oninput="filterMembers(this.value)">
+          <svg class="w-5 h-5 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="bg-gray-800 rounded-lg overflow-hidden">
+        <table class="w-full">
+          <thead class="bg-gray-900">
+            <tr>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">멤버</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">역할</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">참가일</th>
+              <th class="px-6 py-3 text-right text-xs font-medium text-gray-400 uppercase tracking-wider">작업</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-700" id="membersTableBody">
+            <% @members.each do |member| %>
+              <tr class="member-row hover:bg-gray-750" data-name="<%= member.user.username.downcase %> <%= member.nickname&.downcase %>">
+                <td class="px-6 py-4 whitespace-nowrap">
+                  <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center text-white font-bold">
+                      <%= member.user.username[0].upcase %>
+                    </div>
+                    <div>
+                      <p class="text-white font-medium">
+                        <%= member.nickname || member.user.nickname || member.user.username %>
+                        <% if member.server.owner_id == member.user_id %>
+                          <span class="ml-1 text-yellow-500">
+                            <svg class="w-4 h-4 inline" fill="currentColor" viewBox="0 0 20 20">
+                              <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+                            </svg>
+                          </span>
+                        <% end %>
+                      </p>
+                      <p class="text-gray-500 text-sm">@<%= member.user.username %></p>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-6 py-4">
+                  <div class="flex flex-wrap gap-1">
+                    <% member.roles.each do |role| %>
+                      <span class="px-2 py-0.5 rounded text-xs font-medium" style="background-color: <%= role.color || '#99AAB5' %>20; color: <%= role.color || '#99AAB5' %>">
+                        <%= role.name %>
+                      </span>
+                    <% end %>
+                  </div>
+                </td>
+                <td class="px-6 py-4 text-gray-400 text-sm">
+                  <%= member.joined_at&.strftime("%Y-%m-%d") || member.created_at.strftime("%Y-%m-%d") %>
+                </td>
+                <td class="px-6 py-4 text-right">
+                  <% unless member.server.owner_id == member.user_id %>
+                    <div class="flex items-center justify-end gap-2">
+                      <button onclick="showMemberRolesModal(<%= member.id %>)" class="p-2 text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg transition-colors" title="역할 관리">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                        </svg>
+                      </button>
+                      <% if @can_manage %>
+                        <button onclick="kickMember(<%= member.id %>, '<%= j member.user.username %>')" class="p-2 text-gray-400 hover:text-red-400 hover:bg-gray-700 rounded-lg transition-colors" title="추방">
+                          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7a4 4 0 11-8 0 4 4 0 018 0zM9 14a6 6 0 00-6 6v1h12v-1a6 6 0 00-6-6zM21 12h-6"/>
+                          </svg>
+                        </button>
+                      <% end %>
+                    </div>
+                  <% end %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 초대 탭 -->
+    <div id="tab-invites" class="tab-content hidden p-8">
+      <div class="flex items-center justify-between mb-6">
+        <h2 class="text-2xl font-bold text-white">초대 관리</h2>
+        <button onclick="createInvite()" class="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+          </svg>
+          초대 링크 생성
+        </button>
+      </div>
+
+      <!-- 기본 초대 코드 -->
+      <div class="bg-gray-800 rounded-lg p-6 mb-6">
+        <h3 class="text-white font-semibold mb-4">기본 초대 코드</h3>
+        <div class="flex items-center gap-4">
+          <input type="text" readonly value="<%= @server.invite_code %>" class="flex-1 px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white">
+          <button onclick="copyInviteCode('<%= @server.invite_code %>')" class="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition-colors">
+            복사
+          </button>
+          <button onclick="regenerateInviteCode()" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors">
+            재생성
+          </button>
+        </div>
+      </div>
+
+      <!-- 초대 목록 -->
+      <div class="bg-gray-800 rounded-lg overflow-hidden">
+        <table class="w-full">
+          <thead class="bg-gray-900">
+            <tr>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">초대 코드</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">생성자</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">사용</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">만료</th>
+              <th class="px-6 py-3 text-right text-xs font-medium text-gray-400 uppercase tracking-wider">작업</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-700">
+            <% @invites.each do |invite| %>
+              <tr class="hover:bg-gray-750">
+                <td class="px-6 py-4">
+                  <code class="px-2 py-1 bg-gray-700 rounded text-emerald-400"><%= invite.code %></code>
+                </td>
+                <td class="px-6 py-4 text-gray-300">
+                  <%= invite.inviter&.username || '알 수 없음' %>
+                </td>
+                <td class="px-6 py-4 text-gray-300">
+                  <%= invite.uses %><%= invite.max_uses ? " / #{invite.max_uses}" : '' %>
+                </td>
+                <td class="px-6 py-4 text-gray-300">
+                  <%= invite.expires_at ? invite.expires_at.strftime("%Y-%m-%d %H:%M") : '무제한' %>
+                </td>
+                <td class="px-6 py-4 text-right">
+                  <button onclick="copyInviteCode('<%= invite.code %>')" class="p-2 text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/>
+                    </svg>
+                  </button>
+                </td>
+              </tr>
+            <% end %>
+            <% if @invites.empty? %>
+              <tr>
+                <td colspan="5" class="px-6 py-8 text-center text-gray-500">
+                  활성화된 초대가 없습니다
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 위험 구역 탭 -->
+    <% if @is_owner %>
+      <div id="tab-danger" class="tab-content hidden p-8">
+        <h2 class="text-2xl font-bold text-red-400 mb-6">위험 구역</h2>
+
+        <div class="bg-red-900/20 border border-red-800 rounded-lg p-6">
+          <h3 class="text-red-400 font-semibold mb-2">서버 삭제</h3>
+          <p class="text-gray-400 mb-4">이 작업은 되돌릴 수 없습니다. 모든 채널, 메시지, 멤버 데이터가 영구적으로 삭제됩니다.</p>
+          <button onclick="deleteServer()" class="px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors">
+            서버 삭제
+          </button>
+        </div>
+      </div>
+    <% end %>
+  </div>
+</div>
+
+<!-- 모달 컨테이너 -->
+<div id="modalContainer" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
+  <div id="modalContent" class="bg-gray-800 rounded-lg shadow-xl max-w-md w-full mx-4">
+    <!-- 모달 내용이 여기에 동적으로 삽입됩니다 -->
+  </div>
+</div>
+
+<script>
+  const serverId = <%= @server.id %>;
+  const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+  const roles = <%= raw @roles.to_json(only: [:id, :name, :color, :permissions, :position]) %>;
+  const categories = <%= raw @categories.to_json(only: [:id, :name, :position]) %>;
+
+  // 탭 전환
+  function showTab(tabName) {
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+    document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active', 'bg-gray-700', 'text-white'));
+
+    document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+    document.querySelector(`[data-tab="${tabName}"]`).classList.add('active', 'bg-gray-700', 'text-white');
+  }
+
+  // 모달 열기/닫기
+  function showModal(content) {
+    document.getElementById('modalContent').innerHTML = content;
+    document.getElementById('modalContainer').classList.remove('hidden');
+    document.getElementById('modalContainer').classList.add('flex');
+  }
+
+  function closeModal() {
+    document.getElementById('modalContainer').classList.add('hidden');
+    document.getElementById('modalContainer').classList.remove('flex');
+  }
+
+  // 모달 외부 클릭 시 닫기
+  document.getElementById('modalContainer').addEventListener('click', function(e) {
+    if (e.target === this) closeModal();
+  });
+
+  // 서버 설정 저장
+  async function saveServerSettings() {
+    const data = {
+      server: {
+        name: document.getElementById('serverName').value,
+        description: document.getElementById('serverDescription').value,
+        icon_url: document.getElementById('serverIcon').value,
+        public: document.getElementById('serverPublic').checked
+      }
+    };
+
+    try {
+      const response = await fetch(`/servers/${serverId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken
+        },
+        body: JSON.stringify(data)
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        showToast('서버 설정이 저장되었습니다', 'success');
+      } else {
+        showToast(result.errors?.join(', ') || '저장 실패', 'error');
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  // 역할 생성 모달
+  function showCreateRoleModal() {
+    showModal(`
+      <div class="p-6">
+        <h3 class="text-xl font-bold text-white mb-4">역할 생성</h3>
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-300 mb-2">역할 이름</label>
+            <input type="text" id="newRoleName" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-emerald-500" placeholder="새 역할">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-300 mb-2">색상</label>
+            <input type="color" id="newRoleColor" value="#99AAB5" class="w-full h-10 rounded-lg cursor-pointer">
+          </div>
+        </div>
+        <div class="flex justify-end gap-3 mt-6">
+          <button onclick="closeModal()" class="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition-colors">취소</button>
+          <button onclick="createRole()" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors">생성</button>
+        </div>
+      </div>
+    `);
+  }
+
+  async function createRole() {
+    const name = document.getElementById('newRoleName').value;
+    const color = document.getElementById('newRoleColor').value;
+
+    if (!name.trim()) {
+      showToast('역할 이름을 입력하세요', 'error');
+      return;
+    }
+
+    try {
+      const response = await fetch(`/servers/${serverId}/roles`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken
+        },
+        body: JSON.stringify({ name, color })
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        showToast('역할이 생성되었습니다', 'success');
+        closeModal();
+        location.reload();
+      } else {
+        showToast(result.errors?.join(', ') || '생성 실패', 'error');
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  function showEditRoleModal(roleId) {
+    const role = roles.find(r => r.id === roleId);
+    if (!role) return;
+
+    showModal(`
+      <div class="p-6">
+        <h3 class="text-xl font-bold text-white mb-4">역할 수정</h3>
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-300 mb-2">역할 이름</label>
+            <input type="text" id="editRoleName" value="${role.name}" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-emerald-500">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-300 mb-2">색상</label>
+            <input type="color" id="editRoleColor" value="${role.color || '#99AAB5'}" class="w-full h-10 rounded-lg cursor-pointer">
+          </div>
+        </div>
+        <div class="flex justify-end gap-3 mt-6">
+          <button onclick="closeModal()" class="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition-colors">취소</button>
+          <button onclick="updateRole(${roleId})" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors">저장</button>
+        </div>
+      </div>
+    `);
+  }
+
+  async function updateRole(roleId) {
+    const name = document.getElementById('editRoleName').value;
+    const color = document.getElementById('editRoleColor').value;
+
+    try {
+      const response = await fetch(`/servers/${serverId}/roles/${roleId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken
+        },
+        body: JSON.stringify({ name, color })
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        showToast('역할이 수정되었습니다', 'success');
+        closeModal();
+        location.reload();
+      } else {
+        showToast(result.errors?.join(', ') || '수정 실패', 'error');
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  async function deleteRole(roleId) {
+    if (!confirm('이 역할을 삭제하시겠습니까?')) return;
+
+    try {
+      const response = await fetch(`/servers/${serverId}/roles/${roleId}`, {
+        method: 'DELETE',
+        headers: { 'X-CSRF-Token': csrfToken }
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        showToast('역할이 삭제되었습니다', 'success');
+        location.reload();
+      } else {
+        showToast(result.error || '삭제 실패', 'error');
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  // 카테고리 생성 모달
+  function showCreateCategoryModal() {
+    showModal(`
+      <div class="p-6">
+        <h3 class="text-xl font-bold text-white mb-4">카테고리 생성</h3>
+        <div>
+          <label class="block text-sm font-medium text-gray-300 mb-2">카테고리 이름</label>
+          <input type="text" id="newCategoryName" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-emerald-500" placeholder="새 카테고리">
+        </div>
+        <div class="flex justify-end gap-3 mt-6">
+          <button onclick="closeModal()" class="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition-colors">취소</button>
+          <button onclick="createCategory()" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors">생성</button>
+        </div>
+      </div>
+    `);
+  }
+
+  async function createCategory() {
+    const name = document.getElementById('newCategoryName').value;
+
+    if (!name.trim()) {
+      showToast('카테고리 이름을 입력하세요', 'error');
+      return;
+    }
+
+    try {
+      const response = await fetch(`/servers/${serverId}/categories`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken
+        },
+        body: JSON.stringify({ name })
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        showToast('카테고리가 생성되었습니다', 'success');
+        closeModal();
+        location.reload();
+      } else {
+        showToast(result.errors?.join(', ') || '생성 실패', 'error');
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  function showEditCategoryModal(categoryId, currentName) {
+    showModal(`
+      <div class="p-6">
+        <h3 class="text-xl font-bold text-white mb-4">카테고리 수정</h3>
+        <div>
+          <label class="block text-sm font-medium text-gray-300 mb-2">카테고리 이름</label>
+          <input type="text" id="editCategoryName" value="${currentName}" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-emerald-500">
+        </div>
+        <div class="flex justify-end gap-3 mt-6">
+          <button onclick="closeModal()" class="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition-colors">취소</button>
+          <button onclick="updateCategory(${categoryId})" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors">저장</button>
+        </div>
+      </div>
+    `);
+  }
+
+  async function updateCategory(categoryId) {
+    const name = document.getElementById('editCategoryName').value;
+
+    try {
+      const response = await fetch(`/servers/${serverId}/categories/${categoryId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken
+        },
+        body: JSON.stringify({ name })
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        showToast('카테고리가 수정되었습니다', 'success');
+        closeModal();
+        location.reload();
+      } else {
+        showToast(result.errors?.join(', ') || '수정 실패', 'error');
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  async function deleteCategory(categoryId) {
+    if (!confirm('이 카테고리를 삭제하시겠습니까? 카테고리 내의 채널도 함께 삭제됩니다.')) return;
+
+    try {
+      const response = await fetch(`/servers/${serverId}/categories/${categoryId}`, {
+        method: 'DELETE',
+        headers: { 'X-CSRF-Token': csrfToken }
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        showToast('카테고리가 삭제되었습니다', 'success');
+        location.reload();
+      } else {
+        showToast(result.error || '삭제 실패', 'error');
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  // 채널 생성 모달
+  function showCreateChannelModal() {
+    const categoryOptions = categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+
+    showModal(`
+      <div class="p-6">
+        <h3 class="text-xl font-bold text-white mb-4">채널 생성</h3>
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-300 mb-2">채널 유형</label>
+            <select id="newChannelType" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-emerald-500">
+              <option value="text">텍스트 채널</option>
+              <option value="voice">음성 채널</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-300 mb-2">채널 이름</label>
+            <input type="text" id="newChannelName" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-emerald-500" placeholder="새-채널">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-300 mb-2">카테고리</label>
+            <select id="newChannelCategory" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-emerald-500">
+              <option value="">없음</option>
+              ${categoryOptions}
+            </select>
+          </div>
+        </div>
+        <div class="flex justify-end gap-3 mt-6">
+          <button onclick="closeModal()" class="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition-colors">취소</button>
+          <button onclick="createChannel()" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors">생성</button>
+        </div>
+      </div>
+    `);
+  }
+
+  async function createChannel() {
+    const name = document.getElementById('newChannelName').value;
+    const channelType = document.getElementById('newChannelType').value;
+    const categoryId = document.getElementById('newChannelCategory').value;
+
+    if (!name.trim()) {
+      showToast('채널 이름을 입력하세요', 'error');
+      return;
+    }
+
+    try {
+      const response = await fetch(`/servers/${serverId}/channels`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken
+        },
+        body: JSON.stringify({
+          name,
+          channel_type: channelType,
+          category_id: categoryId || null
+        })
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        showToast('채널이 생성되었습니다', 'success');
+        closeModal();
+        location.reload();
+      } else {
+        showToast(result.errors?.join(', ') || '생성 실패', 'error');
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  function showEditChannelModal(channelId) {
+    // 채널 정보 가져오기
+    fetch(`/servers/${serverId}/channels/${channelId}`, {
+      headers: { 'Accept': 'application/json' }
+    })
+    .then(res => res.json())
+    .then(data => {
+      if (data.success) {
+        const channel = data.channel;
+        const categoryOptions = categories.map(c =>
+          `<option value="${c.id}" ${c.id === channel.category_id ? 'selected' : ''}>${c.name}</option>`
+        ).join('');
+
+        showModal(`
+          <div class="p-6">
+            <h3 class="text-xl font-bold text-white mb-4">채널 수정</h3>
+            <div class="space-y-4">
+              <div>
+                <label class="block text-sm font-medium text-gray-300 mb-2">채널 이름</label>
+                <input type="text" id="editChannelName" value="${channel.name}" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-emerald-500">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-300 mb-2">주제</label>
+                <input type="text" id="editChannelTopic" value="${channel.topic || ''}" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-emerald-500" placeholder="채널 주제를 입력하세요">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-300 mb-2">카테고리</label>
+                <select id="editChannelCategory" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-emerald-500">
+                  <option value="">없음</option>
+                  ${categoryOptions}
+                </select>
+              </div>
+              <div class="flex items-center justify-between">
+                <label class="text-sm font-medium text-gray-300">NSFW 채널</label>
+                <label class="relative inline-flex items-center cursor-pointer">
+                  <input type="checkbox" id="editChannelNsfw" ${channel.nsfw ? 'checked' : ''} class="sr-only peer">
+                  <div class="w-11 h-6 bg-gray-600 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+                </label>
+              </div>
+            </div>
+            <div class="flex justify-end gap-3 mt-6">
+              <button onclick="closeModal()" class="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition-colors">취소</button>
+              <button onclick="updateChannel(${channelId})" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors">저장</button>
+            </div>
+          </div>
+        `);
+      }
+    });
+  }
+
+  async function updateChannel(channelId) {
+    const name = document.getElementById('editChannelName').value;
+    const topic = document.getElementById('editChannelTopic').value;
+    const categoryId = document.getElementById('editChannelCategory').value;
+    const nsfw = document.getElementById('editChannelNsfw').checked;
+
+    try {
+      const response = await fetch(`/servers/${serverId}/channels/${channelId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken
+        },
+        body: JSON.stringify({ name, topic, category_id: categoryId || null, nsfw })
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        showToast('채널이 수정되었습니다', 'success');
+        closeModal();
+        location.reload();
+      } else {
+        showToast(result.errors?.join(', ') || '수정 실패', 'error');
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  async function deleteChannel(channelId) {
+    if (!confirm('이 채널을 삭제하시겠습니까? 모든 메시지가 삭제됩니다.')) return;
+
+    try {
+      const response = await fetch(`/servers/${serverId}/channels/${channelId}`, {
+        method: 'DELETE',
+        headers: { 'X-CSRF-Token': csrfToken }
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        showToast('채널이 삭제되었습니다', 'success');
+        location.reload();
+      } else {
+        showToast(result.error || '삭제 실패', 'error');
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  // 멤버 관리
+  function filterMembers(query) {
+    const rows = document.querySelectorAll('.member-row');
+    const lowerQuery = query.toLowerCase();
+
+    rows.forEach(row => {
+      const name = row.dataset.name;
+      if (name.includes(lowerQuery)) {
+        row.style.display = '';
+      } else {
+        row.style.display = 'none';
+      }
+    });
+  }
+
+  function showMemberRolesModal(memberId) {
+    const roleCheckboxes = roles
+      .filter(r => r.name !== '@everyone')
+      .map(r => `
+        <label class="flex items-center gap-3 p-2 hover:bg-gray-700 rounded cursor-pointer">
+          <input type="checkbox" value="${r.id}" class="member-role-checkbox rounded bg-gray-600 border-gray-500 text-emerald-500 focus:ring-emerald-500">
+          <span class="w-3 h-3 rounded-full" style="background-color: ${r.color || '#99AAB5'}"></span>
+          <span class="text-gray-300">${r.name}</span>
+        </label>
+      `).join('');
+
+    showModal(`
+      <div class="p-6">
+        <h3 class="text-xl font-bold text-white mb-4">역할 관리</h3>
+        <div class="space-y-1 max-h-64 overflow-y-auto">
+          ${roleCheckboxes || '<p class="text-gray-500">생성된 역할이 없습니다</p>'}
+        </div>
+        <div class="flex justify-end gap-3 mt-6">
+          <button onclick="closeModal()" class="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition-colors">취소</button>
+          <button onclick="saveMemberRoles(${memberId})" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors">저장</button>
+        </div>
+      </div>
+    `);
+
+    // 현재 역할 체크
+    fetch(`/servers/${serverId}/members/${memberId}`, {
+      headers: { 'Accept': 'application/json' }
+    })
+    .then(res => res.json())
+    .then(data => {
+      if (data.member && data.member.role_ids) {
+        data.member.role_ids.forEach(roleId => {
+          const checkbox = document.querySelector(`.member-role-checkbox[value="${roleId}"]`);
+          if (checkbox) checkbox.checked = true;
+        });
+      }
+    });
+  }
+
+  async function saveMemberRoles(memberId) {
+    const roleIds = Array.from(document.querySelectorAll('.member-role-checkbox:checked'))
+      .map(cb => parseInt(cb.value));
+
+    try {
+      const response = await fetch(`/servers/${serverId}/members/${memberId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken
+        },
+        body: JSON.stringify({ role_ids: roleIds })
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        showToast('역할이 저장되었습니다', 'success');
+        closeModal();
+        location.reload();
+      } else {
+        showToast(result.error || '저장 실패', 'error');
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  async function kickMember(memberId, username) {
+    if (!confirm(`${username}님을 서버에서 추방하시겠습니까?`)) return;
+
+    try {
+      const response = await fetch(`/servers/${serverId}/members/${memberId}`, {
+        method: 'DELETE',
+        headers: { 'X-CSRF-Token': csrfToken }
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        showToast('멤버가 추방되었습니다', 'success');
+        location.reload();
+      } else {
+        showToast(result.error || '추방 실패', 'error');
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  // 초대 관리
+  function copyInviteCode(code) {
+    navigator.clipboard.writeText(code).then(() => {
+      showToast('초대 코드가 복사되었습니다', 'success');
+    });
+  }
+
+  async function regenerateInviteCode() {
+    if (!confirm('기존 초대 코드가 무효화됩니다. 계속하시겠습니까?')) return;
+
+    try {
+      const response = await fetch(`/servers/${serverId}/invite`, {
+        method: 'POST',
+        headers: { 'X-CSRF-Token': csrfToken }
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        showToast('새 초대 코드가 생성되었습니다', 'success');
+        location.reload();
+      } else {
+        showToast(result.error || '생성 실패', 'error');
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  async function createInvite() {
+    showToast('초대 링크 기능은 준비 중입니다', 'info');
+  }
+
+  // 서버 삭제
+  async function deleteServer() {
+    const serverName = '<%= j @server.name %>';
+    const input = prompt(`서버를 삭제하려면 서버 이름 "${serverName}"을(를) 입력하세요:`);
+
+    if (input !== serverName) {
+      showToast('서버 이름이 일치하지 않습니다', 'error');
+      return;
+    }
+
+    try {
+      const response = await fetch(`/servers/${serverId}`, {
+        method: 'DELETE',
+        headers: { 'X-CSRF-Token': csrfToken }
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        showToast('서버가 삭제되었습니다', 'success');
+        window.location.href = '/servers';
+      } else {
+        showToast(result.error || '삭제 실패', 'error');
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  // Toast 알림
+  function showToast(message, type = 'info') {
+    const toast = document.createElement('div');
+    const colors = {
+      success: 'bg-emerald-600',
+      error: 'bg-red-600',
+      info: 'bg-blue-600'
+    };
+
+    toast.className = `fixed bottom-4 right-4 px-6 py-3 ${colors[type]} text-white rounded-lg shadow-lg z-50 animate-fade-in`;
+    toast.textContent = message;
+    document.body.appendChild(toast);
+
+    setTimeout(() => {
+      toast.remove();
+    }, 3000);
+  }
+</script>
+
+<style>
+  .tab-btn.active {
+    background-color: rgb(55, 65, 81);
+    color: white;
+  }
+
+  @keyframes fade-in {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .animate-fade-in {
+    animation: fade-in 0.2s ease-out;
+  }
+</style>

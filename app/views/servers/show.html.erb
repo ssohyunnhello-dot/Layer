@@ -1,0 +1,1450 @@
+<div class="flex h-[calc(100vh-56px)] bg-black overflow-hidden">
+  <!-- 왼쪽 사이드바: 채널 목록 -->
+  <div class="w-60 bg-gray-900 border-r border-gray-800 flex flex-col flex-shrink-0">
+    <!-- 서버 헤더 -->
+    <div class="p-4 border-b border-gray-800">
+      <div class="flex items-center justify-between">
+        <h2 class="text-white font-bold truncate"><%= @server.name %></h2>
+        <% if @is_owner || @can_manage %>
+          <button onclick="showServerSettings()" class="text-gray-400 hover:text-white transition-colors">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+          </button>
+        <% end %>
+      </div>
+    </div>
+
+    <!-- 채널 목록 -->
+    <div class="flex-1 overflow-y-auto p-2">
+      <% @categories.each do |category| %>
+        <div class="mb-4">
+          <div class="flex items-center justify-between px-2 mb-1 group">
+            <span class="text-gray-500 text-xs font-semibold uppercase tracking-wide"><%= category.name %></span>
+            <% if @can_manage %>
+              <button onclick="showCreateChannel(<%= category.id %>)" class="text-gray-600 hover:text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                </svg>
+              </button>
+            <% end %>
+          </div>
+          <% category.server_channels.each do |channel| %>
+            <% unread = @unread_counts[channel.id] || 0 %>
+            <a href="<%= server_channel_path(@server, channel) %>"
+               class="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-gray-800 hover:text-gray-200 transition-colors <%= channel.id == @current_channel&.id ? 'bg-gray-800 text-white' : (unread > 0 ? 'text-white font-semibold' : 'text-gray-400') %>">
+              <% if channel.channel_type == 'voice' %>
+                <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+              <% else %>
+                <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"/>
+                </svg>
+              <% end %>
+              <span class="truncate flex-1"><%= channel.name %></span>
+              <% if unread > 0 && channel.id != @current_channel&.id %>
+                <span class="bg-red-500 text-white text-xs font-bold px-1.5 py-0.5 rounded-full min-w-[20px] text-center"><%= unread > 99 ? '99+' : unread %></span>
+              <% end %>
+            </a>
+          <% end %>
+        </div>
+      <% end %>
+
+      <!-- 카테고리 없는 채널 -->
+      <% @uncategorized_channels.each do |channel| %>
+        <% unread = @unread_counts[channel.id] || 0 %>
+        <a href="<%= server_channel_path(@server, channel) %>"
+           class="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-gray-800 hover:text-gray-200 transition-colors <%= channel.id == @current_channel&.id ? 'bg-gray-800 text-white' : (unread > 0 ? 'text-white font-semibold' : 'text-gray-400') %>">
+          <% if channel.channel_type == 'voice' %>
+            <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+            </svg>
+          <% else %>
+            <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"/>
+            </svg>
+          <% end %>
+          <span class="truncate flex-1"><%= channel.name %></span>
+          <% if unread > 0 && channel.id != @current_channel&.id %>
+            <span class="bg-red-500 text-white text-xs font-bold px-1.5 py-0.5 rounded-full min-w-[20px] text-center"><%= unread > 99 ? '99+' : unread %></span>
+          <% end %>
+        </a>
+      <% end %>
+    </div>
+
+    <!-- 사용자 정보 -->
+    <div class="p-2 border-t border-gray-800 bg-gray-900/50">
+      <div class="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-gray-800 transition-colors">
+        <div class="relative">
+          <div class="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-500 to-blue-500 flex items-center justify-center text-white text-sm font-bold">
+            <%= current_user.username[0].upcase %>
+          </div>
+          <div class="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 rounded-full border-2 border-gray-900"></div>
+        </div>
+        <div class="flex-1 min-w-0">
+          <p class="text-white text-sm font-medium truncate"><%= current_user.nickname || current_user.username %></p>
+          <p class="text-gray-500 text-xs truncate">온라인</p>
+        </div>
+        <a href="<%= call_settings_path %>" class="text-gray-400 hover:text-white transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 메인 콘텐츠 영역 -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <% if @current_channel %>
+      <!-- 채널 헤더 -->
+      <div class="h-12 px-4 flex items-center justify-between border-b border-gray-800 bg-gray-900/50 flex-shrink-0">
+        <div class="flex items-center gap-2">
+          <% if @current_channel.channel_type == 'voice' %>
+            <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+            </svg>
+          <% else %>
+            <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"/>
+            </svg>
+          <% end %>
+          <span class="text-white font-semibold"><%= @current_channel.name %></span>
+          <% if @current_channel.topic.present? %>
+            <span class="text-gray-500 text-sm ml-2 border-l border-gray-700 pl-2"><%= @current_channel.topic %></span>
+          <% end %>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="showSearchModal()" class="text-gray-400 hover:text-white transition-colors" title="검색">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+          </button>
+          <button onclick="toggleMemberList()" class="text-gray-400 hover:text-white transition-colors" title="멤버 목록">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <% if @current_channel.channel_type == 'text' %>
+        <!-- 고정 메시지 표시 버튼 -->
+        <div id="pinnedBanner" class="hidden px-4 py-2 bg-yellow-900/30 border-b border-yellow-800/50 cursor-pointer hover:bg-yellow-900/40 transition-colors" onclick="showPinnedMessages()">
+          <div class="flex items-center gap-2 text-yellow-500 text-sm">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+              <path d="M9.828 4.172a.75.75 0 011.06.024l4.672 4.896a.75.75 0 01-.024 1.06l-.89.848a.75.75 0 01-1.06-.024L10 7.39V16a.75.75 0 01-1.5 0V7.39L4.914 10.976a.75.75 0 01-1.06.024l-.89-.848a.75.75 0 01-.024-1.06l4.672-4.896a.75.75 0 01.024-.024l.192-.124z"/>
+            </svg>
+            <span>고정된 메시지 보기</span>
+          </div>
+        </div>
+
+        <!-- 메시지 영역 -->
+        <div id="messagesContainer" class="flex-1 overflow-y-auto p-4 space-y-1">
+          <% @messages.each do |message| %>
+            <div class="message-item flex items-start gap-3 hover:bg-gray-900/50 p-2 rounded-lg group" data-message-id="<%= message.id %>" data-author-id="<%= message.author_id %>">
+              <div class="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-white text-sm font-bold flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity" onclick="showUserProfile(<%= message.author_id %>)">
+                <%= message.author.username[0].upcase %>
+              </div>
+              <div class="flex-1 min-w-0">
+                <% if message.reply_to_id.present? && message.reply_to %>
+                  <div class="flex items-center gap-2 text-gray-500 text-xs mb-1 pl-2 border-l-2 border-gray-600">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/>
+                    </svg>
+                    <span class="text-emerald-400"><%= message.reply_to.author.nickname || message.reply_to.author.username %></span>
+                    <span class="truncate max-w-xs"><%= message.reply_to.content.truncate(50) %></span>
+                  </div>
+                <% end %>
+                <div class="flex items-center gap-2">
+                  <span class="text-white font-medium cursor-pointer hover:underline" onclick="showUserProfile(<%= message.author_id %>)"><%= message.author.nickname || message.author.username %></span>
+                  <span class="text-gray-500 text-xs"><%= message.created_at.strftime("%Y/%m/%d %H:%M") %></span>
+                  <% if message.edited %>
+                    <span class="text-gray-600 text-xs">(수정됨)</span>
+                  <% end %>
+                  <% if message.pinned %>
+                    <svg class="w-3 h-3 text-yellow-500" fill="currentColor" viewBox="0 0 20 20">
+                      <path d="M9.828 4.172a.75.75 0 011.06.024l4.672 4.896a.75.75 0 01-.024 1.06l-.89.848a.75.75 0 01-1.06-.024L10 7.39V16a.75.75 0 01-1.5 0V7.39L4.914 10.976a.75.75 0 01-1.06.024l-.89-.848a.75.75 0 01-.024-1.06l4.672-4.896a.75.75 0 01.024-.024l.192-.124z"/>
+                    </svg>
+                  <% end %>
+                </div>
+                <p class="message-content text-gray-300 whitespace-pre-wrap break-words"><%= message.formatted_content %></p>
+
+                <!-- 링크 미리보기 -->
+                <% if message.link_previews.any? %>
+                  <div class="mt-2 space-y-2" id="link-previews-<%= message.id %>">
+                    <% message.link_previews.each do |preview| %>
+                      <a href="<%= preview.url %>" target="_blank" rel="noopener noreferrer" class="block max-w-lg border-l-4 border-blue-500 bg-gray-800 rounded-r-lg overflow-hidden hover:bg-gray-750 transition-colors">
+                        <div class="p-3">
+                          <div class="flex items-center gap-2 mb-1">
+                            <% if preview.favicon_url.present? %>
+                              <img src="<%= preview.favicon_url %>" alt="" class="w-4 h-4" onerror="this.style.display='none'">
+                            <% end %>
+                            <span class="text-gray-400 text-xs"><%= preview.site_name %></span>
+                          </div>
+                          <% if preview.title.present? %>
+                            <h4 class="text-blue-400 font-medium text-sm line-clamp-1"><%= preview.title %></h4>
+                          <% end %>
+                          <% if preview.description.present? %>
+                            <p class="text-gray-400 text-xs mt-1 line-clamp-2"><%= preview.description.truncate(150) %></p>
+                          <% end %>
+                        </div>
+                        <% if preview.image_url.present? %>
+                          <img src="<%= preview.image_url %>" alt="" class="w-full max-h-48 object-cover" onerror="this.style.display='none'">
+                        <% end %>
+                      </a>
+                    <% end %>
+                  </div>
+                <% end %>
+
+                <!-- 첨부 파일 표시 -->
+                <% if message.attachments.any? %>
+                  <div class="mt-2 space-y-2">
+                    <% message.attachments.each do |attachment| %>
+                      <% if attachment.image? %>
+                        <div class="max-w-md">
+                          <img src="<%= attachment.url %>" alt="<%= attachment.filename %>" class="rounded-lg max-h-80 cursor-pointer hover:opacity-90 transition-opacity" onclick="showImageModal('<%= attachment.url %>')">
+                        </div>
+                      <% elsif attachment.video? %>
+                        <div class="max-w-md">
+                          <video controls class="rounded-lg max-h-80 w-full">
+                            <source src="<%= attachment.url %>" type="<%= attachment.content_type %>">
+                          </video>
+                        </div>
+                      <% elsif attachment.audio? %>
+                        <div class="max-w-md bg-gray-800 rounded-lg p-3">
+                          <audio controls class="w-full">
+                            <source src="<%= attachment.url %>" type="<%= attachment.content_type %>">
+                          </audio>
+                          <p class="text-gray-400 text-xs mt-1"><%= attachment.filename %></p>
+                        </div>
+                      <% else %>
+                        <a href="<%= attachment.url %>" download class="flex items-center gap-3 p-3 bg-gray-800 rounded-lg hover:bg-gray-700 transition-colors max-w-sm">
+                          <div class="w-10 h-10 bg-gray-700 rounded flex items-center justify-center">
+                            <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                            </svg>
+                          </div>
+                          <div class="flex-1 min-w-0">
+                            <p class="text-blue-400 text-sm truncate"><%= attachment.filename %></p>
+                            <p class="text-gray-500 text-xs"><%= attachment.human_file_size %></p>
+                          </div>
+                          <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                          </svg>
+                        </a>
+                      <% end %>
+                    <% end %>
+                  </div>
+                <% end %>
+
+                <!-- 이모지 반응 표시 -->
+                <% reactions = message.grouped_reactions %>
+                <% if reactions.any? %>
+                  <div class="flex flex-wrap gap-1 mt-2" id="reactions-<%= message.id %>">
+                    <% reactions.each do |reaction| %>
+                      <button onclick="toggleReaction(<%= message.id %>, '<%= reaction[:emoji] %>')"
+                              class="flex items-center gap-1 px-2 py-0.5 rounded-full text-sm transition-colors <%= reaction[:user_ids].include?(current_user.id) ? 'bg-emerald-900/50 border border-emerald-500/50 text-emerald-400' : 'bg-gray-700 hover:bg-gray-600 text-gray-300' %>">
+                        <span><%= reaction[:emoji] %></span>
+                        <span class="text-xs"><%= reaction[:count] %></span>
+                      </button>
+                    <% end %>
+                    <button onclick="showEmojiPicker(<%= message.id %>)" class="p-1 rounded-full bg-gray-700 hover:bg-gray-600 text-gray-400 hover:text-white transition-colors">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                      </svg>
+                    </button>
+                  </div>
+                <% end %>
+              </div>
+              <!-- 메시지 액션 버튼 -->
+              <div class="hidden group-hover:flex items-center gap-1 bg-gray-800 rounded-lg p-1 border border-gray-700">
+                <button onclick="showEmojiPicker(<%= message.id %>)" class="p-1.5 text-gray-400 hover:text-white hover:bg-gray-700 rounded transition-colors" title="반응 추가">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                  </svg>
+                </button>
+                <button onclick="replyToMessage(<%= message.id %>, '<%= j(message.author.nickname || message.author.username) %>')" class="p-1.5 text-gray-400 hover:text-white hover:bg-gray-700 rounded transition-colors" title="답장">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/>
+                  </svg>
+                </button>
+                <% if message.author_id == current_user.id %>
+                  <button onclick="editMessage(<%= message.id %>, '<%= j message.content %>')" class="p-1.5 text-gray-400 hover:text-white hover:bg-gray-700 rounded transition-colors" title="수정">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                    </svg>
+                  </button>
+                <% end %>
+                <% if @is_owner || @can_manage %>
+                  <button onclick="togglePin(<%= message.id %>, <%= message.pinned %>)" class="p-1.5 text-gray-400 hover:text-yellow-500 hover:bg-gray-700 rounded transition-colors" title="<%= message.pinned ? '고정 해제' : '고정' %>">
+                    <svg class="w-4 h-4" fill="<%= message.pinned ? 'currentColor' : 'none' %>" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/>
+                    </svg>
+                  </button>
+                <% end %>
+                <% if message.author_id == current_user.id || @is_owner || @can_manage %>
+                  <button onclick="deleteMessage(<%= message.id %>)" class="p-1.5 text-gray-400 hover:text-red-400 hover:bg-gray-700 rounded transition-colors" title="삭제">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                    </svg>
+                  </button>
+                <% end %>
+              </div>
+            </div>
+          <% end %>
+        </div>
+
+        <!-- 답장 표시 영역 -->
+        <div id="replyBar" class="hidden px-4 py-2 bg-gray-800 border-t border-gray-700">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2 text-sm">
+              <span class="text-gray-400">답장:</span>
+              <span id="replyToName" class="text-emerald-400"></span>
+            </div>
+            <button onclick="cancelReply()" class="text-gray-400 hover:text-white">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- 타이핑 표시기 -->
+        <div id="typingIndicator" class="hidden px-4 py-1 text-gray-400 text-sm border-t border-gray-800">
+          <div class="flex items-center gap-2">
+            <div class="flex gap-1">
+              <span class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0ms;"></span>
+              <span class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 150ms;"></span>
+              <span class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 300ms;"></span>
+            </div>
+            <span id="typingUsers"></span>
+          </div>
+        </div>
+
+        <!-- 첨부 파일 미리보기 -->
+        <div id="attachmentPreview" class="hidden px-4 py-2 bg-gray-800 border-t border-gray-700">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-gray-400 text-sm">첨부 파일</span>
+            <button onclick="clearAttachments()" class="text-gray-400 hover:text-white text-sm">모두 제거</button>
+          </div>
+          <div id="attachmentList" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- 메시지 입력 -->
+        <div class="p-4 border-t border-gray-800">
+          <form id="messageForm" class="flex gap-2" onsubmit="sendMessage(event)">
+            <input type="hidden" id="replyToId" value="">
+            <input type="file" id="fileInput" class="hidden" multiple onchange="handleFileSelect(event)">
+            <button type="button" onclick="document.getElementById('fileInput').click()" class="px-3 py-3 bg-gray-800 border border-gray-700 text-gray-400 rounded-lg hover:bg-gray-700 hover:text-white transition-colors" title="파일 첨부">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
+              </svg>
+            </button>
+            <input type="text" id="messageContent" class="flex-1 px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-emerald-500 transition-colors" placeholder="#<%= @current_channel.name %>에 메시지 보내기" autocomplete="off">
+            <button type="submit" class="px-4 py-3 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+              </svg>
+            </button>
+          </form>
+        </div>
+      <% else %>
+        <!-- 음성 채널 -->
+        <div class="flex-1 flex items-center justify-center">
+          <div class="text-center">
+            <div class="w-20 h-20 bg-gray-800 rounded-full flex items-center justify-center mx-auto mb-4">
+              <svg class="w-10 h-10 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+              </svg>
+            </div>
+            <h3 class="text-xl font-bold text-white mb-2"><%= @current_channel.name %></h3>
+            <p class="text-gray-400 mb-6">음성 채널에 참가하세요</p>
+            <button onclick="joinVoiceChannel(<%= @current_channel.id %>)" class="px-6 py-3 bg-emerald-600 text-white font-medium rounded-lg hover:bg-emerald-700 transition-colors">
+              음성 연결
+            </button>
+          </div>
+        </div>
+      <% end %>
+    <% else %>
+      <!-- 채널 미선택 시 -->
+      <div class="flex-1 flex items-center justify-center">
+        <div class="text-center">
+          <h3 class="text-xl font-bold text-white mb-2"><%= @server.name %>에 오신 것을 환영합니다!</h3>
+          <p class="text-gray-400">왼쪽에서 채널을 선택하세요</p>
+        </div>
+      </div>
+    <% end %>
+  </div>
+
+  <!-- 오른쪽 사이드바: 멤버 목록 -->
+  <div id="memberList" class="w-60 bg-gray-900 border-l border-gray-800 overflow-y-auto hidden lg:block">
+    <div class="p-4">
+      <h3 class="text-gray-500 text-xs font-semibold uppercase tracking-wide mb-3">멤버 - <%= @members.count %></h3>
+      <div class="space-y-1">
+        <% @members.each do |member| %>
+          <div class="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-gray-800 transition-colors cursor-pointer">
+            <div class="relative">
+              <div class="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center text-white text-sm font-bold">
+                <%= member.user.username[0].upcase %>
+              </div>
+              <div class="absolute bottom-0 right-0 w-2.5 h-2.5 <%= member.user.online? ? 'bg-emerald-500' : 'bg-gray-500' %> rounded-full border-2 border-gray-900"></div>
+            </div>
+            <div class="flex-1 min-w-0">
+              <p class="text-gray-300 text-sm truncate">
+                <%= member.nickname || member.user.nickname || member.user.username %>
+                <% if member.server.owner_id == member.user_id %>
+                  <svg class="w-3 h-3 inline text-yellow-500 ml-1" fill="currentColor" viewBox="0 0 20 20">
+                    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+                  </svg>
+                <% end %>
+              </p>
+            </div>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 채널 생성 모달 -->
+<div id="createChannelModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
+  <div class="bg-gray-800 rounded-lg shadow-xl max-w-md w-full mx-4 p-6">
+    <h3 class="text-xl font-bold text-white mb-4">채널 생성</h3>
+    <div class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium text-gray-300 mb-2">채널 유형</label>
+        <select id="newChannelType" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-emerald-500">
+          <option value="text">텍스트 채널</option>
+          <option value="voice">음성 채널</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-300 mb-2">채널 이름</label>
+        <input type="text" id="newChannelName" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-emerald-500" placeholder="새-채널">
+      </div>
+    </div>
+    <div class="flex justify-end gap-3 mt-6">
+      <button onclick="closeCreateChannelModal()" class="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition-colors">취소</button>
+      <button onclick="createChannel()" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors">생성</button>
+    </div>
+  </div>
+</div>
+
+<!-- 이모지 피커 모달 -->
+<div id="emojiPickerModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50" onclick="closeEmojiPicker(event)">
+  <div class="bg-gray-800 rounded-lg shadow-xl p-4 max-w-sm" onclick="event.stopPropagation()">
+    <h4 class="text-white font-medium mb-3">반응 추가</h4>
+    <div class="grid grid-cols-10 gap-1">
+      <% MessageReaction::COMMON_EMOJIS.each do |emoji| %>
+        <button onclick="addReaction('<%= emoji %>')" class="w-8 h-8 flex items-center justify-center text-lg hover:bg-gray-700 rounded transition-colors">
+          <%= emoji %>
+        </button>
+      <% end if defined?(MessageReaction) %>
+    </div>
+  </div>
+</div>
+
+<!-- 이미지 확대 모달 -->
+<div id="imageModal" class="fixed inset-0 bg-black/90 hidden items-center justify-center z-50 cursor-pointer" onclick="closeImageModal()">
+  <img id="modalImage" src="" alt="" class="max-w-full max-h-full object-contain">
+</div>
+
+<!-- 검색 모달 -->
+<div id="searchModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50" onclick="closeSearchModal(event)">
+  <div class="bg-gray-800 rounded-lg shadow-xl w-full max-w-2xl mx-4 max-h-[80vh] flex flex-col" onclick="event.stopPropagation()">
+    <div class="p-4 border-b border-gray-700">
+      <div class="flex items-center gap-3">
+        <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+        </svg>
+        <input type="text" id="searchInput" class="flex-1 bg-transparent text-white placeholder-gray-500 focus:outline-none text-lg" placeholder="메시지 검색..." oninput="handleSearchInput(event)" autofocus>
+        <button onclick="closeSearchModal()" class="text-gray-400 hover:text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div id="searchResults" class="flex-1 overflow-y-auto p-4">
+      <p class="text-gray-500 text-center">검색어를 입력하세요</p>
+    </div>
+  </div>
+</div>
+
+<!-- 사용자 프로필 팝업 -->
+<div id="userProfileModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50" onclick="closeUserProfile(event)">
+  <div class="bg-gray-800 rounded-lg shadow-xl w-full max-w-sm mx-4 overflow-hidden" onclick="event.stopPropagation()">
+    <!-- 배너 영역 -->
+    <div class="h-20 bg-gradient-to-r from-emerald-500 to-blue-500"></div>
+    <!-- 프로필 내용 -->
+    <div class="px-4 pb-4 relative">
+      <!-- 아바타 -->
+      <div class="absolute -top-10 left-4">
+        <div id="profileAvatar" class="w-20 h-20 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-white text-2xl font-bold border-4 border-gray-800">
+        </div>
+        <div id="profileStatus" class="absolute bottom-1 right-1 w-5 h-5 rounded-full border-4 border-gray-800"></div>
+      </div>
+      <!-- 사용자 정보 -->
+      <div class="pt-12">
+        <div class="flex items-center gap-2">
+          <h3 id="profileNickname" class="text-xl font-bold text-white"></h3>
+          <span id="profileMood" class="text-lg"></span>
+        </div>
+        <p id="profileUsername" class="text-gray-400 text-sm"></p>
+        <p id="profileStatusMessage" class="text-gray-300 text-sm mt-2 hidden"></p>
+        <p id="profileBio" class="text-gray-400 text-sm mt-2 hidden"></p>
+        <p id="profileJoinDate" class="text-gray-500 text-xs mt-3"></p>
+      </div>
+      <!-- 액션 버튼 -->
+      <div id="profileActions" class="flex gap-2 mt-4">
+        <button id="sendDmBtn" onclick="sendDirectMessage()" class="flex-1 px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors text-sm font-medium hidden">
+          메시지 보내기
+        </button>
+        <button id="addFriendBtn" onclick="addFriend()" class="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium hidden">
+          친구 추가
+        </button>
+        <a id="viewFullProfileBtn" href="#" class="flex-1 px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition-colors text-sm font-medium text-center">
+          프로필 보기
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function toggleMemberList() {
+    const memberList = document.getElementById('memberList');
+    memberList.classList.toggle('hidden');
+  }
+
+  function showServerSettings() {
+    window.location.href = '<%= settings_server_path(@server) %>';
+  }
+
+  let createChannelCategoryId = null;
+
+  function showCreateChannel(categoryId) {
+    createChannelCategoryId = categoryId;
+    document.getElementById('createChannelModal').classList.remove('hidden');
+    document.getElementById('createChannelModal').classList.add('flex');
+    document.getElementById('newChannelName').focus();
+  }
+
+  function closeCreateChannelModal() {
+    document.getElementById('createChannelModal').classList.add('hidden');
+    document.getElementById('createChannelModal').classList.remove('flex');
+    document.getElementById('newChannelName').value = '';
+  }
+
+  async function createChannel() {
+    const name = document.getElementById('newChannelName').value.trim();
+    const type = document.getElementById('newChannelType').value;
+
+    if (!name) {
+      showToast('채널 이름을 입력하세요', 'error');
+      return;
+    }
+
+    try {
+      const response = await fetch('<%= server_channels_path(@server) %>', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content
+        },
+        body: JSON.stringify({
+          name: name,
+          category_id: createChannelCategoryId,
+          channel_type: type
+        })
+      });
+
+      if (response.ok) {
+        location.reload();
+      } else {
+        const result = await response.json();
+        showToast(result.errors?.join(', ') || '채널 생성에 실패했습니다', 'error');
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  function joinVoiceChannel(channelId) {
+    window.location.href = `/group_voice/room/${channelId}?server=<%= @server.id %>`;
+  }
+
+  function showToast(message, type = 'info') {
+    const toast = document.createElement('div');
+    const colors = {
+      success: 'bg-emerald-600',
+      error: 'bg-red-600',
+      info: 'bg-blue-600'
+    };
+    toast.className = `fixed bottom-4 right-4 px-6 py-3 ${colors[type]} text-white rounded-lg shadow-lg z-50`;
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 3000);
+  }
+
+  const serverId = <%= @server.id %>;
+  const channelId = <%= @current_channel&.id || 'null' %>;
+  const currentUserId = <%= current_user.id %>;
+  const currentUsername = '<%= j(current_user.nickname || current_user.username) %>';
+  const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+
+  // 메시지 스크롤 최하단으로
+  const messagesContainer = document.getElementById('messagesContainer');
+  if (messagesContainer) {
+    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+  }
+
+  // ===== Pusher 실시간 메시지 =====
+  <% if defined?(Pusher) && @current_channel %>
+  if (typeof Pusher !== 'undefined' && channelId) {
+    const pusher = new Pusher('<%= ENV['PUSHER_KEY'] || '' %>', {
+      cluster: '<%= ENV['PUSHER_CLUSTER'] || 'ap3' %>',
+      encrypted: true
+    });
+
+    const channel = pusher.subscribe(`server-channel-${channelId}`);
+
+    // 새 메시지 수신
+    channel.bind('new-message', function(data) {
+      if (data.message && data.message.author.id !== currentUserId) {
+        addMessageToUI(data.message);
+        scrollToBottom();
+      }
+    });
+
+    // 메시지 수정
+    channel.bind('message-updated', function(data) {
+      if (data.message) {
+        updateMessageInUI(data.message);
+      }
+    });
+
+    // 메시지 삭제
+    channel.bind('message-deleted', function(data) {
+      if (data.message_id) {
+        removeMessageFromUI(data.message_id);
+      }
+    });
+
+    // 반응 업데이트
+    channel.bind('reaction-updated', function(data) {
+      if (data.message_id) {
+        updateReactionsInUI(data.message_id, data.reactions);
+      }
+    });
+
+    // 타이핑 표시
+    channel.bind('user-typing', function(data) {
+      if (data.user_id !== currentUserId) {
+        showTypingIndicator(data.username);
+      }
+    });
+  }
+  <% end %>
+
+  // 메시지를 UI에 추가
+  function addMessageToUI(message) {
+    const container = document.getElementById('messagesContainer');
+    if (!container) return;
+
+    const messageHtml = createMessageHTML(message);
+    container.insertAdjacentHTML('beforeend', messageHtml);
+  }
+
+  // 메시지 HTML 생성
+  function createMessageHTML(msg) {
+    const authorInitial = msg.author.username[0].toUpperCase();
+    const authorName = msg.author.nickname || msg.author.username;
+    const date = new Date(msg.created_at).toLocaleString('ko-KR');
+
+    return `
+      <div class="message-item flex items-start gap-3 hover:bg-gray-900/50 p-2 rounded-lg group" data-message-id="${msg.id}" data-author-id="${msg.author.id}">
+        <div class="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-white text-sm font-bold flex-shrink-0">
+          ${authorInitial}
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="text-white font-medium">${authorName}</span>
+            <span class="text-gray-500 text-xs">${date}</span>
+          </div>
+          <p class="message-content text-gray-300 whitespace-pre-wrap break-words">${escapeHtml(msg.content)}</p>
+        </div>
+      </div>
+    `;
+  }
+
+  // HTML 이스케이프
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  // 메시지 수정 반영
+  function updateMessageInUI(message) {
+    const el = document.querySelector(`[data-message-id="${message.id}"] .message-content`);
+    if (el) {
+      el.textContent = message.content;
+    }
+  }
+
+  // 메시지 삭제 반영
+  function removeMessageFromUI(messageId) {
+    const el = document.querySelector(`[data-message-id="${messageId}"]`);
+    if (el) {
+      el.remove();
+    }
+  }
+
+  // 반응 업데이트 반영
+  function updateReactionsInUI(messageId, reactions) {
+    // 페이지 새로고침 (실시간 반응 업데이트는 복잡하므로)
+    location.reload();
+  }
+
+  // 스크롤 최하단으로
+  function scrollToBottom() {
+    const container = document.getElementById('messagesContainer');
+    if (container) {
+      container.scrollTop = container.scrollHeight;
+    }
+  }
+
+  // ===== 타이핑 표시 =====
+  let typingUsers = new Map();
+  let typingTimeout = null;
+  let lastTypingSent = 0;
+
+  function showTypingIndicator(username) {
+    typingUsers.set(username, Date.now());
+    updateTypingDisplay();
+
+    // 3초 후 타이핑 상태 제거
+    setTimeout(() => {
+      typingUsers.delete(username);
+      updateTypingDisplay();
+    }, 3000);
+  }
+
+  function updateTypingDisplay() {
+    const indicator = document.getElementById('typingIndicator');
+    const usersSpan = document.getElementById('typingUsers');
+    if (!indicator || !usersSpan) return;
+
+    const users = Array.from(typingUsers.keys());
+
+    if (users.length === 0) {
+      indicator.classList.add('hidden');
+    } else {
+      indicator.classList.remove('hidden');
+      if (users.length === 1) {
+        usersSpan.textContent = `${users[0]}님이 입력 중...`;
+      } else if (users.length === 2) {
+        usersSpan.textContent = `${users[0]}님, ${users[1]}님이 입력 중...`;
+      } else {
+        usersSpan.textContent = `${users.length}명이 입력 중...`;
+      }
+    }
+  }
+
+  // 타이핑 이벤트 전송 (debounced)
+  function sendTypingEvent() {
+    const now = Date.now();
+    if (now - lastTypingSent < 2000) return; // 2초에 한 번만 전송
+    lastTypingSent = now;
+
+    fetch(`/servers/${serverId}/typing`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': csrfToken
+      },
+      body: JSON.stringify({ channel_id: channelId })
+    }).catch(() => {}); // 에러 무시
+  }
+
+  // 입력 필드에 타이핑 이벤트 연결
+  const messageInput = document.getElementById('messageContent');
+  if (messageInput) {
+    messageInput.addEventListener('input', sendTypingEvent);
+  }
+
+  // ===== 검색 기능 =====
+  let searchTimeout = null;
+
+  function showSearchModal() {
+    const modal = document.getElementById('searchModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    document.getElementById('searchInput').focus();
+  }
+
+  function closeSearchModal(event) {
+    if (event && event.target !== event.currentTarget) return;
+    const modal = document.getElementById('searchModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    document.getElementById('searchInput').value = '';
+    document.getElementById('searchResults').innerHTML = '<p class="text-gray-500 text-center">검색어를 입력하세요</p>';
+  }
+
+  function handleSearchInput(event) {
+    const query = event.target.value.trim();
+
+    if (searchTimeout) {
+      clearTimeout(searchTimeout);
+    }
+
+    if (query.length < 2) {
+      document.getElementById('searchResults').innerHTML = '<p class="text-gray-500 text-center">2글자 이상 입력하세요</p>';
+      return;
+    }
+
+    document.getElementById('searchResults').innerHTML = '<p class="text-gray-500 text-center">검색 중...</p>';
+
+    searchTimeout = setTimeout(() => performSearch(query), 300);
+  }
+
+  async function performSearch(query) {
+    try {
+      const response = await fetch(`/servers/${serverId}/search?q=${encodeURIComponent(query)}`);
+      const result = await response.json();
+
+      if (result.success) {
+        displaySearchResults(result.messages);
+      } else {
+        document.getElementById('searchResults').innerHTML = '<p class="text-gray-500 text-center">검색 중 오류가 발생했습니다</p>';
+      }
+    } catch (error) {
+      document.getElementById('searchResults').innerHTML = '<p class="text-gray-500 text-center">검색 중 오류가 발생했습니다</p>';
+    }
+  }
+
+  function displaySearchResults(messages) {
+    const container = document.getElementById('searchResults');
+
+    if (messages.length === 0) {
+      container.innerHTML = '<p class="text-gray-500 text-center">검색 결과가 없습니다</p>';
+      return;
+    }
+
+    container.innerHTML = messages.map(msg => {
+      const date = new Date(msg.created_at).toLocaleString('ko-KR');
+      const authorName = msg.author.nickname || msg.author.username;
+
+      return `
+        <a href="/servers/${serverId}/channels/${msg.channel.id}#message-${msg.id}"
+           class="block p-3 rounded-lg hover:bg-gray-700 transition-colors mb-2">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="text-emerald-400 text-sm">#${msg.channel.name}</span>
+            <span class="text-gray-500 text-xs">${date}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-white font-medium text-sm">${authorName}</span>
+          </div>
+          <p class="text-gray-300 text-sm mt-1 line-clamp-2">${escapeHtml(msg.content)}</p>
+        </a>
+      `;
+    }).join('');
+  }
+
+  // 메시지 전송
+  async function sendMessage(e) {
+    e.preventDefault();
+    const content = document.getElementById('messageContent').value.trim();
+    const replyToId = document.getElementById('replyToId').value;
+
+    if (!content) return;
+
+    try {
+      const response = await fetch(`/servers/${serverId}/channels/${channelId}/messages`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken
+        },
+        body: JSON.stringify({
+          content: content,
+          reply_to_id: replyToId || null
+        })
+      });
+
+      if (response.ok) {
+        document.getElementById('messageContent').value = '';
+        cancelReply();
+        // 페이지 새로고침 대신 실시간 업데이트가 처리됨
+        location.reload();
+      } else {
+        const result = await response.json();
+        showToast(result.errors?.join(', ') || '메시지 전송 실패', 'error');
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  // 답장
+  function replyToMessage(messageId, authorName) {
+    document.getElementById('replyToId').value = messageId;
+    document.getElementById('replyToName').textContent = authorName;
+    document.getElementById('replyBar').classList.remove('hidden');
+    document.getElementById('messageContent').focus();
+  }
+
+  function cancelReply() {
+    document.getElementById('replyToId').value = '';
+    document.getElementById('replyBar').classList.add('hidden');
+  }
+
+  // 메시지 수정
+  function editMessage(messageId, currentContent) {
+    showModal(`
+      <div class="p-6">
+        <h3 class="text-xl font-bold text-white mb-4">메시지 수정</h3>
+        <textarea id="editMessageContent" rows="4" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-emerald-500 resize-none">${currentContent}</textarea>
+        <div class="flex justify-end gap-3 mt-4">
+          <button onclick="closeEditModal()" class="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition-colors">취소</button>
+          <button onclick="saveMessageEdit(${messageId})" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors">저장</button>
+        </div>
+      </div>
+    `);
+  }
+
+  function showModal(content) {
+    let modal = document.getElementById('generalModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'generalModal';
+      modal.className = 'fixed inset-0 bg-black/50 flex items-center justify-center z-50';
+      modal.innerHTML = '<div id="generalModalContent" class="bg-gray-800 rounded-lg shadow-xl max-w-md w-full mx-4"></div>';
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeEditModal();
+      });
+      document.body.appendChild(modal);
+    }
+    document.getElementById('generalModalContent').innerHTML = content;
+    modal.classList.remove('hidden');
+  }
+
+  function closeEditModal() {
+    document.getElementById('generalModal')?.classList.add('hidden');
+  }
+
+  async function saveMessageEdit(messageId) {
+    const content = document.getElementById('editMessageContent').value.trim();
+    if (!content) {
+      showToast('메시지 내용을 입력하세요', 'error');
+      return;
+    }
+
+    try {
+      const response = await fetch(`/servers/${serverId}/channels/${channelId}/messages/${messageId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken
+        },
+        body: JSON.stringify({ content })
+      });
+
+      if (response.ok) {
+        showToast('메시지가 수정되었습니다', 'success');
+        closeEditModal();
+        location.reload();
+      } else {
+        const result = await response.json();
+        showToast(result.error || '수정 실패', 'error');
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  // 메시지 고정/해제
+  async function togglePin(messageId, isPinned) {
+    const action = isPinned ? 'unpin' : 'pin';
+
+    try {
+      const response = await fetch(`/servers/${serverId}/channels/${channelId}/messages/${messageId}/${action}`, {
+        method: 'POST',
+        headers: { 'X-CSRF-Token': csrfToken }
+      });
+
+      if (response.ok) {
+        showToast(isPinned ? '고정이 해제되었습니다' : '메시지가 고정되었습니다', 'success');
+        location.reload();
+      } else {
+        const result = await response.json();
+        showToast(result.error || '실패', 'error');
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  // 메시지 삭제
+  async function deleteMessage(messageId) {
+    if (!confirm('이 메시지를 삭제하시겠습니까?')) return;
+
+    try {
+      const response = await fetch(`/servers/${serverId}/channels/${channelId}/messages/${messageId}`, {
+        method: 'DELETE',
+        headers: { 'X-CSRF-Token': csrfToken }
+      });
+
+      if (response.ok) {
+        document.querySelector(`[data-message-id="${messageId}"]`)?.remove();
+        showToast('메시지가 삭제되었습니다', 'success');
+      } else {
+        const result = await response.json();
+        showToast(result.error || '삭제 실패', 'error');
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  // 고정 메시지 보기
+  async function showPinnedMessages() {
+    try {
+      const response = await fetch(`/servers/${serverId}/channels/${channelId}/messages/pinned`);
+      const result = await response.json();
+
+      if (result.success && result.messages.length > 0) {
+        const messagesHtml = result.messages.map(m => `
+          <div class="p-3 bg-gray-700 rounded-lg">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="text-white font-medium">${m.author.nickname || m.author.username}</span>
+              <span class="text-gray-500 text-xs">${new Date(m.created_at).toLocaleString()}</span>
+            </div>
+            <p class="text-gray-300">${m.content}</p>
+          </div>
+        `).join('');
+
+        showModal(`
+          <div class="p-6">
+            <h3 class="text-xl font-bold text-white mb-4">고정된 메시지</h3>
+            <div class="space-y-2 max-h-96 overflow-y-auto">${messagesHtml}</div>
+            <div class="flex justify-end mt-4">
+              <button onclick="closeEditModal()" class="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition-colors">닫기</button>
+            </div>
+          </div>
+        `);
+      } else {
+        showToast('고정된 메시지가 없습니다', 'info');
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  // 고정 메시지 배너 표시 확인
+  async function checkPinnedMessages() {
+    if (!channelId) return;
+
+    try {
+      const response = await fetch(`/servers/${serverId}/channels/${channelId}/messages/pinned`);
+      const result = await response.json();
+
+      if (result.success && result.messages.length > 0) {
+        document.getElementById('pinnedBanner')?.classList.remove('hidden');
+      }
+    } catch (error) {
+      // 무시
+    }
+  }
+
+  checkPinnedMessages();
+
+  // 키보드 단축키
+  document.getElementById('messageContent')?.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+      cancelReply();
+    }
+  });
+
+  // 이모지 반응 관련
+  let currentReactionMessageId = null;
+
+  function showEmojiPicker(messageId) {
+    currentReactionMessageId = messageId;
+    const modal = document.getElementById('emojiPickerModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+
+  function closeEmojiPicker(event) {
+    if (event && event.target !== event.currentTarget) return;
+    const modal = document.getElementById('emojiPickerModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    currentReactionMessageId = null;
+  }
+
+  async function addReaction(emoji) {
+    if (!currentReactionMessageId) return;
+
+    try {
+      const response = await fetch(`/servers/${serverId}/channels/${channelId}/messages/${currentReactionMessageId}/react`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken
+        },
+        body: JSON.stringify({ emoji })
+      });
+
+      if (response.ok) {
+        closeEmojiPicker();
+        location.reload();
+      } else {
+        const result = await response.json();
+        showToast(result.error || '반응 추가 실패', 'error');
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  async function toggleReaction(messageId, emoji) {
+    try {
+      // 먼저 현재 반응이 있는지 확인하고 토글
+      const response = await fetch(`/servers/${serverId}/channels/${channelId}/messages/${messageId}/react`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken
+        },
+        body: JSON.stringify({ emoji })
+      });
+
+      const result = await response.json();
+
+      // 이미 반응이 있으면 제거
+      if (result.message === '이미 반응했습니다') {
+        const removeResponse = await fetch(`/servers/${serverId}/channels/${channelId}/messages/${messageId}/unreact?emoji=${encodeURIComponent(emoji)}`, {
+          method: 'DELETE',
+          headers: { 'X-CSRF-Token': csrfToken }
+        });
+
+        if (removeResponse.ok) {
+          location.reload();
+        }
+      } else {
+        location.reload();
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  // 이미지 모달
+  function showImageModal(url) {
+    const modal = document.getElementById('imageModal');
+    const img = document.getElementById('modalImage');
+    img.src = url;
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+
+  function closeImageModal() {
+    const modal = document.getElementById('imageModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+
+  // 파일 첨부 관련
+  let pendingAttachments = [];
+
+  async function handleFileSelect(event) {
+    const files = event.target.files;
+    if (!files.length) return;
+
+    const maxSize = 25 * 1024 * 1024; // 25MB
+
+    for (const file of files) {
+      if (file.size > maxSize) {
+        showToast(`${file.name}의 크기가 25MB를 초과합니다`, 'error');
+        continue;
+      }
+
+      // 파일 업로드
+      const formData = new FormData();
+      formData.append('file', file);
+
+      try {
+        const response = await fetch(`/servers/${serverId}/channels/${channelId}/messages/upload_attachment`, {
+          method: 'POST',
+          headers: { 'X-CSRF-Token': csrfToken },
+          body: formData
+        });
+
+        if (response.ok) {
+          const result = await response.json();
+          pendingAttachments.push(result.attachment);
+          updateAttachmentPreview();
+        } else {
+          const result = await response.json();
+          showToast(result.error || '파일 업로드 실패', 'error');
+        }
+      } catch (error) {
+        showToast('파일 업로드 중 오류가 발생했습니다', 'error');
+      }
+    }
+
+    // 파일 입력 초기화
+    event.target.value = '';
+  }
+
+  function updateAttachmentPreview() {
+    const preview = document.getElementById('attachmentPreview');
+    const list = document.getElementById('attachmentList');
+
+    if (pendingAttachments.length === 0) {
+      preview.classList.add('hidden');
+      return;
+    }
+
+    preview.classList.remove('hidden');
+    list.innerHTML = pendingAttachments.map((att, index) => {
+      const isImage = att.content_type?.startsWith('image/');
+      return `
+        <div class="relative group">
+          ${isImage ? `
+            <img src="${att.url}" alt="${att.filename}" class="w-20 h-20 object-cover rounded-lg">
+          ` : `
+            <div class="w-20 h-20 bg-gray-700 rounded-lg flex flex-col items-center justify-center p-2">
+              <svg class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+              </svg>
+              <span class="text-gray-400 text-xs truncate w-full text-center mt-1">${att.filename.substring(0, 10)}</span>
+            </div>
+          `}
+          <button onclick="removeAttachment(${index})" class="absolute -top-2 -right-2 w-5 h-5 bg-red-500 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-xs">
+            &times;
+          </button>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function removeAttachment(index) {
+    pendingAttachments.splice(index, 1);
+    updateAttachmentPreview();
+  }
+
+  function clearAttachments() {
+    pendingAttachments = [];
+    updateAttachmentPreview();
+  }
+
+  // 메시지 전송 수정 (파일 첨부 포함)
+  const originalSendMessage = sendMessage;
+  sendMessage = async function(e) {
+    e.preventDefault();
+    const content = document.getElementById('messageContent').value.trim();
+    const replyToId = document.getElementById('replyToId').value;
+
+    if (!content && pendingAttachments.length === 0) return;
+
+    try {
+      const response = await fetch(`/servers/${serverId}/channels/${channelId}/messages`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken
+        },
+        body: JSON.stringify({
+          content: content || ' ',
+          reply_to_id: replyToId || null,
+          attachments: pendingAttachments.map(att => ({
+            filename: att.filename,
+            content_type: att.content_type,
+            file_size: att.file_size,
+            url: att.url,
+            width: att.width,
+            height: att.height
+          }))
+        })
+      });
+
+      if (response.ok) {
+        document.getElementById('messageContent').value = '';
+        cancelReply();
+        clearAttachments();
+        location.reload();
+      } else {
+        const result = await response.json();
+        showToast(result.errors?.join(', ') || '메시지 전송 실패', 'error');
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  };
+
+  // 드래그 앤 드롭 파일 업로드
+  const messagesContainer = document.getElementById('messagesContainer');
+  if (messagesContainer) {
+    messagesContainer.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      messagesContainer.classList.add('bg-emerald-900/20');
+    });
+
+    messagesContainer.addEventListener('dragleave', () => {
+      messagesContainer.classList.remove('bg-emerald-900/20');
+    });
+
+    messagesContainer.addEventListener('drop', (e) => {
+      e.preventDefault();
+      messagesContainer.classList.remove('bg-emerald-900/20');
+
+      const files = e.dataTransfer.files;
+      if (files.length > 0) {
+        const fileInput = document.getElementById('fileInput');
+        fileInput.files = files;
+        handleFileSelect({ target: fileInput });
+      }
+    });
+  }
+
+  // ===== 사용자 프로필 팝업 =====
+  let currentProfileUserId = null;
+
+  async function showUserProfile(userId) {
+    currentProfileUserId = userId;
+
+    try {
+      const response = await fetch(`/profile/${userId}.json`);
+      const result = await response.json();
+
+      if (result.success) {
+        displayUserProfile(result.user);
+      } else {
+        showToast('프로필을 불러올 수 없습니다', 'error');
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  function displayUserProfile(user) {
+    // 아바타
+    const avatar = document.getElementById('profileAvatar');
+    avatar.textContent = user.username[0].toUpperCase();
+
+    // 온라인 상태
+    const status = document.getElementById('profileStatus');
+    status.className = `absolute bottom-1 right-1 w-5 h-5 rounded-full border-4 border-gray-800 ${user.status === 'online' ? 'bg-emerald-500' : 'bg-gray-500'}`;
+
+    // 이름 및 정보
+    document.getElementById('profileNickname').textContent = user.nickname || user.username;
+    document.getElementById('profileUsername').textContent = `@${user.username}`;
+    document.getElementById('profileMood').textContent = user.mood_emoji || '';
+    document.getElementById('profileJoinDate').textContent = user.created_at;
+
+    // 상태 메시지
+    const statusMsg = document.getElementById('profileStatusMessage');
+    if (user.status_message) {
+      statusMsg.textContent = user.status_message;
+      statusMsg.classList.remove('hidden');
+    } else {
+      statusMsg.classList.add('hidden');
+    }
+
+    // 바이오
+    const bio = document.getElementById('profileBio');
+    if (user.bio) {
+      bio.textContent = user.bio;
+      bio.classList.remove('hidden');
+    } else {
+      bio.classList.add('hidden');
+    }
+
+    // 액션 버튼
+    const sendDmBtn = document.getElementById('sendDmBtn');
+    const addFriendBtn = document.getElementById('addFriendBtn');
+    const viewProfileBtn = document.getElementById('viewFullProfileBtn');
+
+    viewProfileBtn.href = `/profile/${user.id}`;
+
+    if (user.is_self) {
+      sendDmBtn.classList.add('hidden');
+      addFriendBtn.classList.add('hidden');
+    } else {
+      sendDmBtn.classList.remove('hidden');
+      if (user.is_friend) {
+        addFriendBtn.classList.add('hidden');
+      } else {
+        addFriendBtn.classList.remove('hidden');
+      }
+    }
+
+    // 모달 열기
+    const modal = document.getElementById('userProfileModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+
+  function closeUserProfile(event) {
+    if (event && event.target !== event.currentTarget) return;
+    const modal = document.getElementById('userProfileModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    currentProfileUserId = null;
+  }
+
+  function sendDirectMessage() {
+    if (currentProfileUserId) {
+      window.location.href = `/messages/${currentProfileUserId}`;
+    }
+  }
+
+  async function addFriend() {
+    if (!currentProfileUserId) return;
+
+    try {
+      const response = await fetch('/friendships', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken
+        },
+        body: JSON.stringify({ friend_id: currentProfileUserId })
+      });
+
+      if (response.ok) {
+        showToast('친구 요청을 보냈습니다', 'success');
+        document.getElementById('addFriendBtn').classList.add('hidden');
+      } else {
+        const result = await response.json();
+        showToast(result.error || '친구 추가 실패', 'error');
+      }
+    } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  // ESC 키로 모달 닫기
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeEmojiPicker();
+      closeImageModal();
+      closeSearchModal();
+      closeUserProfile();
+    }
+    // Ctrl+K 또는 Cmd+K로 검색 열기
+    if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+      e.preventDefault();
+      showSearchModal();
+    }
+  });
+</script>

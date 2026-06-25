@@ -1,0 +1,90 @@
+<div class="max-w-2xl mx-auto px-4 py-10">
+  <div class="flex items-center justify-between mb-8">
+    <div>
+      <h1 class="text-2xl font-bold text-white">피드백</h1>
+      <p class="text-muted text-sm mt-1">총 <%= @total_count %>개</p>
+    </div>
+    <a href="<%= new_feedback_path %>" class="px-4 py-2 btn-primary rounded-lg text-sm flex items-center space-x-1.5">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+      <span>작성</span>
+    </a>
+  </div>
+
+  <!-- 검색 -->
+  <form action="<%= feedbacks_path %>" method="get" class="mb-5">
+    <input type="hidden" name="category" value="<%= params[:category] %>">
+    <input type="hidden" name="sort" value="<%= params[:sort] %>">
+    <div class="relative">
+      <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+      <input type="text" name="q" value="<%= params[:q] %>" placeholder="피드백 검색..." class="w-full pl-9 pr-3 py-2 input-field rounded-lg text-sm">
+    </div>
+  </form>
+
+  <div class="flex flex-wrap gap-2 mb-5">
+    <a href="<%= feedbacks_path(sort: params[:sort]) %>" class="px-3 py-1 rounded-lg text-xs font-medium transition-colors <%= params[:category].blank? ? 'btn-primary' : 'btn-ghost' %>">전체</a>
+    <% Feedback::CATEGORIES.each do |key, info| %>
+      <a href="<%= feedbacks_path(category: key, sort: params[:sort]) %>" class="px-3 py-1 rounded-lg text-xs font-medium transition-colors <%= params[:category] == key ? 'btn-primary' : 'btn-ghost' %>">
+        <%= info[:label] %><% if @categories_count[key] %> <span class="opacity-50"><%= @categories_count[key] %></span><% end %>
+      </a>
+    <% end %>
+  </div>
+
+  <div class="flex items-center space-x-3 mb-6 text-xs">
+    <span class="text-muted">정렬</span>
+    <a href="<%= feedbacks_path(category: params[:category], sort: 'recent') %>" class="font-medium <%= params[:sort] != 'popular' ? 'text-white' : 'text-muted hover:text-zinc-400' %>">최신순</a>
+    <a href="<%= feedbacks_path(category: params[:category], sort: 'popular') %>" class="font-medium <%= params[:sort] == 'popular' ? 'text-white' : 'text-muted hover:text-zinc-400' %>">인기순</a>
+  </div>
+
+  <div class="space-y-2">
+    <% if @feedbacks.empty? %>
+      <div class="text-center py-16">
+        <p class="text-muted">아직 피드백이 없습니다</p>
+        <p class="text-zinc-700 text-sm mt-1">첫 번째 피드백을 남겨보세요</p>
+      </div>
+    <% else %>
+      <% @feedbacks.each do |feedback| %>
+        <a href="<%= feedback_path(feedback) %>" class="block card rounded-lg p-4 transition-colors group">
+          <div class="flex items-start space-x-3">
+            <div class="flex flex-col items-center min-w-[36px] pt-0.5">
+              <span class="text-lg font-bold <%= feedback.score > 0 ? 'text-white' : feedback.score < 0 ? 'text-red-400' : 'text-zinc-600' %>"><%= feedback.score %></span>
+              <span class="text-[10px] text-zinc-600">votes</span>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-1.5 mb-1.5">
+                <% cat = feedback.category_info %>
+                <span class="badge <% case cat[:color] %><% when 'red' %>bg-red-500/10 text-red-400<% when 'blue' %>bg-blue-500/10 text-blue-400<% when 'green' %>bg-emerald-500/10 text-emerald-400<% when 'orange' %>bg-orange-500/10 text-orange-400<% end %>"><%= cat[:label] %></span>
+                <% st = feedback.status_info %>
+                <span class="badge <% case st[:color] %><% when 'gray' %>bg-zinc-500/10 text-zinc-500<% when 'blue' %>bg-blue-500/10 text-blue-400<% when 'yellow' %>bg-yellow-500/10 text-yellow-400<% when 'green' %>bg-emerald-500/10 text-emerald-400<% when 'red' %>bg-red-500/10 text-red-400<% end %>"><%= st[:label] %></span>
+                <% if feedback.admin_reply.present? %><span class="badge bg-violet-500/10 text-violet-400">답변완료</span><% end %>
+              </div>
+              <h3 class="text-sm font-semibold text-zinc-200 group-hover:text-white transition-colors truncate"><%= feedback.title %></h3>
+              <p class="text-muted text-xs mt-1 line-clamp-1"><%= truncate(feedback.content, length: 100) %></p>
+              <div class="flex items-center space-x-3 mt-2 text-xs text-zinc-600">
+                <span><%= feedback.author_name %></span>
+                <span><%= time_ago_in_words(feedback.created_at) %>전</span>
+                <% if feedback.feedback_comments.any? %>
+                  <span class="flex items-center space-x-1">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+                    <span><%= feedback.feedback_comments.size %></span>
+                  </span>
+                <% end %>
+              </div>
+            </div>
+          </div>
+        </a>
+      <% end %>
+    <% end %>
+  </div>
+
+  <% current_page = (params[:page] || 1).to_i %>
+  <% total_pages = (@total_count.to_f / Feedback::PER_PAGE).ceil %>
+  <% if total_pages > 1 %>
+    <div class="flex justify-center items-center space-x-1 mt-8">
+      <% if current_page > 1 %><a href="<%= feedbacks_path(page: current_page - 1, category: params[:category], sort: params[:sort]) %>" class="px-3 py-1.5 btn-ghost rounded-lg text-xs">이전</a><% end %>
+      <% (1..total_pages).each do |page| %>
+        <a href="<%= feedbacks_path(page: page, category: params[:category], sort: params[:sort]) %>" class="px-2.5 py-1.5 rounded-lg text-xs font-medium <%= page == current_page ? 'btn-primary' : 'btn-ghost' %>"><%= page %></a>
+      <% end %>
+      <% if current_page < total_pages %><a href="<%= feedbacks_path(page: current_page + 1, category: params[:category], sort: params[:sort]) %>" class="px-3 py-1.5 btn-ghost rounded-lg text-xs">다음</a><% end %>
+    </div>
+  <% end %>
+</div>

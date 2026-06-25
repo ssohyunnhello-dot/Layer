@@ -1,0 +1,51 @@
+<div class="max-w-lg mx-auto px-4 py-10">
+  <a href="<%= feedbacks_path %>" class="inline-flex items-center text-muted hover:text-zinc-400 text-sm mb-6 transition-colors">
+    <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+    돌아가기
+  </a>
+
+  <h1 class="text-2xl font-bold text-white mb-1">피드백 작성</h1>
+  <p class="text-muted text-sm mb-8">사이트 개선을 위한 의견을 남겨주세요</p>
+
+  <% if @feedback.errors.any? %>
+    <div class="mb-6 p-3 bg-red-500/10 border border-red-500/20 text-red-400 rounded-lg text-sm">
+      <% @feedback.errors.full_messages.each do |msg| %><p><%= msg %></p><% end %>
+    </div>
+  <% end %>
+
+  <%= form_with model: @feedback, url: feedbacks_path, class: "space-y-5" do |f| %>
+    <div>
+      <label class="block text-xs font-medium text-muted mb-2">카테고리</label>
+      <div class="grid grid-cols-4 gap-2">
+        <% Feedback::CATEGORIES.each do |key, info| %>
+          <label class="relative cursor-pointer">
+            <%= f.radio_button :category, key, class: "peer sr-only", checked: (@feedback.category == key || (key == "suggestion" && @feedback.category.blank?)) %>
+            <div class="card rounded-lg p-3 text-center transition-colors peer-checked:border-violet-500/50 peer-checked:bg-violet-500/5 hover:border-zinc-600">
+              <span class="text-xs font-medium text-zinc-400"><%= info[:label] %></span>
+            </div>
+          </label>
+        <% end %>
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-xs font-medium text-muted mb-1.5">제목</label>
+      <%= f.text_field :title, placeholder: "피드백 제목", class: "w-full px-3 py-2.5 input-field rounded-lg text-sm", maxlength: 100 %>
+    </div>
+
+    <div>
+      <label class="block text-xs font-medium text-muted mb-1.5">내용</label>
+      <%= f.text_area :content, placeholder: "자세한 내용을 작성해주세요", class: "w-full px-3 py-2.5 input-field rounded-lg text-sm resize-none", rows: 6, maxlength: 2000 %>
+    </div>
+
+    <label class="flex items-center space-x-2 cursor-pointer">
+      <%= f.check_box :anonymous, class: "w-4 h-4 bg-zinc-800 border-zinc-600 rounded text-violet-500 focus:ring-0", id: "anon" %>
+      <span class="text-sm text-zinc-400">익명으로 작성</span>
+    </label>
+
+    <div class="flex items-center space-x-3 pt-2">
+      <%= f.submit "등록", class: "px-6 py-2.5 btn-primary rounded-lg text-sm cursor-pointer" %>
+      <a href="<%= feedbacks_path %>" class="px-4 py-2.5 btn-ghost rounded-lg text-sm">취소</a>
+    </div>
+  <% end %>
+</div>

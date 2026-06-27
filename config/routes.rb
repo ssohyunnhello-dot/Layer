@@ -15,6 +15,10 @@ Rails.application.routes.draw do
   # 메인 페이지
   get "main", to: "home#index", as: :main
 
+  # 개발용 클립보드 (이미지/파일 드래그드롭 → 공유 URL)
+  get "dev", to: "dev#index", as: :dev
+  post "dev/upload", to: "dev#upload", as: :dev_upload
+
   # 프로필 페이지
   get "profile", to: "profiles#show", as: :profile
   get "profile/edit", to: "profiles#edit", as: :edit_profile

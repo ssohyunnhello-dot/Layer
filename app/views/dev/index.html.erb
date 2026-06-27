@@ -1,0 +1,187 @@
+<% content_for :title, "클립보드 · Dev" %>
+
+<div class="max-w-3xl mx-auto px-4 py-10">
+  <div class="mb-8 animate-in">
+    <h1 class="text-3xl font-bold text-white mb-2">클립보드</h1>
+    <p class="text-muted text-sm">
+      이미지나 파일을 아래 영역에 <span class="accent">드래그 드롭</span>하면 서버에 업로드되고
+      공유 가능한 URL이 생성됩니다. URL을 복사해 전달하세요.
+    </p>
+  </div>
+
+  <!-- 드롭존 -->
+  <div id="dropzone" tabindex="0"
+       class="card rounded-2xl border-2 border-dashed border-subtle p-10 text-center cursor-pointer transition-colors animate-in delay-1 outline-none">
+    <input id="file-input" type="file" multiple class="hidden"
+           accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.md,.csv,.json,.log,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip" />
+    <div id="dropzone-idle">
+      <div class="text-4xl mb-3">📋</div>
+      <p class="text-white font-medium mb-1">여기로 파일을 끌어다 놓으세요</p>
+      <p class="text-muted text-xs">또는 클릭해서 선택 · 이미지는 붙여넣기(Ctrl+V)도 가능 · 최대 10MB</p>
+    </div>
+  </div>
+
+  <p class="text-muted text-xs mt-3 text-right">
+    허용: png, jpg, gif, webp, pdf, txt, md, csv, json, doc(x), xls(x), ppt(x), zip
+  </p>
+
+  <!-- 업로드 목록 -->
+  <div id="items" class="mt-8 space-y-3"></div>
+</div>
+
+<!-- 토스트 -->
+<div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-surface-2 border border-subtle text-white text-sm px-4 py-2 rounded-lg shadow-lg opacity-0 pointer-events-none transition-opacity">
+  URL이 복사되었습니다
+</div>
+
+<style>
+  #dropzone.dragover { border-color: #a78bfa; background: #1f1b2e; }
+  #toast.show { opacity: 1; }
+</style>
+
+<script>
+  (function () {
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('file-input');
+    const itemsEl = document.getElementById('items');
+    const toast = document.getElementById('toast');
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+
+    function showToast(msg) {
+      toast.textContent = msg || 'URL이 복사되었습니다';
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 1600);
+    }
+
+    function formatSize(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+    }
+
+    function escapeHtml(s) {
+      const d = document.createElement('div');
+      d.textContent = s;
+      return d.innerHTML;
+    }
+
+    // 업로드 진행 중 placeholder 카드를 만들고, 완료 시 결과로 교체한다.
+    function makePendingCard(name) {
+      const card = document.createElement('div');
+      card.className = 'card rounded-xl p-4 flex items-center gap-4 animate-in';
+      card.innerHTML = `
+        <div class="w-12 h-12 rounded-lg bg-surface-2 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 text-zinc-500 animate-spin" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+          </svg>
+        </div>
+        <div class="min-w-0 flex-1">
+          <p class="text-white text-sm truncate">${escapeHtml(name)}</p>
+          <p class="text-muted text-xs">업로드 중…</p>
+        </div>`;
+      itemsEl.prepend(card);
+      return card;
+    }
+
+    function renderResult(card, data) {
+      const thumb = data.is_image
+        ? `<img src="${data.url}" class="w-12 h-12 rounded-lg object-cover shrink-0 bg-surface-2" alt="">`
+        : `<div class="w-12 h-12 rounded-lg bg-surface-2 flex items-center justify-center shrink-0 text-xl">📄</div>`;
+
+      card.innerHTML = `
+        ${thumb}
+        <div class="min-w-0 flex-1">
+          <p class="text-white text-sm truncate">${escapeHtml(data.original_name)}</p>
+          <p class="text-muted text-xs mb-2">${formatSize(data.size)}</p>
+          <div class="flex items-center gap-2">
+            <input type="text" readonly value="${data.absolute_url}"
+              class="input-field flex-1 rounded px-2 py-1 text-xs font-mono min-w-0" />
+            <button data-copy="${data.absolute_url}"
+              class="btn-primary text-xs px-3 py-1.5 rounded shrink-0">복사</button>
+            <a href="${data.url}" target="_blank" rel="noopener"
+              class="btn-ghost text-xs px-2 py-1.5 rounded shrink-0">열기</a>
+          </div>
+        </div>`;
+      card.querySelector('input').addEventListener('focus', (e) => e.target.select());
+    }
+
+    function renderError(card, name, message) {
+      card.innerHTML = `
+        <div class="w-12 h-12 rounded-lg bg-red-950 flex items-center justify-center shrink-0 text-xl">⚠️</div>
+        <div class="min-w-0 flex-1">
+          <p class="text-white text-sm truncate">${escapeHtml(name)}</p>
+          <p class="text-red-400 text-xs">${escapeHtml(message)}</p>
+        </div>`;
+    }
+
+    async function uploadFile(file) {
+      const card = makePendingCard(file.name);
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        const res = await fetch('<%= dev_upload_path %>', {
+          method: 'POST',
+          headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : {},
+          body: fd
+        });
+        const data = await res.json();
+        if (data.success) {
+          renderResult(card, data);
+        } else {
+          renderError(card, file.name, data.error || '업로드 실패');
+        }
+      } catch (err) {
+        renderError(card, file.name, err.message || '네트워크 오류');
+      }
+    }
+
+    function handleFiles(files) {
+      Array.from(files).forEach(uploadFile);
+    }
+
+    // 클릭 → 파일 선택
+    dropzone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files.length) handleFiles(fileInput.files);
+      fileInput.value = '';
+    });
+
+    // 드래그 드롭
+    ['dragenter', 'dragover'].forEach((evt) =>
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.add('dragover');
+      })
+    );
+    ['dragleave', 'drop'].forEach((evt) =>
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        if (evt === 'dragleave' && dropzone.contains(e.relatedTarget)) return;
+        dropzone.classList.remove('dragover');
+      })
+    );
+    dropzone.addEventListener('drop', (e) => {
+      if (e.dataTransfer?.files?.length) handleFiles(e.dataTransfer.files);
+    });
+
+    // 클립보드 이미지 붙여넣기
+    document.addEventListener('paste', (e) => {
+      const files = [];
+      for (const item of e.clipboardData?.items || []) {
+        if (item.kind === 'file') {
+          const f = item.getAsFile();
+          if (f) files.push(f);
+        }
+      }
+      if (files.length) handleFiles(files);
+    });
+
+    // 복사 버튼 (이벤트 위임)
+    itemsEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-copy]');
+      if (!btn) return;
+      navigator.clipboard.writeText(btn.dataset.copy).then(() => showToast());
+    });
+  })();
+</script>

@@ -1,5 +1,5 @@
 class ChannelPermission < ApplicationRecord
-  belongs_to :server_channel, foreign_key: :channel_id
+  belongs_to :server_channel
   belongs_to :role, optional: true
   belongs_to :user, optional: true
 
@@ -22,6 +22,26 @@ class ChannelPermission < ApplicationRecord
     move_members: 1 << 12,
     manage_channel: 1 << 13,
     manage_messages: 1 << 14
+  }.freeze
+
+  # 모든 채널 권한 비트의 합집합 (소유자/관리자 바이패스용)
+  ALL = PERMISSIONS.values.inject(0, :|)
+
+  # 채널 권한 이름 → 동등한 서버 단위 권한(Server::PERMISSIONS) 이름.
+  # 매핑이 없는 권한(read_message_history, stream 등)은 서버 단위 개념이 없어
+  # 채널 오버라이드로 deny 되지 않는 한 기본 허용으로 간주한다.
+  SERVER_EQUIVALENT = {
+    view_channel:    :view_channels,
+    send_messages:   :send_messages,
+    embed_links:     :embed_links,
+    attach_files:    :attach_files,
+    connect:         :connect,
+    speak:           :speak,
+    mute_members:    :mute_members,
+    deafen_members:  :deafen_members,
+    move_members:    :move_members,
+    manage_channel:  :manage_channels,
+    manage_messages: :manage_messages
   }.freeze
 
   def allows?(permission)

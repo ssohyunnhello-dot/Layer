@@ -2,11 +2,13 @@ class ServerChannelsController < ApplicationController
   before_action :require_login
   before_action :set_server
   before_action :authorize_member!
-  before_action :set_channel, only: [:show, :update, :destroy]
+  before_action :set_channel, only: [:show, :update, :destroy, :join_voice]
+  before_action :authorize_view_channel!, only: [:show]
   before_action :authorize_manage!, only: [:create, :update, :destroy]
 
   def index
-    @channels = @server.server_channels.includes(:category).order(:position)
+    @channels = @server.server_channels.includes(:category, :channel_permissions).order(:position)
+    @channels = @channels.select { |c| c.visible_to?(current_member) }
     render json: { success: true, channels: @channels.map { |c| channel_json(c) } }
   end
 
@@ -92,7 +94,44 @@ class ServerChannelsController < ApplicationController
     end
   end
 
+  # 서버 음성 채널 입장 — connect 권한을 강제하고, 채널에 연결된 그룹 음성 방을
+  # 찾거나 생성한 뒤 현재 사용자를 참여자로 등록하고 실제 통화방으로 이동시킨다.
+  # (#18: 기존에는 서버 채널 id를 room_code로 잘못 넘겨 입장이 동작하지 않았음)
+  def join_voice
+    unless @channel.voice?
+      return redirect_to server_path(@server), alert: "음성 채널이 아닙니다"
+    end
+    unless current_member&.can_in?(@channel, :connect)
+      return redirect_to server_path(@server, channel_id: @channel.id), alert: "이 음성 채널에 연결할 권한이 없습니다"
+    end
+
+    room = GroupVoiceRoom.active.find_by(server_channel_id: @channel.id)
+    room ||= GroupVoiceRoom.create!(
+      server_channel: @channel,
+      host: current_user,
+      name: @channel.name,
+      max_participants: voice_room_capacity(@channel)
+    )
+
+    # speak 권한이 없는 멤버는 음소거 상태로 입장 (채널 단위 권한의 입장 시점 강제).
+    # P2P WebRTC 특성상 미디어 송출 자체는 클라이언트가 통제하므로, 입장(connect)이
+    # 서버가 권위있게 강제할 수 있는 지점이고 speak는 초기 음소거 상태로 반영한다.
+    can_speak = current_member.can_in?(@channel, :speak)
+
+    participant = room.participants.find_or_initialize_by(user: current_user)
+    participant.assign_attributes(joined_at: Time.current, left_at: nil, is_muted: !can_speak, is_video_on: false)
+    participant.save!
+
+    redirect_to group_voice_room_path(room.room_code)
+  end
+
   private
+
+  # 그룹 음성 방 정원은 1~8명. 서버 채널 user_limit이 범위를 벗어나면 8로.
+  def voice_room_capacity(channel)
+    limit = channel.user_limit.to_i
+    (1..8).cover?(limit) ? limit : 8
+  end
 
   def set_server
     @server = Server.find(params[:server_id])
@@ -118,6 +157,18 @@ class ServerChannelsController < ApplicationController
         format.html { redirect_to server_path(@server), alert: "권한이 없습니다" }
         format.json { render json: { error: "권한이 없습니다" }, status: :forbidden }
       end
+    end
+  end
+
+  def current_member
+    @current_member ||= @server.server_members.find_by(user: current_user)
+  end
+
+  def authorize_view_channel!
+    return if current_member&.can_in?(@channel, :view_channel)
+    respond_to do |format|
+      format.html { redirect_to server_path(@server), alert: "이 채널을 볼 권한이 없습니다" }
+      format.json { render json: { error: "이 채널을 볼 권한이 없습니다" }, status: :forbidden }
     end
   end
 

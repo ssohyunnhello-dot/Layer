@@ -3,6 +3,8 @@ class ServerMessagesController < ApplicationController
   before_action :set_server
   before_action :set_channel
   before_action :authorize_member!
+  before_action :authorize_view_channel!, only: [:index, :show, :pinned]
+  before_action :authorize_send_messages!, only: [:create]
   before_action :set_message, only: [:show, :update, :destroy, :pin, :unpin, :react, :unreact]
 
   def index
@@ -232,8 +234,9 @@ class ServerMessagesController < ApplicationController
       return render json: { error: "파일 크기는 25MB 이하여야 합니다" }, status: :unprocessable_entity
     end
 
-    # 파일 저장 (public/uploads 디렉토리에 저장)
-    filename = "#{SecureRandom.uuid}_#{file.original_filename}"
+    # 파일 저장 — 디스크 파일명은 서버가 생성 (사용자 파일명을 경로에 쓰지 않아 경로조작 차단)
+    ext = sanitize_extension(file.original_filename)
+    filename = ext ? "#{SecureRandom.uuid}.#{ext}" : SecureRandom.uuid
     upload_dir = Rails.root.join('public', 'uploads', 'attachments')
     FileUtils.mkdir_p(upload_dir) unless Dir.exist?(upload_dir)
 
@@ -299,6 +302,27 @@ class ServerMessagesController < ApplicationController
         format.html { redirect_to servers_path, alert: "서버 멤버가 아닙니다" }
         format.json { render json: { error: "서버 멤버가 아닙니다" }, status: :forbidden }
       end
+    end
+  end
+
+  def current_member
+    @current_member ||= @server.server_members.find_by(user: current_user)
+  end
+
+  def authorize_view_channel!
+    return if current_member&.can_in?(@channel, :view_channel)
+    deny_channel_access("이 채널을 볼 권한이 없습니다")
+  end
+
+  def authorize_send_messages!
+    return if current_member&.can_in?(@channel, :send_messages)
+    deny_channel_access("이 채널에 메시지를 보낼 권한이 없습니다")
+  end
+
+  def deny_channel_access(message)
+    respond_to do |format|
+      format.html { redirect_to server_path(@server), alert: message }
+      format.json { render json: { error: message }, status: :forbidden }
     end
   end
 
@@ -437,5 +461,13 @@ class ServerMessagesController < ApplicationController
         format.json { render json: { error: "로그인이 필요합니다" }, status: :unauthorized }
       end
     end
+  end
+
+  # 업로드 파일의 확장자만 안전하게 추출 (경로 구분자/이상 확장자 제거)
+  def sanitize_extension(filename)
+    return nil if filename.blank?
+    safe_name = File.basename(filename.to_s.gsub(/[\/\\]/, ""))
+    extension = File.extname(safe_name).delete_prefix(".")
+    extension.match?(/\A[a-zA-Z0-9]+\z/) ? extension.downcase : nil
   end
 end

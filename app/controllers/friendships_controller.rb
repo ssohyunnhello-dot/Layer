@@ -33,6 +33,10 @@ class FriendshipsController < ApplicationController
           friendship_id: friendship.id
         }
       )
+
+      # 영구 인앱 알림 (놓친 알림 보존)
+      Notification.notify(user: receiver, actor: current_user, type: "friend_request", notifiable: friendship)
+
       render json: { success: true, message: "친구 요청을 보냈습니다" }
     else
       render json: { success: false, error: friendship.errors.full_messages.join(", ") }, status: :unprocessable_entity
@@ -66,6 +70,9 @@ class FriendshipsController < ApplicationController
         friendship_id: friendship.id
       }
     )
+
+    # 영구 인앱 알림 — 요청자에게 수락 알림
+    Notification.notify(user: friendship.requester, actor: current_user, type: "friend_accepted", notifiable: friendship)
 
     render json: { success: true, message: "친구 요청을 수락했습니다" }
   rescue ActiveRecord::RecordNotFound

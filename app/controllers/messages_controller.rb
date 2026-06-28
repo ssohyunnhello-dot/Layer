@@ -248,8 +248,9 @@ class MessagesController < ApplicationController
       return render json: { success: false, error: "파일 크기는 10MB 이하여야 합니다" }, status: :unprocessable_entity
     end
 
-    # 파일 저장
-    filename = "#{SecureRandom.hex(8)}_#{file.original_filename}"
+    # 파일 저장 — 디스크 파일명은 서버가 생성 (경로조작 차단)
+    ext = sanitize_extension(file.original_filename)
+    filename = ext ? "#{SecureRandom.hex(8)}.#{ext}" : SecureRandom.hex(8)
     filepath = Rails.root.join("storage", "uploads", filename)
     FileUtils.mkdir_p(filepath.dirname)
     File.open(filepath, "wb") { |f| f.write(file.read) }
@@ -312,5 +313,13 @@ class MessagesController < ApplicationController
       attachment_type: message.attachment_type,
       attachment_name: message.attachment_name
     }
+  end
+
+  # 업로드 파일의 확장자만 안전하게 추출 (경로 구분자/이상 확장자 제거)
+  def sanitize_extension(filename)
+    return nil if filename.blank?
+    safe_name = File.basename(filename.to_s.gsub(/[\/\\]/, ""))
+    extension = File.extname(safe_name).delete_prefix(".")
+    extension.match?(/\A[a-zA-Z0-9]+\z/) ? extension.downcase : nil
   end
 end

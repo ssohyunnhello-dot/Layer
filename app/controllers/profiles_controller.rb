@@ -2,6 +2,15 @@ class ProfilesController < ApplicationController
   before_action :require_login
   before_action :set_user, only: [:show]
 
+  # 아바타 업로드 허용 타입(콘텐츠 타입 → 확장자) 및 크기 제한
+  ALLOWED_AVATAR_TYPES = {
+    "image/png"  => "png",
+    "image/jpeg" => "jpg",
+    "image/gif"  => "gif",
+    "image/webp" => "webp"
+  }.freeze
+  MAX_AVATAR_SIZE = 5.megabytes
+
   # 내 프로필 보기
   def show
     @user = current_user if @user.nil?
@@ -30,6 +39,34 @@ class ProfilesController < ApplicationController
     else
       render :edit, status: :unprocessable_entity
     end
+  end
+
+  # 아바타 이미지 업로드 (URL 입력 대신 파일 업로드)
+  def upload_avatar
+    file = params[:file]
+    unless file.respond_to?(:read) && file.respond_to?(:content_type)
+      return render json: { success: false, error: "파일을 선택하세요" }, status: :bad_request
+    end
+
+    ext = ALLOWED_AVATAR_TYPES[file.content_type]
+    unless ext
+      return render json: { success: false, error: "이미지 파일만 업로드할 수 있습니다 (PNG/JPG/GIF/WebP)" }, status: :unprocessable_entity
+    end
+
+    if file.size > MAX_AVATAR_SIZE
+      return render json: { success: false, error: "이미지 크기는 5MB 이하여야 합니다" }, status: :unprocessable_entity
+    end
+
+    # 파일명은 서버가 생성한다 — 사용자 입력 파일명을 쓰지 않아 경로조작/확장자 위조를 차단.
+    filename = "#{SecureRandom.uuid}.#{ext}"
+    dir = Rails.root.join("public", "uploads", "avatars")
+    FileUtils.mkdir_p(dir)
+    File.binwrite(dir.join(filename), file.read)
+
+    url = "/uploads/avatars/#{filename}"
+    current_user.update_column(:avatar, url)
+
+    render json: { success: true, url: url }
   end
 
   # 온라인 상태 변경 (AJAX)

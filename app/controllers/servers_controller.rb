@@ -17,22 +17,38 @@ class ServersController < ApplicationController
     @is_owner = @server.owner_id == current_user.id
     @can_manage = @is_owner || @member&.has_permission?(:manage_server)
 
-    @categories = @server.channel_categories.includes(:server_channels).order(:position)
-    @uncategorized_channels = @server.server_channels.where(category_id: nil).order(:position)
+    @categories = @server.channel_categories.includes(server_channels: :channel_permissions).order(:position)
+    @uncategorized_channels = @server.server_channels.where(category_id: nil).includes(:channel_permissions).order(:position)
     @members = @server.server_members.includes(:user, :roles).order(created_at: :asc).limit(100)
 
-    # 각 채널의 읽지 않은 메시지 수 계산
+    # 멤버가 볼 수 있는(view_channel) 채널 집합 — 사이드바 표시·입장 게이트에 사용
+    @visible_channel_ids = @server.server_channels.includes(:channel_permissions)
+                                  .select { |c| @member&.can_in?(c, :view_channel) }
+                                  .map(&:id).to_set
+
+    # 각 채널의 읽지 않은 메시지 수 계산 (볼 수 있는 채널만)
     @unread_counts = {}
     @server.server_channels.where(channel_type: 'text').each do |channel|
+      next unless @visible_channel_ids.include?(channel.id)
       @unread_counts[channel.id] = channel.unread_count_for(current_user)
     end
 
-    # 현재 채널 (파라미터로 전달되거나 첫 번째 텍스트 채널)
+    # 현재 채널 (파라미터로 전달되거나 첫 번째 볼 수 있는 텍스트 채널)
     @current_channel = if params[:channel_id]
       @server.server_channels.find_by(id: params[:channel_id])
     else
-      @server.server_channels.where(channel_type: 'text').order(:position).first
+      @server.server_channels.where(channel_type: 'text').order(:position)
+             .find { |c| @visible_channel_ids.include?(c.id) }
     end
+
+    # 볼 수 없는 채널을 직접 선택하면 차단
+    if @current_channel && !@visible_channel_ids.include?(@current_channel.id)
+      redirect_to server_path(@server), alert: "이 채널을 볼 권한이 없습니다"
+      return
+    end
+
+    # 음성 채널 입장(connect) 권한 — 뷰에서 "음성 연결" 버튼 게이트에 사용
+    @can_connect_voice = @current_channel&.voice? ? !!@member&.can_in?(@current_channel, :connect) : false
 
     # 메시지 로드 (텍스트 채널인 경우)
     if @current_channel&.channel_type == 'text'

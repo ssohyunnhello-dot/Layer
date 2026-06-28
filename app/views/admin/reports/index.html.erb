@@ -1,0 +1,107 @@
+<% content_for :title, "신고 검토 — 관리자" %>
+
+<div class="max-w-5xl mx-auto py-8 px-4">
+  <div class="flex items-center justify-between mb-6">
+    <h1 class="text-2xl font-bold text-gray-800">신고 검토</h1>
+    <a href="<%= admin_users_path %>" class="text-sm text-blue-600 hover:underline">회원 관리 →</a>
+  </div>
+
+  <!-- 상태 필터 -->
+  <div class="border-b border-gray-200 mb-5">
+    <nav class="flex flex-wrap gap-1 text-sm">
+      <% [["open","처리 대기"],["pending","접수"],["reviewing","검토중"],["resolved","해결"],["dismissed","기각"],["all","전체"]].each do |key, label| %>
+        <a href="<%= admin_reports_path(status: key) %>"
+           class="px-3 py-2 border-b-2 <%= @status == key ? 'border-blue-500 text-blue-600 font-semibold' : 'border-transparent text-gray-500 hover:text-gray-700' %>">
+          <%= label %> <span class="text-gray-400">(<%= @counts[key.to_sym] %>)</span>
+        </a>
+      <% end %>
+    </nav>
+  </div>
+
+  <% if @reports.empty? %>
+    <div class="bg-white rounded-lg shadow p-10 text-center text-gray-500">처리할 신고가 없습니다.</div>
+  <% else %>
+    <div class="bg-white rounded-lg shadow overflow-hidden">
+      <table class="w-full text-sm">
+        <thead class="bg-gray-50 text-gray-500 text-left">
+          <tr>
+            <th class="px-4 py-3 font-medium">대상</th>
+            <th class="px-4 py-3 font-medium">사유</th>
+            <th class="px-4 py-3 font-medium">신고자</th>
+            <th class="px-4 py-3 font-medium">일시</th>
+            <th class="px-4 py-3 font-medium">상태</th>
+            <th class="px-4 py-3 font-medium text-right">처리</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+          <% @reports.each do |report| %>
+            <tr id="report-row-<%= report.id %>" class="align-top">
+              <td class="px-4 py-3">
+                <% case report.reportable_type %>
+                <% when "User" %>
+                  <span class="inline-block px-1.5 py-0.5 bg-purple-100 text-purple-700 rounded text-xs mb-1">사용자</span>
+                  <% if report.reportable %>
+                    <a href="<%= user_profile_path(report.reportable_id) %>" class="block text-gray-800 hover:underline"><%= report.reportable.name %> <span class="text-gray-400">@<%= report.reportable.nickname %></span></a>
+                  <% else %>
+                    <span class="text-gray-400">(삭제된 사용자 ##<%= report.reportable_id %>)</span>
+                  <% end %>
+                <% when "ServerMessage" %>
+                  <span class="inline-block px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded text-xs mb-1">서버 메시지</span>
+                  <p class="text-gray-700 max-w-xs truncate"><%= report.reportable&.content&.truncate(80) || "(삭제됨)" %></p>
+                <% when "Message" %>
+                  <span class="inline-block px-1.5 py-0.5 bg-emerald-100 text-emerald-700 rounded text-xs mb-1">개인 메시지</span>
+                  <p class="text-gray-700 max-w-xs truncate"><%= report.reportable&.content&.truncate(80) || "(삭제됨)" %></p>
+                <% end %>
+              </td>
+              <td class="px-4 py-3">
+                <span class="text-gray-800"><%= report.reason_label %></span>
+                <% if report.details.present? %>
+                  <p class="text-gray-500 text-xs max-w-xs mt-1"><%= report.details.truncate(120) %></p>
+                <% end %>
+              </td>
+              <td class="px-4 py-3 text-gray-600"><%= report.reporter&.nickname || report.reporter&.name || "?" %></td>
+              <td class="px-4 py-3 text-gray-500 whitespace-nowrap"><%= report.created_at.strftime("%y-%m-%d %H:%M") %></td>
+              <td class="px-4 py-3">
+                <% badge = { "pending" => "bg-yellow-100 text-yellow-700", "reviewing" => "bg-blue-100 text-blue-700", "resolved" => "bg-green-100 text-green-700", "dismissed" => "bg-gray-100 text-gray-600" } %>
+                <span id="report-status-<%= report.id %>" class="px-2 py-0.5 rounded text-xs font-medium <%= badge[report.status] %>"><%= report.status %></span>
+              </td>
+              <td class="px-4 py-3">
+                <div class="flex gap-1 justify-end">
+                  <button onclick="updateReportStatus(<%= report.id %>, 'reviewing')" class="px-2 py-1 text-xs bg-blue-50 text-blue-700 rounded hover:bg-blue-100">검토중</button>
+                  <button onclick="updateReportStatus(<%= report.id %>, 'resolved')" class="px-2 py-1 text-xs bg-green-50 text-green-700 rounded hover:bg-green-100">해결</button>
+                  <button onclick="updateReportStatus(<%= report.id %>, 'dismissed')" class="px-2 py-1 text-xs bg-gray-100 text-gray-600 rounded hover:bg-gray-200">기각</button>
+                </div>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</div>
+
+<script>
+  const REPORT_BADGES = {
+    pending: 'bg-yellow-100 text-yellow-700',
+    reviewing: 'bg-blue-100 text-blue-700',
+    resolved: 'bg-green-100 text-green-700',
+    dismissed: 'bg-gray-100 text-gray-600'
+  };
+  async function updateReportStatus(id, status) {
+    try {
+      const res = await fetch(`/admin/reports/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content },
+        body: JSON.stringify({ status })
+      });
+      const data = await res.json();
+      if (data.success) {
+        const badge = document.getElementById(`report-status-${id}`);
+        badge.textContent = data.status;
+        badge.className = `px-2 py-0.5 rounded text-xs font-medium ${REPORT_BADGES[data.status] || ''}`;
+      } else {
+        alert(data.error || '처리에 실패했습니다');
+      }
+    } catch (e) { alert('오류가 발생했습니다'); }
+  }
+</script>

@@ -1,16 +1,44 @@
 Rails.application.routes.draw do
   mount MissionControl::Jobs::Engine, at: "/jobs"
 
-  # 로그인 페이지를 루트로 설정
-  root "sessions#new"
+  # 루트는 비로그인 방문자용 랜딩 페이지 (로그인 시 메인으로 리다이렉트)
+  root "pages#landing"
+
+  # 정적 정보 페이지 (약관/개인정보/커뮤니티 가이드/도움말)
+  get "terms", to: "pages#terms", as: :terms
+  get "privacy", to: "pages#privacy", as: :privacy
+  get "guidelines", to: "pages#guidelines", as: :guidelines
+  get "help", to: "pages#help", as: :help
 
   # 로그인 관련 라우트
   get "login", to: "sessions#new"
   post "login", to: "sessions#create"
   delete "logout", to: "sessions#destroy"
 
+  # 비밀번호 재설정
+  get   "password/new",  to: "password_resets#new",    as: :new_password_reset
+  post  "password",      to: "password_resets#create", as: :password_resets
+  get   "password/edit", to: "password_resets#edit",   as: :edit_password_reset
+  patch "password",      to: "password_resets#update", as: :password_reset
+
   # 회원가입
   post "signup", to: "users#create"
+
+  # 신고 (유저/메시지 등)
+  resources :reports, only: [:create]
+
+  # 이메일 인증
+  get  "verify",        to: "verifications#show",   as: :verify_email
+  post "verify/resend", to: "verifications#resend", as: :resend_verification
+
+  # 통합 검색 (유저 + 서버)
+  get "search", to: "search#index", as: :search
+
+  # 인앱 알림 센터
+  resources :notifications, only: [:index] do
+    member { post :mark_read }
+    collection { post :mark_all_read }
+  end
 
   # 메인 페이지
   get "main", to: "home#index", as: :main
@@ -23,6 +51,7 @@ Rails.application.routes.draw do
   get "profile", to: "profiles#show", as: :profile
   get "profile/edit", to: "profiles#edit", as: :edit_profile
   patch "profile", to: "profiles#update"
+  post "profile/avatar", to: "profiles#upload_avatar", as: :upload_avatar
   post "profile/status", to: "profiles#update_status", as: :update_profile_status
   get "profile/:id", to: "profiles#show", as: :user_profile
 
@@ -202,6 +231,8 @@ Rails.application.routes.draw do
       post :join
     end
     resources :channels, controller: 'server_channels' do
+      post :join_voice, on: :member
+      resources :permissions, controller: 'channel_permissions', only: [:index, :create, :destroy]
       resources :messages, controller: 'server_messages', only: [:index, :show, :create, :update, :destroy] do
         member do
           post :pin
@@ -276,5 +307,8 @@ Rails.application.routes.draw do
         post :toggle_lock
       end
     end
+
+    # 신고 검토
+    resources :reports, only: [:index, :update]
   end
 end

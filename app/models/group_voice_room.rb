@@ -1,5 +1,7 @@
 class GroupVoiceRoom < ApplicationRecord
   belongs_to :host, class_name: "User"
+  # 서버 음성 채널과 연결된 상시 방인 경우 (1:1 그룹통화방은 nil)
+  belongs_to :server_channel, optional: true
   has_many :participants, class_name: "GroupVoiceParticipant", foreign_key: :room_id, dependent: :destroy
 
   validates :room_code, presence: true, uniqueness: true

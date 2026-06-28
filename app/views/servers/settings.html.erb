@@ -204,6 +204,11 @@
                     <% end %>
                   </div>
                   <div class="flex items-center gap-2">
+                    <button onclick="showChannelPermissionsModal(<%= channel.id %>, '<%= j channel.name %>')" class="p-1.5 text-gray-400 hover:text-emerald-400 hover:bg-gray-600 rounded transition-colors" title="채널 권한">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                      </svg>
+                    </button>
                     <button onclick="showEditChannelModal(<%= channel.id %>)" class="p-1.5 text-gray-400 hover:text-white hover:bg-gray-600 rounded transition-colors">
                       <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
@@ -248,6 +253,11 @@
                     <span class="text-gray-300"><%= channel.name %></span>
                   </div>
                   <div class="flex items-center gap-2">
+                    <button onclick="showChannelPermissionsModal(<%= channel.id %>, '<%= j channel.name %>')" class="p-1.5 text-gray-400 hover:text-emerald-400 hover:bg-gray-600 rounded transition-colors" title="채널 권한">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                      </svg>
+                    </button>
                     <button onclick="showEditChannelModal(<%= channel.id %>)" class="p-1.5 text-gray-400 hover:text-white hover:bg-gray-600 rounded transition-colors">
                       <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
@@ -508,6 +518,124 @@
         showToast(result.errors?.join(', ') || '저장 실패', 'error');
       }
     } catch (error) {
+      showToast('오류가 발생했습니다', 'error');
+    }
+  }
+
+  // ===== 채널 권한 오버라이드 =====
+  // 실제로 서버에서 강제(enforce)되는 권한만 노출한다. (can_in? 로 검사되는 항목)
+  // stream/read_message_history/embed_links/attach_files/manage_* 등은 아직 채널 단위
+  // 강제 로직이 없어 "있는데 작동 안 하는" 오해를 막기 위해 숨김.
+  const CHANNEL_PERMISSIONS = [
+    { key: 'view_channel',  bit: 1,  label: '채널 보기' },
+    { key: 'send_messages', bit: 2,  label: '메시지 보내기' },
+    { key: 'connect',       bit: 8,  label: '음성 연결' },
+    { key: 'speak',         bit: 16, label: '말하기' }
+  ];
+
+  let pmChannelId = null;
+  let pmOverrides = {}; // role_id -> { allow, deny }
+
+  async function showChannelPermissionsModal(channelId, channelName) {
+    pmChannelId = channelId;
+    pmOverrides = {};
+    try {
+      const res = await fetch(`/servers/${serverId}/channels/${channelId}/permissions`, {
+        headers: { 'Accept': 'application/json' }
+      });
+      const data = await res.json();
+      if (data.success) {
+        (data.permissions || []).forEach(p => {
+          if (p.role_id) pmOverrides[p.role_id] = { allow: p.allow, deny: p.deny };
+        });
+      }
+    } catch (e) { /* 오버라이드 없이 진행 */ }
+
+    const roleOptions = roles.map(r =>
+      `<option value="${r.id}">${r.name}</option>`
+    ).join('');
+
+    showModal(`
+      <div class="bg-gray-800 rounded-lg p-6 w-[480px] max-h-[80vh] overflow-y-auto">
+        <h3 class="text-xl font-bold text-white mb-1">채널 권한</h3>
+        <p class="text-gray-400 text-sm mb-4">#${channelName} — 역할별 권한을 허용/상속/거부로 설정</p>
+        <label class="block text-sm font-medium text-gray-300 mb-2">역할 선택</label>
+        <select id="pmRoleSelect" onchange="pmRenderPermissions()" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white mb-4 focus:outline-none focus:border-emerald-500">
+          ${roleOptions}
+        </select>
+        <div id="pmPermissionList" class="space-y-1"></div>
+        <div class="flex justify-end gap-2 mt-6">
+          <button onclick="closeModal()" class="px-4 py-2 text-gray-300 hover:bg-gray-700 rounded-lg transition-colors">취소</button>
+          <button onclick="saveChannelPermissions()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-colors">저장</button>
+        </div>
+      </div>
+    `);
+    pmRenderPermissions();
+  }
+
+  function pmCurrentRoleId() {
+    return document.getElementById('pmRoleSelect').value;
+  }
+
+  function pmRenderPermissions() {
+    const roleId = pmCurrentRoleId();
+    const ov = pmOverrides[roleId] || { allow: 0, deny: 0 };
+    const rows = CHANNEL_PERMISSIONS.map(p => {
+      let state = 'inherit';
+      if ((ov.allow & p.bit) !== 0) state = 'allow';
+      else if ((ov.deny & p.bit) !== 0) state = 'deny';
+      return `
+        <div class="flex items-center justify-between py-2 border-b border-gray-700/50">
+          <span class="text-gray-200 text-sm">${p.label}</span>
+          <div class="flex gap-1" data-bit="${p.bit}" data-state="${state}">
+            <button type="button" onclick="pmSetState(this,'deny')" class="pm-btn pm-deny w-8 h-8 rounded text-sm">✗</button>
+            <button type="button" onclick="pmSetState(this,'inherit')" class="pm-btn pm-inherit w-8 h-8 rounded text-sm">/</button>
+            <button type="button" onclick="pmSetState(this,'allow')" class="pm-btn pm-allow w-8 h-8 rounded text-sm">✓</button>
+          </div>
+        </div>`;
+    }).join('');
+    document.getElementById('pmPermissionList').innerHTML = rows +
+      `<style>
+        .pm-btn{background:#374151;color:#9ca3af;transition:all .1s}
+        [data-state="deny"] .pm-deny{background:#dc2626;color:#fff}
+        [data-state="inherit"] .pm-inherit{background:#4b5563;color:#fff}
+        [data-state="allow"] .pm-allow{background:#059669;color:#fff}
+      </style>`;
+  }
+
+  function pmSetState(btn, state) {
+    const group = btn.closest('[data-bit]');
+    group.setAttribute('data-state', state);
+  }
+
+  function pmCollectFromDom() {
+    let allow = 0, deny = 0;
+    document.querySelectorAll('#pmPermissionList [data-bit]').forEach(g => {
+      const bit = parseInt(g.getAttribute('data-bit'), 10);
+      const state = g.getAttribute('data-state');
+      if (state === 'allow') allow |= bit;
+      else if (state === 'deny') deny |= bit;
+    });
+    return { allow, deny };
+  }
+
+  async function saveChannelPermissions() {
+    const roleId = pmCurrentRoleId();
+    const { allow, deny } = pmCollectFromDom();
+    try {
+      const res = await fetch(`/servers/${serverId}/channels/${pmChannelId}/permissions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+        body: JSON.stringify({ role_id: roleId, allow, deny })
+      });
+      const result = await res.json();
+      if (result.success) {
+        pmOverrides[roleId] = { allow, deny };
+        showToast('채널 권한이 저장되었습니다', 'success');
+      } else {
+        showToast(result.errors?.join(', ') || result.error || '저장 실패', 'error');
+      }
+    } catch (e) {
       showToast('오류가 발생했습니다', 'error');
     }
   }

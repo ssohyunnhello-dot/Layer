@@ -1,5 +1,11 @@
 <div class="max-w-4xl mx-auto py-8 px-4">
-  <h1 class="text-2xl font-bold text-gray-800 mb-6">관리자 - 서버 전송</h1>
+  <div class="flex items-center justify-between mb-6">
+    <h1 class="text-2xl font-bold text-gray-800">관리자 - 서버 전송</h1>
+    <nav class="flex gap-3 text-sm">
+      <a href="<%= admin_reports_path %>" class="px-3 py-1.5 bg-red-50 text-red-600 rounded-lg hover:bg-red-100">신고 검토</a>
+      <a href="<%= admin_users_path %>" class="px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100">회원 관리</a>
+    </nav>
+  </div>
 
   <!-- Tab Navigation -->
   <div class="border-b border-gray-200 mb-6">

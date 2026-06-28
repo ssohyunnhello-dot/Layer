@@ -31,6 +31,7 @@
             <% end %>
           </div>
           <% category.server_channels.each do |channel| %>
+            <% next unless @visible_channel_ids.include?(channel.id) %>
             <% unread = @unread_counts[channel.id] || 0 %>
             <a href="<%= server_channel_path(@server, channel) %>"
                class="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-gray-800 hover:text-gray-200 transition-colors <%= channel.id == @current_channel&.id ? 'bg-gray-800 text-white' : (unread > 0 ? 'text-white font-semibold' : 'text-gray-400') %>">
@@ -54,6 +55,7 @@
 
       <!-- 카테고리 없는 채널 -->
       <% @uncategorized_channels.each do |channel| %>
+        <% next unless @visible_channel_ids.include?(channel.id) %>
         <% unread = @unread_counts[channel.id] || 0 %>
         <a href="<%= server_channel_path(@server, channel) %>"
            class="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-gray-800 hover:text-gray-200 transition-colors <%= channel.id == @current_channel&.id ? 'bg-gray-800 text-white' : (unread > 0 ? 'text-white font-semibold' : 'text-gray-400') %>">
@@ -362,10 +364,16 @@
               </svg>
             </div>
             <h3 class="text-xl font-bold text-white mb-2"><%= @current_channel.name %></h3>
-            <p class="text-gray-400 mb-6">음성 채널에 참가하세요</p>
-            <button onclick="joinVoiceChannel(<%= @current_channel.id %>)" class="px-6 py-3 bg-emerald-600 text-white font-medium rounded-lg hover:bg-emerald-700 transition-colors">
-              음성 연결
-            </button>
+            <% if @can_connect_voice %>
+              <p class="text-gray-400 mb-6">음성 채널에 참가하세요</p>
+              <%= button_to "음성 연결", join_voice_server_channel_path(@server, @current_channel), method: :post,
+                    class: "px-6 py-3 bg-emerald-600 text-white font-medium rounded-lg hover:bg-emerald-700 transition-colors" %>
+            <% else %>
+              <p class="text-gray-500 mb-6">이 음성 채널에 연결할 권한이 없습니다</p>
+              <button disabled class="px-6 py-3 bg-gray-700 text-gray-400 font-medium rounded-lg cursor-not-allowed">
+                음성 연결 불가
+              </button>
+            <% end %>
           </div>
         </div>
       <% end %>
@@ -572,10 +580,6 @@
     } catch (error) {
       showToast('오류가 발생했습니다', 'error');
     }
-  }
-
-  function joinVoiceChannel(channelId) {
-    window.location.href = `/group_voice/room/${channelId}?server=<%= @server.id %>`;
   }
 
   function showToast(message, type = 'info') {

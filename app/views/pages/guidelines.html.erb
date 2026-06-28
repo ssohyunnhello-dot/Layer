@@ -1,0 +1,33 @@
+<% content_for :title, "커뮤니티 가이드라인 — Layer" %>
+
+<div class="max-w-3xl mx-auto px-6 py-12">
+  <a href="<%= logged_in? ? main_path : root_path %>" class="text-muted text-sm hover:text-zinc-300">← 돌아가기</a>
+  <h1 class="text-3xl font-bold text-white mt-4 mb-2">커뮤니티 가이드라인</h1>
+  <p class="text-muted text-sm mb-8">모두가 안전하고 즐겁게 머물 수 있도록 함께 지켜요.</p>
+
+  <div class="space-y-6 text-zinc-300 text-sm leading-relaxed">
+    <div class="card rounded-xl p-5">
+      <h2 class="text-emerald-400 font-semibold mb-3">권장해요</h2>
+      <ul class="list-disc pl-5 space-y-1">
+        <li>서로 존중하며 대화하기</li>
+        <li>처음 온 사람을 환영하고 도와주기</li>
+        <li>채널 주제에 맞는 내용 나누기</li>
+        <li>문제를 발견하면 신고하기</li>
+      </ul>
+    </div>
+    <div class="card rounded-xl p-5">
+      <h2 class="text-red-400 font-semibold mb-3">금지해요</h2>
+      <ul class="list-disc pl-5 space-y-1">
+        <li>괴롭힘·차별·혐오 표현</li>
+        <li>스팸, 도배, 무단 광고</li>
+        <li>불법·유해 콘텐츠, 타인 사칭</li>
+        <li>개인정보 무단 공유 및 협박</li>
+      </ul>
+    </div>
+    <section>
+      <h2 class="text-white font-semibold mb-2">위반 시 조치</h2>
+      <p>가이드라인 위반은 콘텐츠 삭제, 경고, 일시·영구 이용 제한으로 이어질 수 있습니다. 신고는
+      각 메시지·프로필의 <span class="text-white">신고</span> 기능으로 접수되며, 운영진이 검토합니다.</p>
+    </section>
+  </div>
+</div>

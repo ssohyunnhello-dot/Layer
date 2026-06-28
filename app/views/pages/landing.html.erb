@@ -1,0 +1,47 @@
+<% content_for :title, "Layer — 함께 모이고, 그리고, 떠드는 공간" %>
+
+<div class="max-w-6xl mx-auto px-6">
+  <!-- 히어로 -->
+  <section class="py-20 md:py-28 text-center">
+    <span class="badge bg-surface-2 text-zinc-400 inline-block mb-6 animate-in">실시간 커뮤니티 · 음성 · 드로잉</span>
+    <h1 class="text-4xl md:text-6xl font-bold text-white mb-6 tracking-tight animate-in delay-1">
+      함께 모이고, 그리고,<br>마음껏 떠드는 공간
+    </h1>
+    <p class="text-lg text-muted max-w-xl mx-auto mb-10 animate-in delay-2">
+      서버를 만들어 친구들과 채팅하고, 음성·화상으로 연결되고, 같은 캔버스에 그림을 그려보세요.
+      Layer는 대화부터 놀이까지 한 곳에서 이어집니다.
+    </p>
+    <div class="flex flex-col sm:flex-row gap-3 justify-center animate-in delay-3">
+      <a href="<%= login_path %>" class="px-8 py-3 btn-primary rounded-lg text-sm font-semibold">무료로 시작하기</a>
+      <a href="#features" class="px-8 py-3 btn-ghost border border-subtle rounded-lg text-sm">둘러보기</a>
+    </div>
+  </section>
+
+  <!-- 기능 소개 -->
+  <section id="features" class="py-12 grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <% [
+      { icon: "💬", title: "서버 & 채널", desc: "주제별 채널로 커뮤니티를 운영하고 역할·권한으로 관리해요." },
+      { icon: "🎙️", title: "음성 & 화상", desc: "1:1부터 그룹까지, 음성·화상·화면공유로 바로 연결돼요." },
+      { icon: "🎨", title: "함께 그리기", desc: "실시간 드로잉, 캐치마인드, 이어 그리기 게임을 즐겨요." },
+      { icon: "🤝", title: "친구 & 메시지", desc: "친구를 추가하고 1:1 메시지로 가깝게 이어져요." }
+    ].each_with_index do |f, i| %>
+      <div class="card rounded-xl p-6 animate-in" style="animation-delay: <%= 0.1 * i %>s; opacity: 0;">
+        <div class="text-3xl mb-3"><%= f[:icon] %></div>
+        <h3 class="text-white font-semibold mb-1.5"><%= f[:title] %></h3>
+        <p class="text-muted text-sm leading-relaxed"><%= f[:desc] %></p>
+      </div>
+    <% end %>
+  </section>
+
+  <!-- 하단 CTA -->
+  <section class="py-20 text-center">
+    <h2 class="text-2xl md:text-3xl font-bold text-white mb-4">지금 바로 합류하세요</h2>
+    <p class="text-muted mb-8">가입은 1분이면 충분해요. 이메일만 있으면 됩니다.</p>
+    <a href="<%= login_path %>" class="px-8 py-3 btn-primary rounded-lg text-sm font-semibold">시작하기</a>
+    <p class="text-zinc-600 text-xs mt-6">
+      가입 시
+      <a href="<%= terms_path %>" class="underline hover:text-zinc-400">이용약관</a> 및
+      <a href="<%= privacy_path %>" class="underline hover:text-zinc-400">개인정보처리방침</a>에 동의하게 됩니다.
+    </p>
+  </section>
+</div>

@@ -1,3 +1,6 @@
+require "resolv"
+require "ipaddr"
+
 class LinkPreview < ApplicationRecord
   has_many :message_link_previews, dependent: :destroy
   has_many :server_messages, through: :message_link_previews
@@ -19,6 +22,9 @@ class LinkPreview < ApplicationRecord
       uri = URI.parse(url)
       return nil unless uri.is_a?(URI::HTTP) || uri.is_a?(URI::HTTPS)
 
+      # SSRF 방어: 내부/사설/메타데이터 주소로의 요청 차단
+      return nil unless safe_remote_host?(uri.host)
+
       response = fetch_url_with_timeout(url)
       return nil unless response
 
@@ -38,8 +44,30 @@ class LinkPreview < ApplicationRecord
 
   private
 
-  def self.fetch_url_with_timeout(url, timeout: 5)
+  # SSRF 방어 — 호스트가 해석되는 모든 IP가 공인(public)일 때만 허용한다.
+  # loopback/사설망/링크로컬(169.254, 클라우드 메타데이터 포함)을 차단.
+  def self.safe_remote_host?(host)
+    return false if host.blank?
+
+    addresses = Resolv.getaddresses(host)
+    return false if addresses.empty?
+
+    addresses.all? do |addr|
+      ip = (IPAddr.new(addr) rescue nil)
+      next false if ip.nil?
+      !(ip.loopback? || ip.private? || ip.link_local? || ip == IPAddr.new("0.0.0.0"))
+    end
+  rescue => e
+    Rails.logger.error "[LinkPreview] host check error: #{e.message}"
+    false
+  end
+
+  def self.fetch_url_with_timeout(url, timeout: 5, redirects_left: 3)
     uri = URI.parse(url)
+    return nil unless uri.is_a?(URI::HTTP) || uri.is_a?(URI::HTTPS)
+    # 리다이렉트 시에도 매 홉마다 SSRF 재검증 (공인→내부 우회 차단)
+    return nil unless safe_remote_host?(uri.host)
+
     http = Net::HTTP.new(uri.host, uri.port)
     http.use_ssl = (uri.scheme == 'https')
     http.open_timeout = timeout
@@ -51,9 +79,10 @@ class LinkPreview < ApplicationRecord
 
     response = http.request(request)
 
-    # 리다이렉트 처리
+    # 리다이렉트 처리 (깊이 제한)
     if response.is_a?(Net::HTTPRedirection)
-      return fetch_url_with_timeout(response['location'], timeout: timeout)
+      return nil if redirects_left <= 0
+      return fetch_url_with_timeout(response['location'], timeout: timeout, redirects_left: redirects_left - 1)
     end
 
     response.body if response.is_a?(Net::HTTPSuccess)

@@ -21,6 +21,12 @@ class ServerChannel < ApplicationRecord
     "<##{id}>"
   end
 
+  # 해당 멤버가 이 채널을 볼 수 있는지 (채널 단위 권한 반영)
+  def visible_to?(member)
+    return false unless member
+    member.can_in?(self, :view_channel)
+  end
+
   # 현재 음성 채널에 있는 사용자들
   def voice_participants
     return [] unless voice?

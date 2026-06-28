@@ -1,0 +1,19 @@
+<p><%= @user.name %>님, 안녕하세요.</p>
+
+<p>비밀번호 재설정을 요청하셨습니다. 아래 버튼을 눌러 새 비밀번호를 설정해 주세요.</p>
+
+<p>
+  <a href="<%= @reset_url %>" style="display:inline-block;padding:12px 20px;background:#09090b;color:#ffffff;border-radius:8px;text-decoration:none;">
+    비밀번호 재설정
+  </a>
+</p>
+
+<p>또는 다음 주소를 브라우저에 붙여넣으세요:<br>
+  <a href="<%= @reset_url %>"><%= @reset_url %></a>
+</p>
+
+<p style="color:#71717a;font-size:13px;">
+  이 링크는 30분 후 만료됩니다. 본인이 요청하지 않았다면 이 메일을 무시하셔도 됩니다.
+</p>
+
+<p>— Layer 팀</p>

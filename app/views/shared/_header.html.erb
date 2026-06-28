@@ -70,11 +70,15 @@
       </div>
 
       <div class="hidden md:flex items-center space-x-1">
+        <a href="<%= search_path %>" class="px-3 py-1.5 rounded-lg btn-ghost text-sm">검색</a>
         <a href="<%= friends_path %>" class="relative px-3 py-1.5 rounded-lg btn-ghost text-sm">친구
           <% if logged_in? && current_user.pending_friend_request_count > 0 %><span class="absolute -top-1 -right-1 w-4 h-4 bg-violet-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center"><%= current_user.pending_friend_request_count %></span><% end %>
         </a>
         <a href="<%= messages_path %>" class="relative px-3 py-1.5 rounded-lg btn-ghost text-sm">메시지
           <% if logged_in? && current_user.unread_message_count > 0 %><span class="absolute -top-1 -right-1 w-4 h-4 bg-violet-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center"><%= current_user.unread_message_count %></span><% end %>
+        </a>
+        <a href="<%= notifications_path %>" class="relative px-3 py-1.5 rounded-lg btn-ghost text-sm">알림
+          <% if logged_in? && current_user.unread_notification_count > 0 %><span class="absolute -top-1 -right-1 w-4 h-4 bg-violet-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center"><%= current_user.unread_notification_count %></span><% end %>
         </a>
         <a href="<%= voice_path %>" class="px-3 py-1.5 rounded-lg btn-ghost text-sm">음성</a>
         <a href="<%= video_path %>" class="px-3 py-1.5 rounded-lg btn-ghost text-sm">화상</a>

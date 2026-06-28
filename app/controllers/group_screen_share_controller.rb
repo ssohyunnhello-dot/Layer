@@ -1,7 +1,10 @@
 class GroupScreenShareController < ApplicationController
   before_action :require_login
-  before_action :set_room, only: [:room, :leave, :signal, :toggle_sharing, :reaction]
-  before_action :verify_participant, only: [:signal, :reaction, :toggle_sharing]
+  before_action :set_room, only: [:room, :leave, :signal, :toggle_sharing, :reaction, :participants]
+  before_action :verify_participant, only: [:signal, :reaction, :toggle_sharing, :participants]
+
+  # WebRTC 시그널링으로 중계 가능한 타입 화이트리스트 (1:1·그룹음성과 동일)
+  ALLOWED_SIGNAL_TYPES = %w[offer answer ice-candidate end].freeze
 
   def index
     @rooms = GroupScreenShareRoom.active.includes(:host, :participants)
@@ -145,18 +148,27 @@ class GroupScreenShareController < ApplicationController
   end
 
   def signal
-    target_user_id = params[:target_user_id]
-    signal_type = params[:signal_type]
-    data = params[:data]
+    signal_type = params[:signal_type].to_s
+
+    # 허용된 시그널 타입만 중계 (이벤트명 주입 방지)
+    unless ALLOWED_SIGNAL_TYPES.include?(signal_type)
+      return render json: { success: false, error: "허용되지 않은 시그널 타입입니다" }, status: :bad_request
+    end
+
+    # 타깃이 같은 방의 활성 참여자일 때만 중계 (임의 사용자로의 relay 차단)
+    target = @room.participants.find_by(user_id: params[:target_user_id], left_at: nil)
+    unless target
+      return render json: { success: false, error: "대상이 방 참여자가 아닙니다" }, status: :forbidden
+    end
 
     Pusher.trigger(
-      "private-group-screen-share-user-#{target_user_id}",
+      "private-group-screen-share-user-#{target.user_id}",
       "webrtc-#{signal_type}",
       {
         sender_id: current_user.id,
         sender_name: current_user.name,
         room_code: @room.room_code,
-        data: data
+        data: params[:data]
       }
     )
 
@@ -177,21 +189,19 @@ class GroupScreenShareController < ApplicationController
     render json: { success: true }
   end
 
+  # 참여자 목록 — set_room + verify_participant 로 보호 (방 참여자만 조회 가능)
   def participants
-    room = GroupScreenShareRoom.find_by(room_code: params[:room_code]&.upcase)
-    return render json: { success: false, error: "방을 찾을 수 없습니다" }, status: :not_found unless room
-
-    participants = room.active_participants.includes(:user).map do |p|
+    list = @room.active_participants.includes(:user).map do |p|
       {
         id: p.user.id,
         name: p.user.name,
         avatar_url: p.user.avatar_url,
         is_sharing: p.is_sharing,
-        is_host: p.user == room.host
+        is_host: p.user == @room.host
       }
     end
 
-    render json: { success: true, participants: participants }
+    render json: { success: true, participants: list }
   end
 
   private

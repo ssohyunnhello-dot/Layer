@@ -1,6 +1,24 @@
 class User < ApplicationRecord
   has_secure_password
 
+  # 비밀번호 재설정용 서명 토큰 (30분 만료).
+  # 블록이 password_digest 일부를 포함하므로, 비밀번호가 바뀌면 기존 토큰은 자동 무효화된다.
+  generates_token_for :password_reset, expires_in: 30.minutes do
+    password_digest&.last(10)
+  end
+
+  # 이메일 인증용 서명 토큰 (24시간 만료).
+  generates_token_for :email_verification, expires_in: 1.day
+
+  # 이메일 인증 여부
+  def verified?
+    email_verified_at.present?
+  end
+
+  def verify_email!
+    update_column(:email_verified_at, Time.current) unless verified?
+  end
+
   # 상수
   MAX_FAILED_LOGIN_ATTEMPTS = 5
   ACCOUNT_LOCK_DURATION = 30.minutes
@@ -27,6 +45,13 @@ class User < ApplicationRecord
 
   # 푸시 알림 구독
   has_many :push_subscriptions, dependent: :destroy
+
+  # 인앱 알림 (수신자 기준)
+  has_many :notifications, dependent: :destroy
+
+  def unread_notification_count
+    notifications.unread.count
+  end
 
   # 차단
   has_many :blocks, class_name: "UserBlock", foreign_key: :blocker_id, dependent: :destroy
@@ -274,6 +299,30 @@ class User < ApplicationRecord
       .uniq
       .reject { |uid| uid == id }
     User.where(id: friend_ids)
+  end
+
+  # 추천 친구 — 같은 서버에 속한(공유 커뮤니티) 아직 친구가 아닌 사람들.
+  # 공유 서버 수가 많은 순으로 정렬.
+  def suggested_friends(limit = 5)
+    my_server_ids = server_members.select(:server_id)
+    return User.none unless server_members.exists?
+
+    exclude_ids = friends.pluck(:id) + blocked_users.pluck(:id) + blocked_by_users.pluck(:id) + [id]
+
+    User.joins(:server_members)
+        .where(server_members: { server_id: my_server_ids })
+        .where.not(id: exclude_ids)
+        .group("users.id")
+        .order(Arel.sql("COUNT(server_members.id) DESC"))
+        .limit(limit)
+  end
+
+  # 추천 서버 — 아직 가입하지 않은 인기 공개 서버 (멤버 수 많은 순).
+  def suggested_servers(limit = 4)
+    Server.where(public: true)
+          .where.not(id: server_members.select(:server_id))
+          .order(member_count: :desc)
+          .limit(limit)
   end
 
   # 특정 사용자와 친구인지 확인

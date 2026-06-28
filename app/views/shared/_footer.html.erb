@@ -3,8 +3,10 @@
     <div class="flex justify-between items-center text-sm text-muted">
       <span class="font-medium text-zinc-400">Layer</span>
       <div class="flex items-center space-x-6">
-        <a href="#" class="hover:text-zinc-400 transition-colors">이용약관</a>
-        <a href="#" class="hover:text-zinc-400 transition-colors">개인정보처리방침</a>
+        <a href="<%= help_path %>" class="hover:text-zinc-400 transition-colors">도움말</a>
+        <a href="<%= guidelines_path %>" class="hover:text-zinc-400 transition-colors">커뮤니티 가이드</a>
+        <a href="<%= terms_path %>" class="hover:text-zinc-400 transition-colors">이용약관</a>
+        <a href="<%= privacy_path %>" class="hover:text-zinc-400 transition-colors">개인정보처리방침</a>
       </div>
       <span>&copy; <%= Time.current.year %></span>
     </div>

@@ -162,33 +162,11 @@ class ServerMessage < ApplicationRecord
     end
   end
 
-  # 링크 미리보기 비동기 가져오기
+  # 링크 미리보기 가져오기 — ActiveJob으로 백그라운드 처리.
+  # (기존 Thread.new 방식은 요청 종료 시 스레드가 죽고 커넥션 풀 문제가 있어 잡으로 전환)
   def fetch_link_previews_async
-    urls = extract_urls
-    return if urls.empty?
-
-    # 백그라운드에서 처리 (Thread 사용, 프로덕션에서는 Sidekiq 등 사용)
-    Thread.new do
-      urls.first(3).each do |url| # 최대 3개 URL만 처리
-        preview = LinkPreview.fetch_for_url(url)
-        if preview
-          message_link_previews.find_or_create_by(link_preview: preview)
-
-          # Pusher로 미리보기 업데이트 알림
-          begin
-            Pusher.trigger(
-              "server-channel-#{channel_id}",
-              "link-preview-added",
-              { message_id: id, preview: preview_json(preview) }
-            )
-          rescue => e
-            Rails.logger.error "[ServerMessage] Pusher error: #{e.message}"
-          end
-        end
-      end
-    rescue => e
-      Rails.logger.error "[ServerMessage] Link preview error: #{e.message}"
-    end
+    return if extract_urls.empty?
+    LinkPreviewJob.perform_later(id)
   end
 
   def preview_json(preview)

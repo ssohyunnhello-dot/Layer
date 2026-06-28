@@ -25,6 +25,10 @@
         <button type="submit" class="w-full py-2.5 btn-primary rounded-lg text-sm mt-2">로그인</button>
       <% end %>
 
+      <div class="mt-3 text-center">
+        <a href="<%= new_password_reset_path %>" class="text-muted text-xs hover:text-zinc-300">비밀번호를 잊으셨나요?</a>
+      </div>
+
       <div class="mt-5 pt-4 border-t border-subtle text-center">
         <p class="text-muted text-sm">계정이 없으신가요?
           <button type="button" data-action="click->modal#open" class="text-white font-medium ml-1 hover:underline">회원가입</button>

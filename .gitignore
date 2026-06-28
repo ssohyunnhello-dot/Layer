@@ -24,6 +24,9 @@
 /storage/*
 !/storage/.keep
 
+# Ignore runtime user uploads (avatars, attachments)
+/public/uploads/
+
 # Ignore Mac system files
 .DS_Store
 
